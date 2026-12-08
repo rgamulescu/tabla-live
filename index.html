@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-     <title>Tablă Interactivă Live Pro v9.9</title>
+  <title>Tablă Interactivă Live Pro v10.0</title>
+
 
 
 
@@ -216,7 +217,8 @@
             </div>
         </div>
 
-        <button id="btn-share-screen" class="admin-only" onclick="toggleScreenShare()" style="background:#0284c7; color:white; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🖥️ Partajează Ecran</button>
+        <button id="btn-share-screen" onclick="toggleScreenShare()" style="background:#0284c7; color:white; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🖥️ Partajează Ecran</button>
+
 
         <button id="hands-alert-btn" class="admin-only" onclick="openGuestsMenu()">✋ 0 mâini ridicate</button>
         <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
@@ -282,7 +284,8 @@
              <div id="screen-share-box">
          <div id="screen-share-banner">
              <span id="screen-share-title">🖥️ Partajare Ecran Live</span>
-             <button id="btn-stop-share-inner" class="admin-only" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🛑 Oprește partajarea</button>
+             <button id="btn-stop-share-inner" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🛑 Oprește partajarea</button>
+
          </div>
          <video id="screen-share-video" autoplay playsinline></video>
      </div>
@@ -1064,13 +1067,15 @@
                 return;
             }
             list.innerHTML = '';
-            if (connections.size > 0) {
-    const camAllBtn = document.createElement('button');
-    camAllBtn.innerText = '🚫 Oprește toate camerele (Economie internet)';
-    camAllBtn.style.cssText = 'width:100%; padding:4px; margin-bottom:4px; background:#475569; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;';
-    camAllBtn.onclick = disableAllGuestCameras;
-    list.appendChild(camAllBtn);
+if (connections.size > 0) {
+    const camRow = document.createElement('div');
+    camRow.style.cssText = 'display:flex; gap:4px; margin-bottom:4px;';
+    camRow.innerHTML =
+        '<button onclick="enableAllGuestCameras()" style="flex:1; padding:4px; background:#16a34a; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">📷 Pornește toate</button>' +
+        '<button onclick="disableAllGuestCameras()" style="flex:1; padding:4px; background:#475569; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">🚫 Oprește toate</button>';
+    list.appendChild(camRow);
 }
+
 
             if (raisedHands.size > 1) {
     const clearAllBtn = document.createElement('button');
@@ -1179,11 +1184,21 @@
             renderGuestsControlUI();
         }
 
-        let screenStream = null;
+     function enableAllGuestCameras() {
+    if (!isAdmin) return;
+    connections.forEach((c, id) => {
+        allowedCameras.add(id);
+        if (c && c.open) c.send({ type: 'cam_perm', canCam: true });
+    });
+    renderGuestsControlUI();
+}
+
+
+          let screenStream = null;
+        let activeScreenSharerId = null;
 
         async function toggleScreenShare() {
-            if (!isAdmin) return;
-            if (screenStream) {
+            if (screenStream || (isAdmin && activeScreenSharerId)) {
                 stopScreenShare();
                 return;
             }
@@ -1194,12 +1209,18 @@
                 btn.style.background = '#dc2626';
 
                 document.getElementById('screen-share-box').style.display = 'flex';
-                document.getElementById('screen-share-title').innerText = '🖥️ Partajezi ecranul cu participanții (Tablă ascunsă temporar)';
+                document.getElementById('screen-share-title').innerText = '🖥️ Partajezi ecranul live';
                 document.getElementById('screen-share-video').srcObject = screenStream;
 
-                connections.forEach((c, guestId) => {
-                    if (c && c.open) peer.call(guestId, screenStream, { metadata: { type: 'screen' } });
-                });
+                if (isAdmin) {
+                    activeScreenSharerId = 'admin';
+                    connections.forEach((c, guestId) => {
+                        if (c && c.open) peer.call(guestId, screenStream, { metadata: { type: 'screen', sharer: 'Admin' } });
+                    });
+                } else {
+                    const myName = localStorage.getItem('myGuestName') || 'Invitat';
+                    peer.call(roomToJoin, screenStream, { metadata: { type: 'screen', sharer: myName } });
+                }
 
                 screenStream.getVideoTracks().at(0).onended = () => stopScreenShare();
             } catch (err) {
@@ -1207,11 +1228,21 @@
             }
         }
 
-        function stopScreenShare() {
+        function stopScreenShare(isForcedByAdmin = false) {
+            if (isAdmin && activeScreenSharerId && activeScreenSharerId !== 'admin') {
+                const targetConn = connections.get(activeScreenSharerId);
+                if (targetConn && targetConn.open) targetConn.send({ type: 'force_stop_screen' });
+                activeScreenSharerId = null;
+                document.getElementById('screen-share-box').style.display = 'none';
+                document.getElementById('screen-share-video').srcObject = null;
+                return;
+            }
+
             if (screenStream) {
                 screenStream.getTracks().forEach(t => t.stop());
                 screenStream = null;
             }
+            activeScreenSharerId = null;
             const btn = document.getElementById('btn-share-screen');
             if (btn) {
                 btn.innerText = '🖥️ Partajează Ecran';
@@ -1219,8 +1250,16 @@
             }
             document.getElementById('screen-share-box').style.display = 'none';
             document.getElementById('screen-share-video').srcObject = null;
-            if (isAdmin) conn.send({ type: 'stop_screen' });
+
+            if (!isForcedByAdmin) {
+                conn.send({ type: 'stop_screen' });
+            }
         }
+
+
+
+
+
 
      
 
@@ -1451,18 +1490,22 @@
             peer.on('connection', (c) => { setupDataEvents(c); });
                         peer.on('call', (call) => {
                 if (call.metadata && call.metadata.type === 'screen') {
+                    if (isAdmin) activeScreenSharerId = call.peer;
+                    const sharerName = call.metadata.sharer || 'Participant';
                     call.answer();
                     call.on('stream', (stream) => {
                         document.getElementById('screen-share-box').style.display = 'flex';
-                        document.getElementById('screen-share-title').innerText = '🖥️ Administratorul își partajează ecranul';
+                        document.getElementById('screen-share-title').innerText = '🖥️ ' + sharerName + ' își partajează ecranul';
                         document.getElementById('screen-share-video').srcObject = stream;
                     });
                     call.on('close', () => {
+                        if (isAdmin && activeScreenSharerId === call.peer) activeScreenSharerId = null;
                         document.getElementById('screen-share-box').style.display = 'none';
                         document.getElementById('screen-share-video').srcObject = null;
                     });
                     return;
                 }
+
                 call.answer(localStream);
                 setupCallEvents(call);
             });
@@ -1514,10 +1557,17 @@
                     return;
                 }
                 if (data.type === 'stop_screen') {
-    document.getElementById('screen-share-box').style.display = 'none';
-    document.getElementById('screen-share-video').srcObject = null;
-    return;
-}
+                    if (isAdmin && activeScreenSharerId === c.peer) activeScreenSharerId = null;
+                    document.getElementById('screen-share-box').style.display = 'none';
+                    document.getElementById('screen-share-video').srcObject = null;
+                    return;
+                }
+                if (data.type === 'force_stop_screen') {
+                    stopScreenShare(true);
+                    alert('Administratorul a oprit partajarea ecranului tău.');
+                    return;
+                }
+
 
 if (data.type === 'mic_perm') {
     canGuestSpeak = data.canSpeak;
