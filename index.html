@@ -362,7 +362,22 @@
             eraserCursor.style.display = 'none';
             finishStroke();
         });
+        function finishStroke() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+                const sliderVal = parseInt(document.getElementById('size-slider').value);
+                if (conn && conn.open) {
+                    conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
+                }
+                snapshotBeforeShape = null;
+            }
+            saveCurrentCanvasToSlide();
+        }
+        canvas.addEventListener('pointerup', finishStroke);
 
+
+        
         function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
             ctx.save();
             ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
