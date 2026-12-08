@@ -404,7 +404,20 @@
                     setTimeout(() => connectToId(roomToJoin), 800);
                 }
             });
-            peer.on('error', (err) => { document.getElementById('status').innerText = "Eroare: " + err.type; });
+            
+            peer.on('disconnected', () => {
+                document.getElementById('status').innerText = "Se reconectează...";
+                setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
+            });
+            peer.on('error', (err) => {
+                document.getElementById('status').innerText = "Rețea instabilă (" + err.type + ")";
+                if (err.type === 'network' || err.type === 'server-error') {
+                    setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 3000);
+                }
+            });
+
+            
+            
             peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
             peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
         }
@@ -627,7 +640,8 @@
 
         function sendEmail() {
             const msg = getInviteMessage();
-            window.location.href = 'mailto:?subject=' + encodeURIComponent(msg.subject) + '&body=' + encodeURIComponent(msg.body);
+                window.open('mailto:?subject=' + encodeURIComponent(msg.subject) + '&body=' + encodeURIComponent(msg.body), '_blank');
+
         }
 
         function sendSMS() {
