@@ -96,8 +96,10 @@
         <button class="secondary" onclick="redoAction(true)">↪️ Redo</button>
         <button class="secondary admin-only" onclick="document.getElementById('img-upload').click()">🖼️ Imagine</button>
         <input type="file" id="img-upload" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
-        <button class="secondary" onclick="saveBoardAsPNG()" style="background: #dbeafe; color: #1e40af;">💾 PNG</button>
-        <button class="secondary admin-only" onclick="clearBoard(true)">Șterge tot</button>
+        <button class="secondary" onclick="saveCurrentSlidePNG()" style="background: #dbeafe; color: #1e40af;">💾 PNG Slide</button>
+        <button class="secondary" onclick="saveAllSlidesPNG()" style="background: #e0e7ff; color: #3730a3;">📚 PNG Toate</button>
+        <button class="secondary admin-only" onclick="clearCurrentSlide(true)">🧹 Șterge slide</button>
+        <button class="danger admin-only" onclick="clearAllSlides(true)">🗑️ Șterge tot</button>
     </div>
 
     <script>
@@ -446,7 +448,8 @@
                     const target = slides.at(currentSlideIndex);
                     setBackgroundImage(target.bgSrc, false);
                     restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-                } else if (data.type === 'clear') { clearBoard(false); }
+                 } else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
+                else if (data.type === 'clear_all') { clearAllSlides(false); }
                 else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
                 else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
             });
@@ -505,7 +508,17 @@
             if (emit && conn && conn.open) conn.send({ type: 'image', src });
         }
 
-        function saveBoardAsPNG() {
+                function loadImageAsync(src) {
+            return new Promise((resolve) => {
+                if (!src) return resolve(null);
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function saveCurrentSlidePNG() {
             const exportCanvas = document.createElement('canvas');
             exportCanvas.width = VIRTUAL_WIDTH;
             exportCanvas.height = VIRTUAL_HEIGHT;
@@ -526,14 +539,68 @@
             link.click();
         }
 
-        function clearBoard(emit) {
+        async function saveAllSlidesPNG() {
+            saveCurrentCanvasToSlide();
+            const totalSlides = slides.length;
+            const gap = 24;
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = VIRTUAL_WIDTH;
+            exportCanvas.height = (VIRTUAL_HEIGHT * totalSlides) + (gap * (totalSlides - 1));
+            const eCtx = exportCanvas.getContext('2d');
+            eCtx.fillStyle = '#cbd5e1';
+            eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+            for (let i = 0; i < totalSlides; i++) {
+                const s = slides.at(i);
+                const offsetY = i * (VIRTUAL_HEIGHT + gap);
+                eCtx.fillStyle = '#ffffff';
+                eCtx.fillRect(0, offsetY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+                const bgImg = await loadImageAsync(s.bgSrc);
+                if (bgImg && bgImg.naturalWidth > 0) {
+                    const ratio = Math.min(VIRTUAL_WIDTH / bgImg.naturalWidth, VIRTUAL_HEIGHT / bgImg.naturalHeight);
+                    const w = bgImg.naturalWidth * ratio;
+                    const h = bgImg.naturalHeight * ratio;
+                    eCtx.drawImage(bgImg, (VIRTUAL_WIDTH - w) / 2, offsetY + (VIRTUAL_HEIGHT - h) / 2, w, h);
+                }
+                const drawImg = await loadImageAsync(s.drawing);
+                if (drawImg) {
+                    eCtx.drawImage(drawImg, 0, offsetY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+                }
+                eCtx.fillStyle = 'rgba(100, 116, 139, 0.7)';
+                eCtx.font = 'bold 22px system-ui, sans-serif';
+                eCtx.fillText('Slide ' + (i + 1) + ' / ' + totalSlides, 24, offsetY + 36);
+            }
+
+            const link = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+            link.download = 'Tabla-Completa-' + totalSlides + '-Slideuri-' + dateStr + '.png';
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function clearCurrentSlide(emit) {
             if (emit && !isAdmin) return;
             pushHistoryState();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             setBackgroundImage('', false);
             saveCurrentCanvasToSlide();
-            if (emit && conn && conn.open) conn.send({ type: 'clear' });
+            if (emit && conn && conn.open) conn.send({ type: 'clear_slide' });
         }
+
+        function clearAllSlides(emit) {
+            if (emit) {
+                if (!isAdmin) return;
+                if (!confirm("Sigur vrei să ștergi TOATE slide-urile și să începi o tablă nouă?")) return;
+            }
+            slides = new Array(makeSlide());
+            currentSlideIndex = 0;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            setBackgroundImage('', false);
+            saveCurrentCanvasToSlide();
+            if (emit && conn && conn.open) conn.send({ type: 'clear_all' });
+        }
+
 
         function getInviteUrl() {
             const myId = document.getElementById('my-id').innerText;
