@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v9.2</title>
+<title>Tablă Interactivă Live Pro v9.3</title>
+
 
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
@@ -111,6 +112,14 @@
         .mini-video-box { width: 100%; height: 84px; flex-shrink: 0; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,0.18); border: 2px solid white; }
         .mini-video-box video { width: 100%; height: 100%; object-fit: cover; }
         .guest-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; background: #f8fafc; border-radius: 6px; font-size: 12px; }
+#chat-panel { position: fixed; left: 10px; bottom: 14px; width: 270px; height: 230px; background: white; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.18); display: flex; flex-direction: column; z-index: 32; overflow: hidden; border: 1px solid #cbd5e1; transition: height 0.2s; }
+#chat-panel.minimized { height: 34px; }
+#chat-header { background: #1e293b; color: white; padding: 6px 10px; font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+#chat-messages { flex: 1; padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; font-size: 12px; background: #f8fafc; }
+.chat-msg { padding: 5px 8px; border-radius: 8px; background: white; border: 1px solid #e2e8f0; word-wrap: break-word; }
+.chat-msg.private { background: #fef3c7; border-color: #f59e0b; }
+#chat-input-box { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: white; border-top: 1px solid #e2e8f0; }
+.hand-badge { background: #f59e0b; color: white; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700; }
 
     </style>
 </head>
@@ -120,8 +129,9 @@
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
-        <div class="menu-group">
-            <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
+    <div class="menu-group admin-only">
+    <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
+
             <div class="dropdown-content">
                 <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
                 <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
@@ -179,9 +189,11 @@
                 <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
                 <button class="drop-item" onclick="sendSMS(); closeMenus()">📱 Trimite prin SMS</button>
                 <button class="drop-item" onclick="copyInviteLink(); closeMenus()">📋 Copiază Link Invitație</button>
+                <button class="drop-item" onclick="spawnDummyGuests(); closeMenus()">🤖 Simulează 3 Dummy (Test UI)</button>
             </div>
         </div>
 
+        <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
         <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
         <button class="danger" id="hangup-btn" style="display:none; padding: 4px 8px; font-size: 11px; border: none; border-radius: 5px; cursor: pointer;" onclick="endCall()">Închide</button>
         <span id="status">Se pregătește...</span>
@@ -260,6 +272,27 @@
     <div id="media-controls">
         <button id="btn-mic" class="secondary" onclick="toggleMic()">🎤 Mic ON</button>
         <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
+    </div>
+</div>
+
+    <!-- PANOU CHAT GRUP & PRIVAT ADMIN -->
+<div id="chat-panel">
+    <div id="chat-header" onclick="toggleChatPanel()">
+        <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
+        <span id="chat-toggle-icon">▾</span>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-box">
+        <div id="chat-target-row" style="display:flex; gap:4px;">
+            <select id="chat-target" style="flex:1; font-size:11px; padding:3px; border:1px solid #cbd5e1; border-radius:4px;">
+                <option value="all">📢 Către Toți (Grup)</option>
+                <option value="admin">👑 Privat către Admin</option>
+            </select>
+        </div>
+        <div style="display:flex; gap:4px;">
+            <input type="text" id="chat-input" placeholder="Scrie un mesaj..." onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-size:12px;">
+            <button onclick="sendChatMessage()" style="background:#2563eb; color:white; border:none; padding:5px 10px; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">Trimite</button>
+        </div>
     </div>
 </div>
 
@@ -463,11 +496,13 @@
         const isAdmin = !roomToJoin;
         let canGuestDraw = false;
 
-        if (!isAdmin) {
+        if (isAdmin) {
+            document.getElementById('chat-target-row').style.display = 'none';
+        } else {
             document.getElementById('role-badge').innerText = '👤 Partener';
-            document.getElementById('role-badge').style.background = '#f1f5f9';
-            document.getElementById('role-badge').style.color = '#334155';
-            document.getElementById('host-name').style.display = 'none';
+            document.getElementById('role-badge').style.background = '#475569';
+            document.getElementById('btn-raise-hand').style.display = 'inline-block';
+            document.getElementById('hangup-btn').innerText = 'Ieși';
             document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
             applyGuestDrawState(false);
         }
@@ -484,6 +519,7 @@
                 canvas.style.cursor = allowed ? 'crosshair' : 'not-allowed';
             }
         }
+
 
 
         function toggleGuestPermission() {
@@ -873,6 +909,9 @@
             if (emit && conn && conn.open) conn.send({ type: 'shape', shape, x0, y0, x1, y1, color, size });
         }
 
+        let canGuestSpeak = false, isHandRaised = false;
+        const allowedSpeakers = new Set();
+        const raisedHands = new Set();
 
         let peer = null, localStream = null, isMicOn = true, isCamOn = true;
         const connections = new Map();
@@ -910,6 +949,11 @@
                     isCamOn = false;
                 } catch (err2) { return false; }
             }
+        if (!isAdmin && !canGuestSpeak) {
+             isMicOn = false;
+             localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+         }
+
             document.getElementById('local-video').srcObject = localStream;
             updateMediaButtons();
             return true;
@@ -925,6 +969,8 @@
         }
 
         async function toggleMic() {
+           if (!isAdmin && !canGuestSpeak) return alert("Microfonul este pus pe Mute de către Administrator. Apasă '✋ Ridică mâna' pentru a cere cuvântul.");
+
             const ok = await startLocalMedia();
             if (!ok) return alert("Permite accesul la microfon din iconița de lângă adresa site-ului.");
             isMicOn = !isMicOn;
@@ -960,6 +1006,17 @@
             updateVideoLayout();
         }
 
+        function renameGuest(peerId) {
+            if (!isAdmin) return;
+            const current = guestNames.get(peerId) || 'Invitat';
+            const next = prompt("Noul nume pentru acest participant:", current);
+            if (next && next.trim()) {
+                guestNames.set(peerId, next.trim());
+                renderGuestsControlUI();
+                updateVideoLayout();
+            }
+        }
+
         function renderGuestsControlUI() {
             if (!isAdmin) return;
             const list = document.getElementById('guests-control-list');
@@ -975,13 +1032,91 @@
                 row.className = 'guest-row';
                 const name = guestNames.get(id) || ('Invitat ' + idx);
                 const isActive = (activeDrawerId === id);
-                row.innerHTML = '<span>👤 <b>' + name + '</b></span>' +
-                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 7px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#dc2626') + '; color:white;">' +
-                    (isActive ? '✏️ Are creionul' : '🔒 Dă creionul') + '</button>';
+                const canSpeak = allowedSpeakers.has(id);
+                const hasHand = raisedHands.has(id);
+
+                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge">✋</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
+                    '<div style="display:flex; gap:3px;">' +
+                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
+                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
+                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
+                    '</div>';
                 list.appendChild(row);
                 idx++;
             });
         }
+
+        function toggleGuestMic(peerId) {
+            if (!isAdmin) return;
+            if (allowedSpeakers.has(peerId)) allowedSpeakers.delete(peerId);
+            else {
+                allowedSpeakers.add(peerId);
+                raisedHands.delete(peerId);
+            }
+            const c = connections.get(peerId);
+            if (c && c.open) c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(peerId) });
+            renderGuestsControlUI();
+        }
+
+        function toggleRaiseHand() {
+            if (isAdmin) return;
+            isHandRaised = !isHandRaised;
+            const btn = document.getElementById('btn-raise-hand');
+            btn.innerText = isHandRaised ? '✋ Mână ridicată (Anulează)' : '✋ Ridică mâna';
+            btn.style.background = isHandRaised ? '#dc2626' : '#f59e0b';
+            conn.send({ type: 'raise_hand', raised: isHandRaised });
+        }
+
+        function toggleChatPanel() {
+            const p = document.getElementById('chat-panel');
+            const isMin = p.classList.toggle('minimized');
+            document.getElementById('chat-toggle-icon').innerText = isMin ? '▴' : '▾';
+            if (!isMin) document.getElementById('chat-unread').style.display = 'none';
+        }
+
+        function appendChatMessage(sender, text, isPrivate) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'chat-msg' + (isPrivate ? ' private' : '');
+            div.innerHTML = '<b>' + sender + (isPrivate ? ' (Privat Admin)' : '') + ':</b> ' + text;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+            if (document.getElementById('chat-panel').classList.contains('minimized')) {
+                document.getElementById('chat-unread').style.display = 'inline-block';
+            }
+        }
+
+        function sendChatMessage() {
+            const inp = document.getElementById('chat-input');
+            const text = inp.value.trim();
+            if (!text) return;
+            const target = isAdmin ? 'all' : document.getElementById('chat-target').value;
+            const myName = isAdmin ? (document.getElementById('host-name').value.trim() || 'Admin') : (localStorage.getItem('myGuestName') || 'Invitat');
+            const isPrivate = (target === 'admin');
+
+            appendChatMessage('Tu', text, isPrivate);
+            conn.send({ type: 'chat', sender: myName, text: text, target: target });
+            inp.value = '';
+        }
+
+        function spawnDummyGuests() {
+            if (!isAdmin) return;
+            const dummies = [
+                { id: 'dummy-1', name: 'Ana Popescu', hand: true },
+                { id: 'dummy-2', name: 'Mihai Ionescu', hand: false },
+                { id: 'dummy-3', name: 'Elena Radu', hand: true }
+            ];
+            dummies.forEach((d) => {
+                connections.set(d.id, { open: false, send: () => {}, close: () => {} });
+                guestNames.set(d.id, d.name);
+                remoteStreams.set(d.id, null);
+                if (d.hand) raisedHands.add(d.id);
+            });
+            appendChatMessage('Ana Popescu', 'Bună ziua! Am o întrebare la exercițiul 2.', true);
+            appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
+            updateConnectionStatusUI();
+        }
+
 
         function updateVideoLayout() {
             const remoteVid = document.getElementById('remote-video');
@@ -1021,7 +1156,8 @@
         function updateConnectionStatusUI() {
             const statusEl = document.getElementById('status');
             if (connections.size > 0) {
-                statusEl.innerText = 'Conectat (' + connections.size + (connections.size === 1 ? ' invitat)' : ' invitați)');
+                statusEl.innerText = isAdmin ? ('Conectat (' + connections.size + (connections.size === 1 ? ' invitat)' : ' invitați)')) : 'Conectat la sesiune';
+
                 statusEl.classList.add('connected');
                 document.getElementById('hangup-btn').style.display = 'inline-block';
             } else {
@@ -1079,6 +1215,8 @@
                     c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
                 } else {
                     const guestName = prompt("Introdu numele tău pentru sesiune:", "Invitat") || "Invitat";
+                    localStorage.setItem('myGuestName', guestName);
+
                     c.send({ type: 'hello', name: guestName });
                 }
             });
@@ -1095,6 +1233,29 @@
                     updateVideoLayout();
                     return;
                 }
+if (data.type === 'mic_perm') {
+    canGuestSpeak = data.canSpeak;
+    isMicOn = data.canSpeak;
+    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+    updateMediaButtons();
+    return;
+}
+if (data.type === 'raise_hand') {
+    if (data.raised) raisedHands.add(c.peer);
+    else raisedHands.delete(c.peer);
+    renderGuestsControlUI();
+    return;
+}
+if (data.type === 'chat') {
+    if (isAdmin) {
+        appendChatMessage(data.sender, data.text, data.target === 'admin');
+        if (data.target === 'all') broadcastExcept(c.peer, data);
+    } else {
+        appendChatMessage(data.sender, data.text, false);
+    }
+    return;
+}
+                
 if (isAdmin) {
 if (c.peer !== activeDrawerId) return;
 broadcastExcept(c.peer, data);
