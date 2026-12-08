@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-        <title>Tablă Interactivă Live Pro v8.2</title>
+        <title>Tablă Interactivă Live Pro v8.3</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
@@ -36,6 +36,8 @@
         .video-label { position: absolute; bottom: 4px; left: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
         #media-controls { display: flex; gap: 6px; justify-content: center; }
         #media-controls button { flex: 1; padding: 5px; font-size: 11px; }
+        #eraser-cursor { position: fixed; border: 2px dashed #475569; background: rgba(255,255,255,0.4); border-radius: 50%; pointer-events: none; display: none; z-index: 50; transform: translate(-50%, -50%); }
+
     </style>
 
 </head>
@@ -62,6 +64,7 @@
     </div>
 
     <div id="guest-lock-banner">🔒 Doar vizualizare (Așteaptă permisiunea administratorului pentru a scrie)</div>
+    <div id="eraser-cursor"></div>
 
     <div id="board-container">
         <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
@@ -91,7 +94,13 @@
         <div class="color-btn" style="background: #16a34a;" onclick="setColor('#16a34a', this)"></div>
         <span id="size-label" style="font-size: 11px; font-weight: 600; color: #475569;">Grosime: 3</span>
         <input type="range" id="size-slider" min="1" max="40" value="3" oninput="updateSizeLabel()" style="width: 80px;">
-        <button id="btn-eraser" class="secondary" onclick="setEraser()">🧹 Radieră</button>
+        <button id="tool-pen" class="secondary active-tool" onclick="setTool('pen')">✏️ Creion</button>
+        <button id="tool-line" class="secondary" onclick="setTool('line')">📏 Linie</button>
+        <button id="tool-rect" class="secondary" onclick="setTool('rect')">⬜ Dreptunghi</button>
+        <button id="tool-circle" class="secondary" onclick="setTool('circle')">⭕ Cerc</button>
+        <button id="tool-triangle" class="secondary" onclick="setTool('triangle')">🔺 Triunghi</button>
+        <button id="btn-eraser" class="secondary" onclick="setTool('eraser')">🧹 Radieră</button>
+
         <button class="secondary" onclick="undoAction(true)">↩️ Undo</button>
         <button class="secondary" onclick="redoAction(true)">↪️ Redo</button>
         <button class="secondary admin-only" onclick="document.getElementById('img-upload').click()">🖼️ Imagine</button>
@@ -261,29 +270,76 @@
         window.addEventListener('resize', fitBoardToScreen);
         fitBoardToScreen();
 
-        let isDrawing = false, currentColor = '#000000', isEraser = false;
+   
         let lastX = 0, lastY = 0;
+
+
+
+
+
+
+
+
+        let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
+        let startX = 0, startY = 0, lastX = 0, lastY = 0, snapshotBeforeShape = null;
+        const eraserCursor = document.getElementById('eraser-cursor');
+
+        function updateCursorStyle() {
+            if (!isAdmin && !canGuestDraw) {
+                canvas.style.cursor = 'not-allowed';
+                eraserCursor.style.display = 'none';
+            } else if (currentTool === 'eraser') {
+                canvas.style.cursor = 'none';
+            } else {
+                canvas.style.cursor = 'crosshair';
+                eraserCursor.style.display = 'none';
+            }
+        }
+
+        function updateEraserVisualSize() {
+            if (currentTool !== 'eraser') return;
+            const rect = canvas.getBoundingClientRect();
+            const sliderVal = parseInt(document.getElementById('size-slider').value);
+            const virtualDiameter = sliderVal * 2.2;
+            const screenDiameter = virtualDiameter * (rect.width / VIRTUAL_WIDTH);
+            eraserCursor.style.width = screenDiameter + 'px';
+            eraserCursor.style.height = screenDiameter + 'px';
+        }
 
         function updateSizeLabel() {
             const val = document.getElementById('size-slider').value;
-            document.getElementById('size-label').innerText = (isEraser ? 'Radieră: ' : 'Grosime: ') + val;
+            document.getElementById('size-label').innerText = (currentTool === 'eraser' ? 'Radieră: ' : 'Grosime: ') + val;
+            updateEraserVisualSize();
+        }
+
+        function highlightActiveToolButton() {
+            ['pen', 'line', 'rect', 'circle', 'triangle'].forEach(t => {
+                const el = document.getElementById('tool-' + t);
+                if (el) el.classList.toggle('active-tool', currentTool === t);
+            });
+            document.getElementById('btn-eraser').classList.toggle('active-tool', currentTool === 'eraser');
         }
 
         function setColor(color, btn) {
-            isEraser = false; currentColor = color;
+            currentColor = color;
+            if (currentTool === 'eraser') currentTool = 'pen';
             document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btn-eraser').classList.remove('active-tool');
             btn.classList.add('active');
+            highlightActiveToolButton();
             updateSizeLabel();
+            updateCursorStyle();
         }
 
-        function setEraser() {
-            isEraser = true;
-            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btn-eraser').classList.add('active-tool');
-            const slider = document.getElementById('size-slider');
-            if (parseInt(slider.value) < 10) slider.value = 18;
+        function setTool(tool) {
+            currentTool = tool;
+            if (tool === 'eraser') {
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                const slider = document.getElementById('size-slider');
+                if (parseInt(slider.value) < 12) slider.value = 20;
+            }
+            highlightActiveToolButton();
             updateSizeLabel();
+            updateCursorStyle();
         }
 
         function getVirtualCoords(e) {
@@ -294,6 +350,19 @@
             };
         }
 
+        canvas.addEventListener('pointerenter', () => {
+            updateCursorStyle();
+            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
+                updateEraserVisualSize();
+                eraserCursor.style.display = 'block';
+            }
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+            eraserCursor.style.display = 'none';
+            finishStroke();
+        });
+
         canvas.addEventListener('pointerdown', (e) => {
             if (!isAdmin && !canGuestDraw) return;
             isDrawing = true;
@@ -301,19 +370,95 @@
             pushHistoryState();
             if (conn && conn.open) conn.send({ type: 'push_history' });
             const coords = getVirtualCoords(e);
-            lastX = coords.x; lastY = coords.y;
+            startX = lastX = coords.x;
+            startY = lastY = coords.y;
+            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+            }
         });
 
         canvas.addEventListener('pointermove', (e) => {
+            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
+                updateEraserVisualSize();
+                eraserCursor.style.display = 'block';
+                eraserCursor.style.left = e.clientX + 'px';
+                eraserCursor.style.top = e.clientY + 'px';
+            }
             if (!isDrawing) return;
             if (!isAdmin && !canGuestDraw) return;
+
             const coords = getVirtualCoords(e);
-            const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
             const sliderVal = parseInt(document.getElementById('size-slider').value);
-            const activeSize = isEraser ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
-            drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, isEraser);
-            lastX = coords.x; lastY = coords.y;
+
+            if (currentTool === 'pen' || currentTool === 'eraser') {
+                const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
+                const activeSize = currentTool === 'eraser' ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
+                drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, currentTool === 'eraser');
+                lastX = coords.x;
+                lastY = coords.y;
+            } else {
+                ctx.putImageData(snapshotBeforeShape, 0, 0);
+                drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
+                lastX = coords.x;
+                lastY = coords.y;
+            }
         });
+
+        function finishStroke() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+                const sliderVal = parseInt(document.getElementById('size-slider').value);
+                if (conn && conn.open) {
+                    conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
+                }
+                snapshotBeforeShape = null;
+            }
+            saveCurrentCanvasToSlide();
+        }
+        canvas.addEventListener('pointerup', finishStroke);
+
+        function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
+            ctx.save();
+            ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+            if (!erase) ctx.strokeStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.lineWidth = size;
+            ctx.stroke();
+            ctx.closePath();
+            ctx.restore();
+            if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
+        }
+
+        function drawShape(shape, x0, y0, x1, y1, color, size, emit) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+            ctx.beginPath();
+            if (shape === 'line') {
+                ctx.moveTo(x0, y0);
+                ctx.lineTo(x1, y1);
+            } else if (shape === 'rect') {
+                ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+            } else if (shape === 'circle') {
+                const radius = Math.hypot(x1 - x0, y1 - y0);
+                ctx.arc(x0, y0, radius, 0, Math.PI * 2);
+            } else if (shape === 'triangle') {
+                const midX = (x0 + x1) / 2;
+                ctx.moveTo(midX, y0);
+                ctx.lineTo(x1, y1);
+                ctx.lineTo(x0, y1);
+                ctx.closePath();
+            }
+            if (shape !== 'rect') ctx.stroke();
+            ctx.restore();
+            if (emit && conn && conn.open) conn.send({ type: 'shape', shape, x0, y0, x1, y1, color, size });
+        }
+
+
 
         function finishStroke() {
             if (isDrawing) { isDrawing = false; saveCurrentCanvasToSlide(); }
@@ -447,7 +592,11 @@
                 if (data.type === 'draw') {
                     if (isAdmin && !canGuestDraw) return;
                     drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-                } else if (data.type === 'push_history') { pushHistoryState(); }
+                } else if (data.type === 'shape') {
+                    if (isAdmin && !canGuestDraw) return;
+                    drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+                }
+                else if (data.type === 'push_history') { pushHistoryState(); }
                 else if (data.type === 'undo') { undoAction(false); }
                 else if (data.type === 'redo') { redoAction(false); }
                 else if (data.type === 'new_slide') {
