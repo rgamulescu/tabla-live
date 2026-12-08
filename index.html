@@ -37,7 +37,12 @@
         #media-controls { display: flex; gap: 6px; justify-content: center; }
         #media-controls button { flex: 1; padding: 5px; font-size: 11px; }
     </style>
-    <script src="https://unpkg.com"></script>
+        <script>
+            var s = document.createElement('script');
+            s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
+            document.head.appendChild(s);
+    </script>
+
 </head>
 <body>
 
