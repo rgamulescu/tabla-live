@@ -3,75 +3,221 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-        <title>Tablă Interactivă Live Pro v8.4</title>
+    <title>Tablă Interactivă Live Pro v9.0</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
-        #top-bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 14px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); display: flex; gap: 8px; align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; max-width: 90vw; transition: transform 0.3s ease, opacity 0.3s ease; }
-        #top-bar.hidden { transform: translate(-50%, -150%); opacity: 0; pointer-events: none; }
-        #toggle-menu-btn { position: fixed; top: 10px; left: 10px; z-index: 30; background: white; color: #334155; border: 1px solid #cbd5e1; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; }
-        #slides-panel { position: fixed; left: 12px; top: 55px; bottom: 80px; width: 110px; background: rgba(255, 255, 255, 0.95); border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px; display: flex; flex-direction: column; gap: 8px; z-index: 20; overflow-y: auto; }
-        .slide-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 6px; background: white; cursor: pointer; text-align: center; font-size: 12px; font-weight: 600; color: #334155; }
+        body { overflow: hidden; background: #cbd5e1; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
+
+        /* BARA DE MENIU SUS (TIP DESKTOP APP) */
+        #menubar {
+            position: fixed; top: 0; left: 0; right: 0; height: 42px;
+            background: #1e293b; color: #f8fafc; display: flex; align-items: center;
+            padding: 0 12px; gap: 6px; z-index: 40; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            font-size: 13px;
+        }
+        .menu-group { position: relative; }
+        .menu-trigger {
+            background: transparent; color: #f8fafc; border: none; padding: 6px 10px;
+            border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500;
+        }
+        .menu-trigger:hover { background: #334155; }
+        .dropdown-content {
+            display: none; position: absolute; top: 36px; left: 0; min-width: 210px;
+            background: white; color: #1e293b; border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); border: 1px solid #cbd5e1;
+            padding: 6px; z-index: 60; flex-direction: column; gap: 3px;
+        }
+        .menu-group.open .dropdown-content { display: flex; }
+        .drop-item {
+            background: transparent; color: #1e293b; border: none; text-align: left;
+            padding: 7px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;
+            font-weight: 500; display: flex; align-items: center; justify-content: space-between;
+        }
+        .drop-item:hover { background: #eff6ff; color: #1d4ed8; }
+        .drop-item.danger-text { color: #dc2626; }
+        .drop-item.danger-text:hover { background: #fef2f2; }
+        .drop-sep { height: 1px; background: #e2e8f0; margin: 4px 0; }
+
+        /* TRUSA VERTICALĂ DIN STÂNGA (TIP GIMP) */
+        #left-dock {
+            position: fixed; left: 10px; top: 52px; width: 58px;
+            background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            padding: 6px; display: flex; flex-direction: column; align-items: center;
+            gap: 6px; z-index: 30; transition: transform 0.25s ease;
+        }
+        #left-dock.collapsed { transform: translateX(-80px); }
+        #show-dock-btn {
+            position: fixed; left: 10px; top: 52px; z-index: 29;
+            background: white; color: #1e293b; border: 1px solid #cbd5e1;
+            padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 700;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer; display: none;
+        }
+        .tool-icon {
+            width: 42px; height: 36px; border: 1px solid transparent; border-radius: 8px;
+            background: #f8fafc; color: #334155; font-size: 16px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tool-icon:hover { background: #e2e8f0; }
+        .tool-icon.active-tool { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+        .color-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+        .color-dot.active { border-color: #1e293b; transform: scale(1.18); }
+
+        /* PANOU SLIDE-URI (PLIANT) */
+        #slides-panel {
+            position: fixed; left: 78px; top: 52px; bottom: 16px; width: 112px;
+            background: rgba(255, 255, 255, 0.96); border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px;
+            display: flex; flex-direction: column; gap: 8px; z-index: 25; overflow-y: auto;
+        }
+        #slides-panel.hidden { display: none; }
+        .slide-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 5px; background: white; cursor: pointer; text-align: center; font-size: 11px; font-weight: 600; color: #334155; }
         .slide-item.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-        .slide-thumb { width: 100%; height: 46px; background: #f8fafc; border-radius: 4px; margin-bottom: 4px; object-fit: contain; display: block; border: 1px solid #e2e8f0; }
-        #toolbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 8px; align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; max-width: 96vw; transition: opacity 0.3s; }
-        #toolbar.locked { opacity: 0.45; pointer-events: none; }
-        #guest-lock-banner { position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.85); color: white; padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; z-index: 25; display: none; pointer-events: none; }
-        .color-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-        .color-btn.active { border-color: #333; transform: scale(1.2); }
-        button { padding: 6px 10px; border: none; border-radius: 6px; background: #2563eb; color: white; font-weight: 600; cursor: pointer; font-size: 12px; }
-        button.secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
-        button.secondary.active-tool { background: #cbd5e1; border-color: #475569; }
-        button.danger { background: #dc2626; color: white; }
-        button.success { background: #16a34a; color: white; }
-        input[type="text"] { padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 6px; width: 135px; font-size: 12px; }
-        #status { font-size: 12px; font-weight: 600; color: #dc2626; }
-        #status.connected { color: #16a34a; }
-        #board-container { position: relative; background: white; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border-radius: 8px; overflow: hidden; }
+        .slide-thumb { width: 100%; height: 46px; background: #f8fafc; border-radius: 4px; margin-bottom: 3px; object-fit: contain; display: block; border: 1px solid #e2e8f0; }
+
+        /* ZONA DE LUCRU & ZOOM */
+        #workspace {
+            position: fixed; top: 42px; left: 0; right: 0; bottom: 0;
+            display: flex; align-items: center; justify-content: center; overflow: auto;
+        }
+        #board-container {
+            position: relative; background: white; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border-radius: 6px; overflow: hidden; transform-origin: center center; transition: transform 0.15s ease;
+        }
         #bg-image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; z-index: 1; }
         canvas { position: relative; display: block; background: transparent; cursor: crosshair; z-index: 2; width: 100%; height: 100%; }
-        #video-panel { position: fixed; right: 12px; bottom: 80px; display: flex; flex-direction: column; gap: 8px; z-index: 20; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
-        .video-box { width: 140px; height: 100px; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; }
+
+        /* PANOU VIDEO DREAPTA */
+        #video-panel { position: fixed; right: 12px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 25; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        .video-box { width: 136px; height: 96px; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; }
         .video-box video { width: 100%; height: 100%; object-fit: cover; }
-        .video-label { position: absolute; bottom: 4px; left: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
-        #media-controls { display: flex; gap: 6px; justify-content: center; }
-        #media-controls button { flex: 1; padding: 5px; font-size: 11px; }
+        .video-label { position: absolute; bottom: 4px; left: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 10px; padding: 2px 5px; border-radius: 4px; }
+        #media-controls { display: flex; gap: 5px; }
+        #media-controls button { flex: 1; padding: 5px; font-size: 11px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+        button.secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+        button.danger { background: #dc2626; color: white; }
+        button.success { background: #16a34a; color: white; }
+
         #eraser-cursor { position: fixed; border: 2px dashed #475569; background: rgba(255,255,255,0.4); border-radius: 50%; pointer-events: none; display: none; z-index: 50; transform: translate(-50%, -50%); }
-
+        #guest-lock-banner { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.9); color: white; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; z-index: 35; display: none; pointer-events: none; }
+        #status { font-size: 12px; font-weight: 600; color: #fca5a5; margin-left: auto; }
+        #status.connected { color: #86efac; }
     </style>
-
 </head>
 <body>
 
-    <button id="toggle-menu-btn" onclick="toggleTopBar()">▲ Ascunde</button>
+    <!-- BARA DE MENIU SUS -->
+    <div id="menubar">
+        <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
-    <div id="top-bar">
-        <span id="role-badge" style="font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: #dbeafe; color: #1e40af;">👑 Admin</span>
-        <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()">
-        <button id="btn-perm" class="danger" onclick="toggleGuestPermission()">🔒 Partener: Blocat</button>
-        <button onclick="sendWhatsApp()" class="success">💬 WhatsApp</button>
-        <button onclick="sendEmail()">✉️ Email</button>
-        <button onclick="sendSMS()" style="background: #7c3aed;">📱 SMS</button>
-        <button class="secondary" onclick="copyInviteLink()">📋 Link</button>
-        <button class="danger" id="hangup-btn" style="display:none;" onclick="endCall()">Închide</button>
+        <div class="menu-group">
+            <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
+            <div class="dropdown-content">
+                <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
+                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
+                <div class="drop-sep"></div>
+                <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
+                <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
+            </div>
+        </div>
+
+        <div class="menu-group">
+            <button class="menu-trigger" onclick="toggleMenu(this)">✏️ Editare ▾</button>
+            <div class="dropdown-content">
+                <button class="drop-item" onclick="undoAction(true); closeMenus()">↩️ Undo (Anulează)</button>
+                <button class="drop-item" onclick="redoAction(true); closeMenus()">↪️ Redo (Refă)</button>
+                <div class="drop-sep"></div>
+                <button class="drop-item admin-only" onclick="clearCurrentSlide(true); closeMenus()">🧹 Șterge slide curent</button>
+                <button class="drop-item danger-text admin-only" onclick="clearAllSlides(true); closeMenus()">🗑️ Șterge toate slide-urile</button>
+            </div>
+        </div>
+
+        <div class="menu-group admin-only">
+            <button class="menu-trigger" onclick="toggleMenu(this)">📐 Pagină ▾</button>
+            <div class="dropdown-content">
+                <button class="drop-item" onclick="setPaperType('blank', true); closeMenus()">⬜ Alb simplu</button>
+                <button class="drop-item" onclick="setPaperType('math', true); closeMenus()">⊞ Matematică (Pătrățele)</button>
+                <button class="drop-item" onclick="setPaperType('lined', true); closeMenus()">☰ Română / Dictando (Linii)</button>
+                <button class="drop-item" onclick="setPaperType('dots', true); closeMenus()">⠿ Punctat (Grid)</button>
+            </div>
+        </div>
+
+        <div class="menu-group">
+            <button class="menu-trigger" onclick="toggleMenu(this)">🔍 Vizualizare ▾</button>
+            <div class="dropdown-content">
+                <button class="drop-item" onclick="changeZoom(0.15)">➕ Zoom In (+)</button>
+                <button class="drop-item" onclick="changeZoom(-0.15)">➖ Zoom Out (-)</button>
+                                <button class="drop-item" onclick="resetZoom(); closeMenus()">🎯 Reset Zoom (100%)</button>
+                <div class="drop-sep"></div>
+                <button class="drop-item" onclick="toggleSlidesPanel(); closeMenus()">📑 Arată / Ascunde Slide-uri</button>
+                <button class="drop-item" onclick="toggleLeftDock(); closeMenus()">🧰 Arată / Ascunde Trusă unelte</button>
+            </div>
+        </div>
+
+        <div class="menu-group">
+            <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
+            <div class="dropdown-content" style="min-width: 230px;">
+                <div style="padding: 4px 8px;">
+                    <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px;">
+                </div>
+                <button id="btn-perm" class="drop-item danger-text admin-only" onclick="toggleGuestPermission()">🔒 Partener: Blocat (Click pt. acces)</button>
+                <div class="drop-sep"></div>
+                <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
+                <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
+                <button class="drop-item" onclick="sendSMS(); closeMenus()">📱 Trimite prin SMS</button>
+                <button class="drop-item" onclick="copyInviteLink(); closeMenus()">📋 Copiază Link Invitație</button>
+            </div>
+        </div>
+
+        <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
+        <button class="danger" id="hangup-btn" style="display:none; padding: 4px 8px; font-size: 11px; border: none; border-radius: 5px; cursor: pointer;" onclick="endCall()">Închide</button>
         <span id="status">Se pregătește...</span>
         <span id="my-id" style="display:none;"></span>
     </div>
 
-    <div id="slides-panel">
-        <button id="btn-new-slide" class="admin-only" onclick="createNewSlide()" style="width: 100%; padding: 7px;">+ Slide nou</button>
-        <div id="slides-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    <input type="file" id="img-upload" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
+
+    <!-- TRUSA VERTICALĂ DIN STÂNGA -->
+    <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
+    <div id="left-dock">
+        <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
+        <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
+        <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
+        <button id="tool-rect" class="tool-icon" title="Dreptunghi" onclick="setTool('rect')">⬜</button>
+        <button id="tool-circle" class="tool-icon" title="Cerc" onclick="setTool('circle')">⭕</button>
+        <button id="tool-triangle" class="tool-icon" title="Triunghi" onclick="setTool('triangle')">🔺</button>
+        <button id="btn-eraser" class="tool-icon" title="Radieră" onclick="setTool('eraser')">🧹</button>
+        <div style="height:1px; width:80%; background:#e2e8f0; margin: 2px 0;"></div>
+        <div class="color-btn color-dot active" style="background: #000000;" onclick="setColor('#000000', this)"></div>
+        <div class="color-btn color-dot" style="background: #ef4444;" onclick="setColor('#ef4444', this)"></div>
+        <div class="color-btn color-dot" style="background: #2563eb;" onclick="setColor('#2563eb', this)"></div>
+        <div class="color-dot color-btn" style="background: #16a34a;" onclick="setColor('#16a34a', this)"></div>
+        <div style="height:1px; width:80%; background:#e2e8f0; margin: 2px 0;"></div>
+        <span id="size-label" style="font-size: 10px; font-weight: 700; color: #475569;">3px</span>
+        <input type="range" id="size-slider" min="1" max="40" value="3" oninput="updateSizeLabel()" style="width: 44px;">
+        <div style="height:1px; width:80%; background:#e2e8f0; margin: 2px 0;"></div>
+        <button class="tool-icon" title="Undo" onclick="undoAction(true)">↩️</button>
+        <button class="tool-icon" title="Redo" onclick="redoAction(true)">↪️</button>
     </div>
 
-    <div id="guest-lock-banner">🔒 Doar vizualizare (Așteaptă permisiunea administratorului pentru a scrie)</div>
+    <!-- PANOU SLIDE-URI -->
+    <div id="slides-panel">
+        <button id="btn-new-slide" class="admin-only" onclick="createNewSlide()" style="width: 100%; padding: 6px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 11px; cursor: pointer;">+ Slide nou</button>
+        <div id="slides-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+    </div>
+
+    <div id="guest-lock-banner">🔒 Doar vizualizare (Așteaptă permisiunea administratorului)</div>
     <div id="eraser-cursor"></div>
 
-    <div id="board-container">
-        <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
-
-        <canvas id="board"></canvas>
+    <!-- ZONA DE LUCRU CU ZOOM -->
+    <div id="workspace">
+        <div id="board-container">
+            <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
+            <canvas id="board"></canvas>
+        </div>
     </div>
 
+    <!-- VIDEO PANEL -->
     <div id="video-panel">
         <div class="video-box">
             <video id="remote-video" autoplay playsinline></video>
@@ -86,32 +232,7 @@
             <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
         </div>
     </div>
-
-    <div id="toolbar">
-        <div class="color-btn active" style="background: #000000;" onclick="setColor('#000000', this)"></div>
-        <div class="color-btn" style="background: #ef4444;" onclick="setColor('#ef4444', this)"></div>
-        <div class="color-btn" style="background: #2563eb;" onclick="setColor('#2563eb', this)"></div>
-        <div class="color-btn" style="background: #16a34a;" onclick="setColor('#16a34a', this)"></div>
-        <span id="size-label" style="font-size: 11px; font-weight: 600; color: #475569;">Grosime: 3</span>
-        <input type="range" id="size-slider" min="1" max="40" value="3" oninput="updateSizeLabel()" style="width: 80px;">
-        <button id="tool-pen" class="secondary active-tool" onclick="setTool('pen')">✏️ Creion</button>
-        <button id="tool-line" class="secondary" onclick="setTool('line')">📏 Linie</button>
-        <button id="tool-rect" class="secondary" onclick="setTool('rect')">⬜ Dreptunghi</button>
-        <button id="tool-circle" class="secondary" onclick="setTool('circle')">⭕ Cerc</button>
-        <button id="tool-triangle" class="secondary" onclick="setTool('triangle')">🔺 Triunghi</button>
-        <button id="btn-eraser" class="secondary" onclick="setTool('eraser')">🧹 Radieră</button>
-
-        <button class="secondary" onclick="undoAction(true)">↩️ Undo</button>
-        <button class="secondary" onclick="redoAction(true)">↪️ Redo</button>
-        <button class="secondary admin-only" onclick="document.getElementById('img-upload').click()">🖼️ Imagine</button>
-        <input type="file" id="img-upload" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
-        <button class="secondary" onclick="saveCurrentSlidePNG()" style="background: #dbeafe; color: #1e40af;">💾 PNG Slide</button>
-        <button class="secondary" onclick="saveAllSlidesPNG()" style="background: #e0e7ff; color: #3730a3;">📚 PNG Toate</button>
-        <button class="secondary admin-only" onclick="clearCurrentSlide(true)">🧹 Șterge slide</button>
-        <button class="danger admin-only" onclick="clearAllSlides(true)">🗑️ Șterge tot</button>
-    </div>
-
-    <script>
+ <script>
         const boardContainer = document.getElementById('board-container');
         const canvas = document.getElementById('board');
         const ctx = canvas.getContext('2d');
@@ -120,6 +241,100 @@
         const toggleMenuBtn = document.getElementById('toggle-menu-btn');
         const toolbar = document.getElementById('toolbar');
         const guestLockBanner = document.getElementById('guest-lock-banner');
+
+             /* MENIURI DERULANTE, TRUSĂ STÂNGA & ZOOM */
+        function toggleMenu(btn) {
+            const group = btn.parentElement;
+            const wasOpen = group.classList.contains('open');
+            closeMenus();
+            if (!wasOpen) group.classList.add('open');
+        }
+        function closeMenus() {
+            document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
+        }
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.menu-group')) closeMenus();
+        });
+
+        function toggleLeftDock() {
+            const dock = document.getElementById('left-dock');
+            const showBtn = document.getElementById('show-dock-btn');
+            const slidesPanel = document.getElementById('slides-panel');
+            const collapsed = dock.classList.toggle('collapsed');
+            showBtn.style.display = collapsed ? 'block' : 'none';
+            slidesPanel.style.left = collapsed ? '56px' : '78px';
+        }
+
+        function toggleSlidesPanel() {
+            document.getElementById('slides-panel').classList.toggle('hidden');
+        }
+
+        let currentZoom = 1;
+        function changeZoom(delta) {
+            currentZoom = Math.min(2.5, Math.max(0.5, +(currentZoom + delta).toFixed(2)));
+            applyZoom();
+        }
+        function resetZoom() {
+            currentZoom = 1;
+            applyZoom();
+        }
+        function applyZoom() {
+            boardContainer.style.transform = 'scale(' + currentZoom + ')';
+            document.getElementById('zoom-badge').innerText = Math.round(currentZoom * 100) + '%';
+        }
+
+        /* FUNDALURI ȘCOLARE (MATEMATICĂ, ROMÂNĂ, PUNCTAT) */
+        let currentPaperType = 'blank';
+        function generatePaperDataUrl(type) {
+            if (!type || type === 'blank') return '';
+            const c = document.createElement('canvas');
+            c.width = VIRTUAL_WIDTH;
+            c.height = VIRTUAL_HEIGHT;
+            const pCtx = c.getContext('2d');
+            pCtx.fillStyle = '#ffffff';
+            pCtx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+            if (type === 'math') {
+                pCtx.strokeStyle = '#cbd5e1';
+                pCtx.lineWidth = 1;
+                const step = 40;
+                for (let x = step; x < VIRTUAL_WIDTH; x += step) {
+                    pCtx.beginPath(); pCtx.moveTo(x, 0); pCtx.lineTo(x, VIRTUAL_HEIGHT); pCtx.stroke();
+                }
+                for (let y = step; y < VIRTUAL_HEIGHT; y += step) {
+                    pCtx.beginPath(); pCtx.moveTo(0, y); pCtx.lineTo(VIRTUAL_WIDTH, y); pCtx.stroke();
+                }
+            } else if (type === 'lined') {
+                pCtx.strokeStyle = '#93c5fd';
+                pCtx.lineWidth = 1.5;
+                const step = 55;
+                for (let y = step; y < VIRTUAL_HEIGHT; y += step) {
+                    pCtx.beginPath(); pCtx.moveTo(0, y); pCtx.lineTo(VIRTUAL_WIDTH, y); pCtx.stroke();
+                }
+                pCtx.strokeStyle = '#fca5a5';
+                pCtx.lineWidth = 2;
+                pCtx.beginPath(); pCtx.moveTo(140, 0); pCtx.lineTo(140, VIRTUAL_HEIGHT); pCtx.stroke();
+            } else if (type === 'dots') {
+                pCtx.fillStyle = '#94a3b8';
+                const step = 40;
+                for (let x = step; x < VIRTUAL_WIDTH; x += step) {
+                    for (let y = step; y < VIRTUAL_HEIGHT; y += step) {
+                        pCtx.beginPath(); pCtx.arc(x, y, 2, 0, Math.PI * 2); pCtx.fill();
+                    }
+                }
+            }
+            return c.toDataURL('image/png');
+        }
+
+        function setPaperType(type, emit = true) {
+            if (emit && !isAdmin) return;
+            currentPaperType = type;
+            const url = generatePaperDataUrl(type);
+            setBackgroundImage(url, false);
+            saveCurrentCanvasToSlide();
+            if (emit && conn && conn.open) conn.send({ type: 'paper_type', paper: type });
+        }
+
 
         const VIRTUAL_WIDTH = 1600;
         const VIRTUAL_HEIGHT = 900;
@@ -245,11 +460,8 @@
             if (conn && conn.open) conn.send({ type: 'permission', canDraw: canGuestDraw });
         }
 
-        function setTopBarVisibility(show) {
-            topBar.classList.toggle('hidden', !show);
-            toggleMenuBtn.innerText = show ? '▲ Ascunde' : '▼ Meniu';
-        }
-        function toggleTopBar() { setTopBarVisibility(topBar.classList.contains('hidden')); }
+        function setTopBarVisibility(show) { closeMenus(); }
+
 
         const savedName = localStorage.getItem('boardHostName');
         if (savedName) document.getElementById('host-name').value = savedName;
@@ -596,6 +808,8 @@
                  } else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
                 else if (data.type === 'clear_all') { clearAllSlides(false); }
                 else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+                else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
+
                 else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
             });
             conn.on('close', resetConnectionUI);
@@ -804,4 +1018,5 @@
 </html>
 
 
- 
+
+                
