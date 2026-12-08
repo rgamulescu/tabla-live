@@ -37,11 +37,6 @@
         #media-controls { display: flex; gap: 6px; justify-content: center; }
         #media-controls button { flex: 1; padding: 5px; font-size: 11px; }
     </style>
-        <script>
-            var s = document.createElement('script');
-            s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
-            document.head.appendChild(s);
-    </script>
 
 </head>
 <body>
@@ -582,12 +577,15 @@
 
         window.addEventListener('DOMContentLoaded', async () => {
             await startLocalMedia();
-            if (typeof Peer !== 'undefined') {
-                initPeer();
-            } else {
+            const s = document.createElement('script');
+            s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
+            s.onload = () => initPeer();
+            s.onerror = () => {
                 document.getElementById('status').innerText = "Eroare retea PeerJS";
-            }
+            };
+            document.head.appendChild(s);
         });
+
     </script>
 </body>
 </html>
