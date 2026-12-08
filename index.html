@@ -281,7 +281,7 @@
 
 
         let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
-        let startX = 0, startY = 0, lastX = 0, lastY = 0, snapshotBeforeShape = null;
+        
         const eraserCursor = document.getElementById('eraser-cursor');
 
         function updateCursorStyle() {
@@ -363,61 +363,6 @@
             finishStroke();
         });
 
-        canvas.addEventListener('pointerdown', (e) => {
-            if (!isAdmin && !canGuestDraw) return;
-            isDrawing = true;
-            setTopBarVisibility(false);
-            pushHistoryState();
-            if (conn && conn.open) conn.send({ type: 'push_history' });
-            const coords = getVirtualCoords(e);
-            startX = lastX = coords.x;
-            startY = lastY = coords.y;
-            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
-                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-            }
-        });
-
-        canvas.addEventListener('pointermove', (e) => {
-            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
-                updateEraserVisualSize();
-                eraserCursor.style.display = 'block';
-                eraserCursor.style.left = e.clientX + 'px';
-                eraserCursor.style.top = e.clientY + 'px';
-            }
-            if (!isDrawing) return;
-            if (!isAdmin && !canGuestDraw) return;
-
-            const coords = getVirtualCoords(e);
-            const sliderVal = parseInt(document.getElementById('size-slider').value);
-
-            if (currentTool === 'pen' || currentTool === 'eraser') {
-                const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
-                const activeSize = currentTool === 'eraser' ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
-                drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, currentTool === 'eraser');
-                lastX = coords.x;
-                lastY = coords.y;
-            } else {
-                ctx.putImageData(snapshotBeforeShape, 0, 0);
-                drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
-                lastX = coords.x;
-                lastY = coords.y;
-            }
-        });
-
-        function finishStroke() {
-            if (!isDrawing) return;
-            isDrawing = false;
-            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
-                const sliderVal = parseInt(document.getElementById('size-slider').value);
-                if (conn && conn.open) {
-                    conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
-                }
-                snapshotBeforeShape = null;
-            }
-            saveCurrentCanvasToSlide();
-        }
-        canvas.addEventListener('pointerup', finishStroke);
-
         function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
             ctx.save();
             ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
@@ -432,6 +377,7 @@
             if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
         }
 
+        
         function drawShape(shape, x0, y0, x1, y1, color, size, emit) {
             ctx.save();
             ctx.globalCompositeOperation = 'source-over';
@@ -456,28 +402,6 @@
             if (shape !== 'rect') ctx.stroke();
             ctx.restore();
             if (emit && conn && conn.open) conn.send({ type: 'shape', shape, x0, y0, x1, y1, color, size });
-        }
-
-
-
-        function finishStroke() {
-            if (isDrawing) { isDrawing = false; saveCurrentCanvasToSlide(); }
-        }
-        canvas.addEventListener('pointerup', finishStroke);
-        canvas.addEventListener('pointerout', finishStroke);
-
-        function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
-            ctx.save();
-            ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
-            if (!erase) ctx.strokeStyle = color;
-            ctx.beginPath();
-            ctx.moveTo(x0, y0);
-            ctx.lineTo(x1, y1);
-            ctx.lineWidth = size;
-            ctx.stroke();
-            ctx.closePath();
-            ctx.restore();
-            if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
         }
 
         let peer = null, conn = null, currentCall = null, localStream = null;
