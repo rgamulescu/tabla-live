@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-        <title>Tablă Interactivă Live Pro v8.3</title>
+        <title>Tablă Interactivă Live Pro v8.4</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
@@ -387,6 +387,20 @@
                 drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
                 lastX = coords.x;
                 lastY = coords.y;
+            }
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!isAdmin && !canGuestDraw) return;
+            isDrawing = true;
+            setTopBarVisibility(false);
+            pushHistoryState();
+            if (conn && conn.open) conn.send({ type: 'push_history' });
+            const coords = getVirtualCoords(e);
+            startX = lastX = coords.x;
+            startY = lastY = coords.y;
+            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
             }
         });
 
