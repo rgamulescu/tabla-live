@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v9.4</title>
+    <title>Tablă Interactivă Live Pro v9.5</title>
+
 
 
 
@@ -1022,15 +1023,7 @@
             updateMediaButtons();
         }
 
-        function setActiveDrawer(peerId) {
-            if (!isAdmin) return;
-            activeDrawerId = (activeDrawerId === peerId) ? null : peerId;
-            connections.forEach((c, id) => {
-                if (c && c.open) c.send({ type: 'permission', canDraw: (id === activeDrawerId), activeId: activeDrawerId });
-            });
-            renderGuestsControlUI();
-            updateVideoLayout();
-        }
+
 
         function renameGuest(peerId) {
             if (!isAdmin) return;
@@ -1052,6 +1045,14 @@
                 return;
             }
             list.innerHTML = '';
+            if (raisedHands.size > 1) {
+    const clearAllBtn = document.createElement('button');
+    clearAllBtn.innerText = '✋ Coboară toate mâinile (' + raisedHands.size + ')';
+    clearAllBtn.style.cssText = 'width:100%; padding:4px; margin-bottom:4px; background:#f59e0b; color:#1e293b; border:none; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;';
+    clearAllBtn.onclick = lowerAllHands;
+    list.appendChild(clearAllBtn);
+}
+
             let idx = 1;
             connections.forEach((c, id) => {
                 const row = document.createElement('div');
@@ -1061,7 +1062,8 @@
                 const canSpeak = allowedSpeakers.has(id);
                 const hasHand = raisedHands.has(id);
 
-                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge">✋</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
+                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge" onclick="lowerGuestHand(\'' + id + '\')" title="Click pentru a coborî mâna" style="cursor:pointer;">✋ ✕</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
+
                     '<div style="display:flex; gap:3px;">' +
                     '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
                     '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
@@ -1075,6 +1077,41 @@
 
         }
 
+        function lowerGuestHand(peerId) {
+            if (!isAdmin) return;
+            raisedHands.delete(peerId);
+            const c = connections.get(peerId);
+            if (c && c.open) c.send({ type: 'lower_hand' });
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
+        function lowerAllHands() {
+            if (!isAdmin) return;
+            raisedHands.forEach((id) => {
+                const c = connections.get(id);
+                if (c && c.open) c.send({ type: 'lower_hand' });
+            });
+            raisedHands.clear();
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
+        function setActiveDrawer(peerId) {
+            if (!isAdmin) return;
+            activeDrawerId = (activeDrawerId === peerId) ? null : peerId;
+            if (activeDrawerId === peerId && raisedHands.has(peerId)) {
+                raisedHands.delete(peerId);
+                const c = connections.get(peerId);
+                if (c && c.open) c.send({ type: 'lower_hand' });
+            }
+            connections.forEach((c, id) => {
+                if (c && c.open) c.send({ type: 'permission', canDraw: (id === activeDrawerId), activeId: activeDrawerId });
+            });
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
         function toggleGuestMic(peerId) {
             if (!isAdmin) return;
             if (allowedSpeakers.has(peerId)) allowedSpeakers.delete(peerId);
@@ -1083,9 +1120,14 @@
                 raisedHands.delete(peerId);
             }
             const c = connections.get(peerId);
-            if (c && c.open) c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(peerId) });
+            if (c && c.open) {
+                c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(peerId) });
+                if (allowedSpeakers.has(peerId)) c.send({ type: 'lower_hand' });
+            }
             renderGuestsControlUI();
+            updateVideoLayout();
         }
+
 
         function toggleRaiseHand() {
             if (isAdmin) return;
@@ -1369,6 +1411,16 @@ if (data.type === 'mic_perm') {
                     updateVideoLayout();
                     return;
                 }
+                             if (data.type === 'lower_hand') {
+                 isHandRaised = false;
+                 const btn = document.getElementById('btn-raise-hand');
+                 if (btn) {
+                     btn.innerText = '✋ Ridică mâna';
+                     btn.style.background = '#f59e0b';
+                 }
+                 return;
+             }
+
                 if (data.type === 'chat') {
                     if (isAdmin) {
                         appendChatMessage(data.sender, data.text, data.target === 'admin', true);
