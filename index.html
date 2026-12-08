@@ -3,55 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v7.2</title>
+    <title>Tablă Interactivă Live Pro v7.5</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
-        
-        #top-bar { 
-            position: fixed; top: 10px; left: 50%; transform: translateX(-50%); 
-            background: white; padding: 8px 14px; border-radius: 12px; 
-            box-shadow: 0 4px 12px rgba(0,0,0,0.12); display: flex; gap: 8px; 
-            align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; 
-            max-width: 90vw; transition: transform 0.3s ease, opacity 0.3s ease;
-        }
+        #top-bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 14px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); display: flex; gap: 8px; align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; max-width: 90vw; transition: transform 0.3s ease, opacity 0.3s ease; }
         #top-bar.hidden { transform: translate(-50%, -150%); opacity: 0; pointer-events: none; }
-
-        #toggle-menu-btn {
-            position: fixed; top: 10px; left: 10px; z-index: 30;
-            background: white; color: #334155; border: 1px solid #cbd5e1;
-            padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer;
-        }
-
-        #slides-panel {
-            position: fixed; left: 12px; top: 55px; bottom: 80px; width: 110px;
-            background: rgba(255, 255, 255, 0.95); border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px;
-            display: flex; flex-direction: column; gap: 8px; z-index: 20;
-            overflow-y: auto;
-        }
-        .slide-item {
-            border: 2px solid #cbd5e1; border-radius: 8px; padding: 6px;
-            background: white; cursor: pointer; text-align: center;
-            font-size: 12px; font-weight: 600; color: #334155; position: relative;
-        }
+        #toggle-menu-btn { position: fixed; top: 10px; left: 10px; z-index: 30; background: white; color: #334155; border: 1px solid #cbd5e1; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; }
+        #slides-panel { position: fixed; left: 12px; top: 55px; bottom: 80px; width: 110px; background: rgba(255, 255, 255, 0.95); border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px; display: flex; flex-direction: column; gap: 8px; z-index: 20; overflow-y: auto; }
+        .slide-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 6px; background: white; cursor: pointer; text-align: center; font-size: 12px; font-weight: 600; color: #334155; }
         .slide-item.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-        .slide-thumb {
-            width: 100%; height: 46px; background: #f8fafc; border-radius: 4px;
-            margin-bottom: 4px; object-fit: contain; display: block; border: 1px solid #e2e8f0;
-        }
-
+        .slide-thumb { width: 100%; height: 46px; background: #f8fafc; border-radius: 4px; margin-bottom: 4px; object-fit: contain; display: block; border: 1px solid #e2e8f0; }
         #toolbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 8px; align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; max-width: 96vw; transition: opacity 0.3s; }
         #toolbar.locked { opacity: 0.45; pointer-events: none; }
-
-        #guest-lock-banner {
-            position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
-            background: rgba(30, 41, 59, 0.85); color: white; padding: 5px 14px;
-            border-radius: 20px; font-size: 12px; font-weight: 600; z-index: 25;
-            display: none; pointer-events: none;
-        }
-
+        #guest-lock-banner { position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.85); color: white; padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; z-index: 25; display: none; pointer-events: none; }
         .color-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
         .color-btn.active { border-color: #333; transform: scale(1.2); }
         button { padding: 6px 10px; border: none; border-radius: 6px; background: #2563eb; color: white; font-weight: 600; cursor: pointer; font-size: 12px; }
@@ -62,11 +27,9 @@
         input[type="text"] { padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 6px; width: 135px; font-size: 12px; }
         #status { font-size: 12px; font-weight: 600; color: #dc2626; }
         #status.connected { color: #16a34a; }
-
         #board-container { position: relative; background: white; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border-radius: 8px; overflow: hidden; }
         #bg-image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; z-index: 1; }
         canvas { position: relative; display: block; background: transparent; cursor: crosshair; z-index: 2; width: 100%; height: 100%; }
-
         #video-panel { position: fixed; right: 12px; bottom: 80px; display: flex; flex-direction: column; gap: 8px; z-index: 20; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
         .video-box { width: 140px; height: 100px; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; }
         .video-box video { width: 100%; height: 100%; object-fit: cover; }
@@ -74,6 +37,7 @@
         #media-controls { display: flex; gap: 6px; justify-content: center; }
         #media-controls button { flex: 1; padding: 5px; font-size: 11px; }
     </style>
+    <script src="https://unpkg.com"></script>
 </head>
 <body>
 
@@ -124,10 +88,8 @@
         <div class="color-btn" style="background: #ef4444;" onclick="setColor('#ef4444', this)"></div>
         <div class="color-btn" style="background: #2563eb;" onclick="setColor('#2563eb', this)"></div>
         <div class="color-btn" style="background: #16a34a;" onclick="setColor('#16a34a', this)"></div>
-        
         <span id="size-label" style="font-size: 11px; font-weight: 600; color: #475569;">Grosime: 3</span>
         <input type="range" id="size-slider" min="1" max="40" value="3" oninput="updateSizeLabel()" style="width: 80px;">
-        
         <button id="btn-eraser" class="secondary" onclick="setEraser()">🧹 Radieră</button>
         <button class="secondary" onclick="undoAction(true)">↩️ Undo</button>
         <button class="secondary" onclick="redoAction(true)">↪️ Redo</button>
@@ -152,31 +114,36 @@
         canvas.width = VIRTUAL_WIDTH;
         canvas.height = VIRTUAL_HEIGHT;
 
-        let slides = [{ drawing: null, bgSrc: '', history: [], redoStack: [] }];
+        function makeSlide() {
+            return { drawing: null, bgSrc: '', history: new Array(), redoStack: new Array() };
+        }
+        let slides = new Array(makeSlide());
         let currentSlideIndex = 0;
 
         function saveCurrentCanvasToSlide() {
-            slides[currentSlideIndex].drawing = canvas.toDataURL();
-            slides[currentSlideIndex].bgSrc = bgImage.style.display === 'block' ? bgImage.src : '';
+            const cur = slides.at(currentSlideIndex);
+            cur.drawing = canvas.toDataURL();
+            cur.bgSrc = bgImage.style.display === 'block' ? bgImage.src : '';
             renderSlidesUI();
         }
 
         function pushHistoryState() {
-            const s = slides[currentSlideIndex];
+            const s = slides.at(currentSlideIndex);
             s.history.push(canvas.toDataURL());
             if (s.history.length > 25) s.history.shift();
-            s.redoStack = [];
+            s.redoStack = new Array();
         }
-function restoreCanvasFromDataUrl(dataUrl, callback) {
-ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-if (!dataUrl) { if (callback) callback(); return; }
+
+        function restoreCanvasFromDataUrl(dataUrl, callback) {
+            ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+            if (!dataUrl) { if (callback) callback(); return; }
 const img = new Image();
 img.onload = () => { ctx.drawImage(img, 0, 0); if (callback) callback(); };
 img.src = dataUrl;
 }
 function undoAction(emit) {
 if (emit && !isAdmin && !canGuestDraw) return;
-const s = slides[currentSlideIndex];
+const s = slides.at(currentSlideIndex);
 if (s.history.length === 0) return;
 s.redoStack.push(canvas.toDataURL());
 const prevState = s.history.pop();
@@ -185,7 +152,7 @@ if (emit && conn && conn.open) conn.send({ type: 'undo' });
 }
 function redoAction(emit) {
 if (emit && !isAdmin && !canGuestDraw) return;
-const s = slides[currentSlideIndex];
+const s = slides.at(currentSlideIndex);
 if (s.redoStack.length === 0) return;
 s.history.push(canvas.toDataURL());
 const nextState = s.redoStack.pop();
@@ -195,7 +162,7 @@ if (emit && conn && conn.open) conn.send({ type: 'redo' });
 function createNewSlide(emit = true) {
 if (emit && !isAdmin) return;
 saveCurrentCanvasToSlide();
-slides.push({ drawing: null, bgSrc: '', history: [], redoStack: [] });
+slides.push(makeSlide());
 switchSlide(slides.length - 1, false);
 if (emit && conn && conn.open) conn.send({ type: 'new_slide' });
 }
@@ -204,7 +171,7 @@ if (emit && !isAdmin && !canGuestDraw) return;
 if (index < 0 || index >= slides.length) return;
 saveCurrentCanvasToSlide();
 currentSlideIndex = index;
-const target = slides[currentSlideIndex];
+const target = slides.at(currentSlideIndex);
 setBackgroundImage(target.bgSrc, false);
 restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
 if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
@@ -341,9 +308,7 @@ ctx.lineWidth = size;
 ctx.stroke();
 ctx.closePath();
 ctx.restore();
-if (emit && conn && conn.open) {
-conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
-}
+if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
 }
 let peer = null, conn = null, currentCall = null, localStream = null;
 let isMicOn = true, isCamOn = true;
@@ -386,7 +351,7 @@ async function toggleCam() {
 if (!localStream || localStream.getVideoTracks().length === 0) {
 try {
 const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
-const newTrack = camStream.getVideoTracks()[0];
+const newTrack = camStream.getVideoTracks().at(0);
 if (!localStream) localStream = camStream;
 else localStream.addTrack(newTrack);
 document.getElementById('local-video').srcObject = localStream;
@@ -399,23 +364,6 @@ isCamOn = !isCamOn;
 localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
 updateMediaButtons();
 }
-function loadPeerLibrary() {
-const p1 = ['https:/', 'unpkg.com', 'peerjs@1.5.5', 'dist', 'peerjs.min.js'].join('/');
-const p2 = ['https:/', 'cdn.jsdelivr.net', 'npm', 'peerjs@1.5.5', 'dist', 'peerjs.min.js'].join('/');
-const script = document.createElement('script');
-script.src = p1;
-script.onload = initPeer;
-script.onerror = () => {
-const fallback = document.createElement('script');
-fallback.src = p2;
-fallback.onload = initPeer;
-fallback.onerror = () => {
-document.getElementById('status').innerText = "Eroare rețea PeerJS";
-};
-document.head.appendChild(fallback);
-};
-document.head.appendChild(script);
-}
 function initPeer() {
 peer = new Peer();
 peer.on('open', (id) => {
@@ -426,9 +374,7 @@ document.getElementById('status').innerText = "Se conectează...";
 setTimeout(() => connectToId(roomToJoin), 800);
 }
 });
-peer.on('error', (err) => {
-document.getElementById('status').innerText = "Eroare: " + err.type;
-});
+peer.on('error', (err) => { document.getElementById('status').innerText = "Eroare: " + err.type; });
 peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
 peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
 }
@@ -456,32 +402,23 @@ conn.on('data', (data) => {
 if (data.type === 'draw') {
 if (isAdmin && !canGuestDraw) return;
 drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-} else if (data.type === 'push_history') {
-pushHistoryState();
-} else if (data.type === 'undo') {
-undoAction(false);
-} else if (data.type === 'redo') {
-redoAction(false);
-} else if (data.type === 'new_slide') {
+} else if (data.type === 'push_history') { pushHistoryState(); }
+else if (data.type === 'undo') { undoAction(false); }
+else if (data.type === 'redo') { redoAction(false); }
+else if (data.type === 'new_slide') {
 saveCurrentCanvasToSlide();
-slides.push({ drawing: null, bgSrc: '', history: [], redoStack: [] });
+slides.push(makeSlide());
 switchSlide(slides.length - 1, false);
-} else if (data.type === 'switch_slide') {
-switchSlide(data.index, false);
-} else if (data.type === 'sync_all_slides') {
+} else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
+else if (data.type === 'sync_all_slides') {
 slides = data.slides;
 currentSlideIndex = data.currentIndex;
-const target = slides[currentSlideIndex];
+const target = slides.at(currentSlideIndex);
 setBackgroundImage(target.bgSrc, false);
 restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-} else if (data.type === 'clear') {
-clearBoard(false);
-} else if (data.type === 'image') {
-setBackgroundImage(data.src, false);
-saveCurrentCanvasToSlide();
-} else if (data.type === 'permission') {
-applyGuestDrawState(data.canDraw);
-}
+} else if (data.type === 'clear') { clearBoard(false); }
+else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
 });
 conn.on('close', resetConnectionUI);
 }
@@ -504,7 +441,7 @@ setTopBarVisibility(true);
 }
 function handleImageUpload(event) {
 if (!isAdmin) return;
-const file = event.target.files[0];
+const file = event.target.files.item(0);
 if (!file) return;
 const reader = new FileReader();
 reader.onload = function(e) {
@@ -549,7 +486,7 @@ eCtx.drawImage(canvas, 0, 0);
 const link = document.createElement('a');
 const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
 link.download = Tabla-Slide${currentSlideIndex + 1}-${dateStr}.png;
-link.href = exportCanvas.toDataURL('image/png'); 
+link.href = exportCanvas.toDataURL('image/png');
 link.click();
 }
 function clearBoard(emit) {
@@ -562,7 +499,7 @@ if (emit && conn && conn.open) conn.send({ type: 'clear' });
 }
 function getInviteUrl() {
 const myId = document.getElementById('my-id').innerText;
-const base = window.location.href.split('?')[0];
+const base = window.location.href.split('?').at(0);
 return base + '?join=' + myId;
 }
 function getInviteMessage() {
@@ -576,7 +513,8 @@ body: 'Salut! Te invit la o sesiune pe tabla interactivă live' + senderText + '
 }
 function sendWhatsApp() {
 const msg = getInviteMessage();
-const waUrl = ['https:/', 'whatsapp.com', 'send?text='].join('/') + encodeURIComponent(msg.body);
+const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg.body);
+
 window.open(waUrl, '_blank');
 }
 function sendEmail() {
@@ -593,10 +531,14 @@ const link = getInviteUrl();
 navigator.clipboard.writeText(link);
 alert("Link de invitație copiat:\n" + link);
 }
-startLocalMedia();
-loadPeerLibrary();
-
-
-</script>
+window.addEventListener('DOMContentLoaded', async () => {
+await startLocalMedia();
+if (typeof Peer !== 'undefined') {
+initPeer();
+} else {
+document.getElementById('status').innerText = "Eroare rețea PeerJS";
+}
+});
+            </script>
 </body>
 </html>
