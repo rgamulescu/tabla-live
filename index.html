@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v7</title>
+    <title>Tablă Interactivă Live Pro v7.1</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
         
-        /* Bara de sus */
         #top-bar { 
             position: fixed; top: 10px; left: 50%; transform: translateX(-50%); 
             background: white; padding: 8px 14px; border-radius: 12px; 
@@ -25,9 +24,8 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer;
         }
 
-        /* Panou Slide-uri (Stânga) */
         #slides-panel {
-            position: fixed; left: 12px; top: 55px; bottom: 85px; width: 115px;
+            position: fixed; left: 12px; top: 55px; bottom: 80px; width: 110px;
             background: rgba(255, 255, 255, 0.95); border-radius: 12px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px;
             display: flex; flex-direction: column; gap: 8px; z-index: 20;
@@ -40,11 +38,10 @@
         }
         .slide-item.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
         .slide-thumb {
-            width: 100%; height: 48px; background: #f8fafc; border-radius: 4px;
+            width: 100%; height: 46px; background: #f8fafc; border-radius: 4px;
             margin-bottom: 4px; object-fit: contain; display: block; border: 1px solid #e2e8f0;
         }
 
-        /* Bara de unelte (Jos) */
         #toolbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 8px; align-items: center; z-index: 25; flex-wrap: wrap; justify-content: center; max-width: 96vw; transition: opacity 0.3s; }
         #toolbar.locked { opacity: 0.45; pointer-events: none; }
 
@@ -70,8 +67,7 @@
         #bg-image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; z-index: 1; }
         canvas { position: relative; display: block; background: transparent; cursor: crosshair; z-index: 2; width: 100%; height: 100%; }
 
-        /* Panou Video (Dreapta) */
-        #video-panel { position: fixed; right: 12px; bottom: 85px; display: flex; flex-direction: column; gap: 8px; z-index: 20; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        #video-panel { position: fixed; right: 12px; bottom: 80px; display: flex; flex-direction: column; gap: 8px; z-index: 20; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
         .video-box { width: 140px; height: 100px; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; }
         .video-box video { width: 100%; height: 100%; object-fit: cover; }
         .video-label { position: absolute; bottom: 4px; left: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
@@ -168,20 +164,14 @@
         function pushHistoryState() {
             const s = slides[currentSlideIndex];
             s.history.push(canvas.toDataURL());
-if (s.history.length > 25) s.history.shift();
+            if (s.history.length > 25) s.history.shift();
 s.redoStack = [];
 }
 function restoreCanvasFromDataUrl(dataUrl, callback) {
 ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-if (!dataUrl) {
-if (callback) callback();
-return;
-}
+if (!dataUrl) { if (callback) callback(); return; }
 const img = new Image();
-img.onload = () => {
-ctx.drawImage(img, 0, 0);
-if (callback) callback();
-};
+img.onload = () => { ctx.drawImage(img, 0, 0); if (callback) callback(); };
 img.src = dataUrl;
 }
 function undoAction(emit) {
@@ -190,9 +180,7 @@ const s = slides[currentSlideIndex];
 if (s.history.length === 0) return;
 s.redoStack.push(canvas.toDataURL());
 const prevState = s.history.pop();
-restoreCanvasFromDataUrl(prevState, () => {
-saveCurrentCanvasToSlide();
-});
+restoreCanvasFromDataUrl(prevState, () => saveCurrentCanvasToSlide());
 if (emit && conn && conn.open) conn.send({ type: 'undo' });
 }
 function redoAction(emit) {
@@ -201,9 +189,7 @@ const s = slides[currentSlideIndex];
 if (s.redoStack.length === 0) return;
 s.history.push(canvas.toDataURL());
 const nextState = s.redoStack.pop();
-restoreCanvasFromDataUrl(nextState, () => {
-saveCurrentCanvasToSlide();
-});
+restoreCanvasFromDataUrl(nextState, () => saveCurrentCanvasToSlide());
 if (emit && conn && conn.open) conn.send({ type: 'redo' });
 }
 function createNewSlide(emit = true) {
@@ -220,9 +206,7 @@ saveCurrentCanvasToSlide();
 currentSlideIndex = index;
 const target = slides[currentSlideIndex];
 setBackgroundImage(target.bgSrc, false);
-restoreCanvasFromDataUrl(target.drawing, () => {
-renderSlidesUI();
-});
+restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
 if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
 }
 function renderSlidesUI() {
@@ -276,17 +260,15 @@ function setTopBarVisibility(show) {
 topBar.classList.toggle('hidden', !show);
 toggleMenuBtn.innerText = show ? '▲ Ascunde' : '▼ Meniu';
 }
-function toggleTopBar() {
-setTopBarVisibility(topBar.classList.contains('hidden'));
-}
+function toggleTopBar() { setTopBarVisibility(topBar.classList.contains('hidden')); }
 const savedName = localStorage.getItem('boardHostName');
 if (savedName) document.getElementById('host-name').value = savedName;
 function saveHostName() { localStorage.setItem('boardHostName', document.getElementById('host-name').value); }
 function fitBoardToScreen() {
-const availW = window.innerWidth - 280;
-const availH = window.innerHeight - 105;
+const availW = window.innerWidth - 290;
+const availH = window.innerHeight - 110;
 const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-let finalW = Math.max(availW, 300);
+let finalW = Math.max(availW, 400);
 let finalH = finalW / aspect;
 if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
 boardContainer.style.width = finalW + 'px';
@@ -344,10 +326,7 @@ drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, isEra
 lastX = coords.x; lastY = coords.y;
 });
 function finishStroke() {
-if (isDrawing) {
-isDrawing = false;
-saveCurrentCanvasToSlide();
-}
+if (isDrawing) { isDrawing = false; saveCurrentCanvasToSlide(); }
 }
 canvas.addEventListener('pointerup', finishStroke);
 canvas.addEventListener('pointerout', finishStroke);
@@ -366,6 +345,9 @@ if (emit && conn && conn.open) {
 conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
 }
 }
+// ==========================================
+// PORNIRE IMEDIATĂ CAMERĂ / MICROFON & PEERJS
+// ==========================================
 let peer = null, conn = null, currentCall = null, localStream = null;
 let isMicOn = true, isCamOn = true;
 async function startLocalMedia() {
@@ -421,19 +403,23 @@ localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
 updateMediaButtons();
 }
 function loadPeerLibrary() {
+const p1 = ['https:/', 'unpkg.com', 'peerjs@1.5.5', 'dist', 'peerjs.min.js'].join('/');
+const p2 = ['https:/', 'cdn.jsdelivr.net', 'npm', 'peerjs@1.5.5', 'dist', 'peerjs.min.js'].join('/');
 const script = document.createElement('script');
-script.src = 'https://' + 'unpkg.com';
+script.src = p1;
 script.onload = initPeer;
 script.onerror = () => {
 const fallback = document.createElement('script');
-fallback.src = 'https://' + 'cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+fallback.src = p2;
 fallback.onload = initPeer;
+fallback.onerror = () => {
+document.getElementById('status').innerText = "Eroare rețea PeerJS";
+};
 document.head.appendChild(fallback);
 };
 document.head.appendChild(script);
 }
-async function initPeer() {
-await startLocalMedia();
+function initPeer() {
 peer = new Peer();
 peer.on('open', (id) => {
 document.getElementById('my-id').innerText = id;
@@ -442,6 +428,9 @@ if (roomToJoin && roomToJoin !== id) {
 document.getElementById('status').innerText = "Se conectează...";
 setTimeout(() => connectToId(roomToJoin), 800);
 }
+});
+peer.on('error', (err) => {
+document.getElementById('status').innerText = "Eroare: " + err.type;
 });
 peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
 peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
@@ -590,7 +579,7 @@ body: 'Salut! Te invit la o sesiune pe tabla interactivă live' + senderText + '
 }
 function sendWhatsApp() {
 const msg = getInviteMessage();
-const waUrl = 'https://' + 'whatsapp.com' + encodeURIComponent(msg.body);
+const waUrl = ['https:/', 'whatsapp.com', 'send?text='].join('/') + encodeURIComponent(msg.body);
 window.open(waUrl, '_blank');
 }
 function sendEmail() {
@@ -607,6 +596,7 @@ const link = getInviteUrl();
 navigator.clipboard.writeText(link);
 alert("Link de invitație copiat:\n" + link);
 }
+startLocalMedia();
 loadPeerLibrary();
 
 </script>
