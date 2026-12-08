@@ -935,20 +935,26 @@
 
         async function startLocalMedia() {
             if (localStream) return true;
+            const audioConstraints = {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+            };
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({
                     video: true,
-                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                    audio: audioConstraints
                 });
             } catch (err) {
                 try {
                     localStream = await navigator.mediaDevices.getUserMedia({
                         video: false,
-                        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                        audio: audioConstraints
                     });
                     isCamOn = false;
                 } catch (err2) { return false; }
             }
+
         if (!isAdmin && !canGuestSpeak) {
              isMicOn = false;
              localStream.getAudioTracks().forEach(t => { t.enabled = false; });
