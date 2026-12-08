@@ -362,6 +362,36 @@
             eraserCursor.style.display = 'none';
             finishStroke();
         });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
+                updateEraserVisualSize();
+                eraserCursor.style.display = 'block';
+                eraserCursor.style.left = e.clientX + 'px';
+                eraserCursor.style.top = e.clientY + 'px';
+            }
+            if (!isDrawing) return;
+            if (!isAdmin && !canGuestDraw) return;
+
+            const coords = getVirtualCoords(e);
+            const sliderVal = parseInt(document.getElementById('size-slider').value);
+
+            if (currentTool === 'pen' || currentTool === 'eraser') {
+                const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
+                const activeSize = currentTool === 'eraser' ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
+                drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, currentTool === 'eraser');
+                lastX = coords.x;
+                lastY = coords.y;
+            } else {
+                ctx.putImageData(snapshotBeforeShape, 0, 0);
+                drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
+                lastX = coords.x;
+                lastY = coords.y;
+            }
+        });
+
+
+        
         function finishStroke() {
             if (!isDrawing) return;
             isDrawing = false;
