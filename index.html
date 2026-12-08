@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v7.1</title>
+    <title>Tablă Interactivă Live Pro v7.2</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
@@ -165,8 +165,8 @@
             const s = slides[currentSlideIndex];
             s.history.push(canvas.toDataURL());
             if (s.history.length > 25) s.history.shift();
-s.redoStack = [];
-}
+            s.redoStack = [];
+        }
 function restoreCanvasFromDataUrl(dataUrl, callback) {
 ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 if (!dataUrl) { if (callback) callback(); return; }
@@ -345,9 +345,6 @@ if (emit && conn && conn.open) {
 conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
 }
 }
-// ==========================================
-// PORNIRE IMEDIATĂ CAMERĂ / MICROFON & PEERJS
-// ==========================================
 let peer = null, conn = null, currentCall = null, localStream = null;
 let isMicOn = true, isCamOn = true;
 async function startLocalMedia() {
@@ -598,6 +595,7 @@ alert("Link de invitație copiat:\n" + link);
 }
 startLocalMedia();
 loadPeerLibrary();
+
 
 </script>
 </body>
