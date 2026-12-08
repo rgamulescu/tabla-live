@@ -549,7 +549,7 @@ eCtx.drawImage(canvas, 0, 0);
 const link = document.createElement('a');
 const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
 link.download = Tabla-Slide${currentSlideIndex + 1}-${dateStr}.png;
-link.href = exportCanvas.toDataURL('image/png');
+link.href = exportCanvas.toDataURL('image/png'); 
 link.click();
 }
 function clearBoard(emit) {
