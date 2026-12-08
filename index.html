@@ -3,11 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v9.5</title>
-
-
-
-
+       <title>Tablă Interactivă Live Pro v9.6</title>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -1068,6 +1064,8 @@
                     '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
                     '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
                     '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
+                    '<button onclick="kickGuest(\'' + id + '\')" title="Scoate din sesiune" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
+
                     '</div>';
                 list.appendChild(row);
                 idx++;
@@ -1411,7 +1409,7 @@ if (data.type === 'mic_perm') {
                     updateVideoLayout();
                     return;
                 }
-                             if (data.type === 'lower_hand') {
+                if (data.type === 'lower_hand') {
                  isHandRaised = false;
                  const btn = document.getElementById('btn-raise-hand');
                  if (btn) {
@@ -1420,6 +1418,22 @@ if (data.type === 'mic_perm') {
                  }
                  return;
              }
+                                if (data.type === 'kicked' || data.type === 'session_ended') {
+                    const msg = data.type === 'kicked'
+                        ? 'Ai fost eliminat din sesiune de către Administrator.'
+                        : 'Sesiunea a fost încheiată de către Administrator.';
+                    connections.clear();
+                    remoteStreams.clear();
+                    applyGuestDrawState(false);
+                    updateVideoLayout();
+                    document.getElementById('status').innerText = 'Deconectat';
+                    document.getElementById('status').classList.remove('connected');
+                    document.getElementById('hangup-btn').style.display = 'none';
+                    if (peer && !peer.destroyed) peer.destroy();
+                    alert(msg);
+                    return;
+                }
+
 
                 if (data.type === 'chat') {
                     if (isAdmin) {
@@ -1479,14 +1493,49 @@ remoteStreams.delete(call.peer);
 updateVideoLayout();
 });
 }
-function endCall() {
-connections.forEach(c => c.close());
-connections.clear();
-remoteStreams.clear();
-guestNames.clear();
-activeDrawerId = null;
-updateConnectionStatusUI();
-}
+        function kickGuest(peerId) {
+            if (!isAdmin) return;
+            const name = guestNames.get(peerId) || 'acest participant';
+            if (!confirm('Sigur vrei să îl scoți din sesiune pe ' + name + '?')) return;
+
+            const c = connections.get(peerId);
+            if (c && c.open) {
+                c.send({ type: 'kicked' });
+            }
+            setTimeout(() => {
+                if (c && c.close) c.close();
+                connections.delete(peerId);
+                remoteStreams.delete(peerId);
+                guestNames.delete(peerId);
+                allowedSpeakers.delete(peerId);
+                raisedHands.delete(peerId);
+                if (activeDrawerId === peerId) activeDrawerId = null;
+                updateConnectionStatusUI();
+            }, 150);
+        }
+
+        function endCall() {
+            if (isAdmin) {
+                connections.forEach((c) => {
+                    if (c && c.open) c.send({ type: 'session_ended' });
+                });
+            }
+            setTimeout(() => {
+                connections.forEach(c => { if (c && c.close) c.close(); });
+                connections.clear();
+                remoteStreams.clear();
+                guestNames.clear();
+                allowedSpeakers.clear();
+                raisedHands.clear();
+                activeDrawerId = null;
+                updateConnectionStatusUI();
+                if (!isAdmin) {
+                    applyGuestDrawState(false);
+                    document.getElementById('status').innerText = 'Ai ieșit din sesiune';
+                }
+            }, 150);
+        }
+
 
                     
 
