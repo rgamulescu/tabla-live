@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v9.0</title>
+   <title>Tablă Interactivă Live Pro v9.1</title>
+
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -102,6 +103,10 @@
         #guest-lock-banner { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.9); color: white; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; z-index: 35; display: none; pointer-events: none; }
         #status { font-size: 12px; font-weight: 600; color: #fca5a5; margin-left: auto; }
         #status.connected { color: #86efac; }
+        #sel-bar { position: fixed; display: none; gap: 4px; background: #1e293b; padding: 5px 8px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); z-index: 55; align-items: center; }
+        #sel-bar button { background: #334155; color: white; border: none; padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; }
+        #sel-bar button:hover { background: #2563eb; }
+
     </style>
 </head>
 <body>
@@ -183,6 +188,9 @@
         <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
         <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
         <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
+        <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
+        <button id="tool-select" class="tool-icon" title="Selectează, Mută, Rotește, Copy/Paste" onclick="setTool('select')">⬚</button>
+
         <button id="tool-rect" class="tool-icon" title="Dreptunghi" onclick="setTool('rect')">⬜</button>
         <button id="tool-circle" class="tool-icon" title="Cerc" onclick="setTool('circle')">⭕</button>
         <button id="tool-triangle" class="tool-icon" title="Triunghi" onclick="setTool('triangle')">🔺</button>
@@ -209,6 +217,16 @@
     <div id="guest-lock-banner">🔒 Doar vizualizare (Așteaptă permisiunea administratorului)</div>
     <div id="eraser-cursor"></div>
 
+    <div id="sel-bar">
+    <button onclick="copySelection()" title="Copiază (Ctrl+C)">📋 Copy</button>
+    <button onclick="pasteClipboard()" title="Lipește (Ctrl+V)">📌 Paste</button>
+    <button onclick="rotateSelection(45)" title="Rotește 45°">↻ 45°</button>
+    <button onclick="rotateSelection(90)" title="Rotește 90°">↻ 90°</button>
+    <button onclick="commitSelection()" style="background:#16a34a;">✓ OK</button>
+    <button onclick="cancelSelection()" style="background:#dc2626;">✕</button>
+</div>
+
+    
     <!-- ZONA DE LUCRU CU ZOOM -->
     <div id="workspace">
         <div id="board-container">
@@ -483,18 +501,17 @@
         fitBoardToScreen();
 
    
-        let lastX = 0, lastY = 0;
-
-
-
-
-
-
-
-
-        let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
-        
+                let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
+        let startX = 0, startY = 0, lastX = 0, lastY = 0, snapshotBeforeShape = null;
         const eraserCursor = document.getElementById('eraser-cursor');
+        const selBar = document.getElementById('sel-bar');
+
+        let selBox = null, selImgCanvas = null, selBaseSnapshot = null, selRotation = 0, isDraggingSel = false, dragOffsetX = 0, dragOffsetY = 0, clipboardCanvas = null;
+
+        function syncCanvasToPartner() {
+            saveCurrentCanvasToSlide();
+            if (conn && conn.open) conn.send({ type: 'sync_canvas', img: canvas.toDataURL() });
+        }
 
         function updateCursorStyle() {
             if (!isAdmin && !canGuestDraw) {
@@ -502,6 +519,9 @@
                 eraserCursor.style.display = 'none';
             } else if (currentTool === 'eraser') {
                 canvas.style.cursor = 'none';
+            } else if (currentTool === 'select') {
+                canvas.style.cursor = selBox ? 'move' : 'crosshair';
+                eraserCursor.style.display = 'none';
             } else {
                 canvas.style.cursor = 'crosshair';
                 eraserCursor.style.display = 'none';
@@ -525,7 +545,7 @@
         }
 
         function highlightActiveToolButton() {
-            ['pen', 'line', 'rect', 'circle', 'triangle'].forEach(t => {
+            ['pen', 'line', 'arrow', 'rect', 'circle', 'triangle', 'select'].forEach(t => {
                 const el = document.getElementById('tool-' + t);
                 if (el) el.classList.toggle('active-tool', currentTool === t);
             });
@@ -533,8 +553,9 @@
         }
 
         function setColor(color, btn) {
+            if (selBox) commitSelection();
             currentColor = color;
-            if (currentTool === 'eraser') currentTool = 'pen';
+            if (currentTool === 'eraser' || currentTool === 'select') currentTool = 'pen';
             document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             highlightActiveToolButton();
@@ -543,6 +564,7 @@
         }
 
         function setTool(tool) {
+            if (selBox && tool !== 'select') commitSelection();
             currentTool = tool;
             if (tool === 'eraser') {
                 document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
@@ -562,6 +584,93 @@
             };
         }
 
+        function positionSelBar() {
+            if (!selBox) { selBar.style.display = 'none'; return; }
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = rect.width / VIRTUAL_WIDTH;
+            const scaleY = rect.height / VIRTUAL_HEIGHT;
+            const left = rect.left + selBox.x * scaleX;
+            const top = Math.max(48, rect.top + selBox.y * scaleY - 40);
+            selBar.style.left = left + 'px';
+            selBar.style.top = top + 'px';
+            selBar.style.display = 'flex';
+        }
+
+        function renderActiveSelection(drawOutline = true) {
+            if (!selBox || !selImgCanvas) return;
+            ctx.putImageData(selBaseSnapshot, 0, 0);
+            ctx.save();
+            const cx = selBox.x + selBox.w / 2;
+            const cy = selBox.y + selBox.h / 2;
+            ctx.translate(cx, cy);
+            ctx.rotate((selRotation * Math.PI) / 180);
+            ctx.drawImage(selImgCanvas, -selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
+            if (drawOutline) {
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 6]);
+                ctx.strokeRect(-selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
+            }
+            ctx.restore();
+            if (drawOutline) positionSelBar();
+        }
+
+        function commitSelection() {
+            if (!selBox) return;
+            renderActiveSelection(false);
+            selBox = null; selImgCanvas = null; selBaseSnapshot = null; selRotation = 0;
+            selBar.style.display = 'none';
+            updateCursorStyle();
+            syncCanvasToPartner();
+        }
+
+        function cancelSelection() {
+            if (!selBox) return;
+            if (selBaseSnapshot) ctx.putImageData(selBaseSnapshot, 0, 0);
+            selBox = null; selImgCanvas = null; selBaseSnapshot = null; selRotation = 0;
+            selBar.style.display = 'none';
+            updateCursorStyle();
+        }
+
+        function copySelection() {
+            if (!selImgCanvas) return;
+            clipboardCanvas = document.createElement('canvas');
+            clipboardCanvas.width = selImgCanvas.width;
+            clipboardCanvas.height = selImgCanvas.height;
+            clipboardCanvas.getContext('2d').drawImage(selImgCanvas, 0, 0);
+        }
+
+        function pasteClipboard() {
+            if (!clipboardCanvas || (!isAdmin && !canGuestDraw)) return;
+            if (selBox) commitSelection();
+            pushHistoryState();
+            selBaseSnapshot = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+            selImgCanvas = document.createElement('canvas');
+            selImgCanvas.width = clipboardCanvas.width;
+            selImgCanvas.height = clipboardCanvas.height;
+            selImgCanvas.getContext('2d').drawImage(clipboardCanvas, 0, 0);
+            selBox = { x: 80, y: 80, w: clipboardCanvas.width, h: clipboardCanvas.height };
+            selRotation = 0;
+            currentTool = 'select';
+            highlightActiveToolButton();
+            updateCursorStyle();
+            renderActiveSelection(true);
+        }
+
+        function rotateSelection(deg) {
+            if (!selBox) return;
+            selRotation = (selRotation + deg) % 360;
+            renderActiveSelection(true);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selBox) { e.preventDefault(); copySelection(); }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clipboardCanvas) { e.preventDefault(); pasteClipboard(); }
+            if (e.key === 'Escape' && selBox) cancelSelection();
+            if (e.key === 'Enter' && selBox) commitSelection();
+        });
+
         canvas.addEventListener('pointerenter', () => {
             updateCursorStyle();
             if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
@@ -572,7 +681,38 @@
 
         canvas.addEventListener('pointerleave', () => {
             eraserCursor.style.display = 'none';
-            finishStroke();
+            if (currentTool !== 'select') finishStroke();
+            isDraggingSel = false;
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!isAdmin && !canGuestDraw) return;
+            setTopBarVisibility(false);
+            const coords = getVirtualCoords(e);
+
+            if (currentTool === 'select') {
+                if (selBox && coords.x >= selBox.x && coords.x <= selBox.x + selBox.w && coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
+                    isDraggingSel = true;
+                    dragOffsetX = coords.x - selBox.x;
+                    dragOffsetY = coords.y - selBox.y;
+                    return;
+                }
+                if (selBox) commitSelection();
+                isDrawing = true;
+                startX = lastX = coords.x;
+                startY = lastY = coords.y;
+                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+                return;
+            }
+
+            isDrawing = true;
+            pushHistoryState();
+            if (conn && conn.open) conn.send({ type: 'push_history' });
+            startX = lastX = coords.x;
+            startY = lastY = coords.y;
+            if (['line', 'arrow', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+            }
         });
 
         canvas.addEventListener('pointermove', (e) => {
@@ -582,10 +722,30 @@
                 eraserCursor.style.left = e.clientX + 'px';
                 eraserCursor.style.top = e.clientY + 'px';
             }
-            if (!isDrawing) return;
             if (!isAdmin && !canGuestDraw) return;
-
             const coords = getVirtualCoords(e);
+
+            if (currentTool === 'select') {
+                if (isDraggingSel && selBox) {
+                    selBox.x = coords.x - dragOffsetX;
+                    selBox.y = coords.y - dragOffsetY;
+                    renderActiveSelection(true);
+                    return;
+                }
+                if (!isDrawing) return;
+                ctx.putImageData(snapshotBeforeShape, 0, 0);
+                ctx.save();
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 2;
+                ctx.setLineDash(new Array(8, 6));
+                ctx.strokeRect(startX, startY, coords.x - startX, coords.y - startY);
+                ctx.restore();
+                lastX = coords.x;
+                lastY = coords.y;
+                return;
+            }
+
+            if (!isDrawing) return;
             const sliderVal = parseInt(document.getElementById('size-slider').value);
 
             if (currentTool === 'pen' || currentTool === 'eraser') {
@@ -602,26 +762,35 @@
             }
         });
 
-        canvas.addEventListener('pointerdown', (e) => {
-            if (!isAdmin && !canGuestDraw) return;
-            isDrawing = true;
-            setTopBarVisibility(false);
-            pushHistoryState();
-            if (conn && conn.open) conn.send({ type: 'push_history' });
-            const coords = getVirtualCoords(e);
-            startX = lastX = coords.x;
-            startY = lastY = coords.y;
-            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
-                snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-            }
-        });
-
-
-        
         function finishStroke() {
+            if (isDraggingSel) { isDraggingSel = false; return; }
             if (!isDrawing) return;
             isDrawing = false;
-            if (['line', 'rect', 'circle', 'triangle'].includes(currentTool)) {
+
+            if (currentTool === 'select') {
+                ctx.putImageData(snapshotBeforeShape, 0, 0);
+                const x = Math.min(startX, lastX);
+                const y = Math.min(startY, lastY);
+                const w = Math.abs(lastX - startX);
+                const h = Math.abs(lastY - startY);
+                if (w > 12 && h > 12) {
+                    pushHistoryState();
+                    selImgCanvas = document.createElement('canvas');
+                    selImgCanvas.width = w;
+                    selImgCanvas.height = h;
+                    selImgCanvas.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
+                    ctx.clearRect(x, y, w, h);
+                    selBaseSnapshot = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+                    selBox = { x, y, w, h };
+                    selRotation = 0;
+                    updateCursorStyle();
+                    renderActiveSelection(true);
+                }
+                snapshotBeforeShape = null;
+                return;
+            }
+
+            if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle') {
                 const sliderVal = parseInt(document.getElementById('size-slider').value);
                 if (conn && conn.open) {
                     conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
@@ -632,8 +801,6 @@
         }
         canvas.addEventListener('pointerup', finishStroke);
 
-
-        
         function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
             ctx.save();
             ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
@@ -648,32 +815,47 @@
             if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
         }
 
-        
         function drawShape(shape, x0, y0, x1, y1, color, size, emit) {
             ctx.save();
             ctx.globalCompositeOperation = 'source-over';
             ctx.strokeStyle = color;
+            ctx.fillStyle = color;
             ctx.lineWidth = size;
             ctx.beginPath();
             if (shape === 'line') {
                 ctx.moveTo(x0, y0);
                 ctx.lineTo(x1, y1);
+                ctx.stroke();
+            } else if (shape === 'arrow') {
+                const headLen = Math.max(18, size * 4.5);
+                const angle = Math.atan2(y1 - y0, x1 - x0);
+                ctx.moveTo(x0, y0);
+                ctx.lineTo(x1, y1);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x1 - headLen * Math.cos(angle - Math.PI / 6), y1 - headLen * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(x1 - headLen * Math.cos(angle + Math.PI / 6), y1 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
             } else if (shape === 'rect') {
                 ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
             } else if (shape === 'circle') {
                 const radius = Math.hypot(x1 - x0, y1 - y0);
                 ctx.arc(x0, y0, radius, 0, Math.PI * 2);
+                ctx.stroke();
             } else if (shape === 'triangle') {
                 const midX = (x0 + x1) / 2;
                 ctx.moveTo(midX, y0);
                 ctx.lineTo(x1, y1);
                 ctx.lineTo(x0, y1);
                 ctx.closePath();
+                ctx.stroke();
             }
-            if (shape !== 'rect') ctx.stroke();
             ctx.restore();
             if (emit && conn && conn.open) conn.send({ type: 'shape', shape, x0, y0, x1, y1, color, size });
         }
+
 
         let peer = null, conn = null, currentCall = null, localStream = null;
         let isMicOn = true, isCamOn = true;
@@ -809,6 +991,7 @@
                 else if (data.type === 'clear_all') { clearAllSlides(false); }
                 else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
                 else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
+                else if (data.type === 'sync_canvas') { restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide); }
 
                 else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
             });
