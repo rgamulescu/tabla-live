@@ -472,14 +472,19 @@
             applyGuestDrawState(false);
         }
 
-        function applyGuestDrawState(allowed) { 
+        function applyGuestDrawState(allowed) {
             canGuestDraw = allowed;
             if (!isAdmin) {
-                toolbar.classList.toggle('locked', !allowed);
+                const dock = document.getElementById('left-dock');
+                if (dock) {
+                    dock.style.opacity = allowed ? '1' : '0.45';
+                    dock.style.pointerEvents = allowed ? 'auto' : 'none';
+                }
                 guestLockBanner.style.display = allowed ? 'none' : 'block';
                 canvas.style.cursor = allowed ? 'crosshair' : 'not-allowed';
             }
         }
+
 
         function toggleGuestPermission() {
             if (!isAdmin) return;
