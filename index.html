@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-       <title>Tablă Interactivă Live Pro v9.6</title>
+         <title>Tablă Interactivă Live Pro v9.8</title>
+
+
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -149,32 +151,32 @@
     <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
 
             <div class="dropdown-content">
-                <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
-                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
+                <button class="drop-item admin-only" onclick="createNewSlide(); ">➕ Slide nou</button>
+                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); ">🖼️ Încarcă imagine pe tablă</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
-                <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
+                <button class="drop-item" onclick="saveCurrentSlidePNG(); ">💾 Salvează PNG (Slide curent)</button>
+                <button class="drop-item" onclick="saveAllSlidesPNG(); ">📚 Salvează PNG (Toate slide-urile)</button>
             </div>
         </div>
 
         <div class="menu-group">
             <button class="menu-trigger" onclick="toggleMenu(this)">✏️ Editare ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item" onclick="undoAction(true); closeMenus()">↩️ Undo (Anulează)</button>
-                <button class="drop-item" onclick="redoAction(true); closeMenus()">↪️ Redo (Refă)</button>
+                <button class="drop-item" onclick="undoAction(true); ">↩️ Undo (Anulează)</button>
+                <button class="drop-item" onclick="redoAction(true); ">↪️ Redo (Refă)</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item admin-only" onclick="clearCurrentSlide(true); closeMenus()">🧹 Șterge slide curent</button>
-                <button class="drop-item danger-text admin-only" onclick="clearAllSlides(true); closeMenus()">🗑️ Șterge toate slide-urile</button>
+                <button class="drop-item admin-only" onclick="clearCurrentSlide(true); ">🧹 Șterge slide curent</button>
+                <button class="drop-item danger-text admin-only" onclick="clearAllSlides(true); ">🗑️ Șterge toate slide-urile</button>
             </div>
         </div>
 
         <div class="menu-group admin-only">
             <button class="menu-trigger" onclick="toggleMenu(this)">📐 Pagină ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item" onclick="setPaperType('blank', true); closeMenus()">⬜ Alb simplu</button>
-                <button class="drop-item" onclick="setPaperType('math', true); closeMenus()">⊞ Matematică (Pătrățele)</button>
-                <button class="drop-item" onclick="setPaperType('lined', true); closeMenus()">☰ Română / Dictando (Linii)</button>
-                <button class="drop-item" onclick="setPaperType('dots', true); closeMenus()">⠿ Punctat (Grid)</button>
+                <button class="drop-item" onclick="setPaperType('blank', true); ">⬜ Alb simplu</button>
+                <button class="drop-item" onclick="setPaperType('math', true); ">⊞ Matematică (Pătrățele)</button>
+                <button class="drop-item" onclick="setPaperType('lined', true); ">☰ Română / Dictando (Linii)</button>
+                <button class="drop-item" onclick="setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
             </div>
         </div>
 
@@ -192,7 +194,7 @@
 
         <div class="menu-group">
             <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
-            <div class="dropdown-content" style="min-width: 230px;">
+            <div class="dropdown-content" style="min-width: 340px;">
                 <div style="padding: 4px 8px;">
                     <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px;">
                 </div>
@@ -334,8 +336,10 @@
             document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
         }
         document.addEventListener('click', (e) => {
+            if (e.target.closest('#guests-control-list')) return;
             if (!e.target.closest('.menu-group')) closeMenus();
         });
+
 
         function toggleLeftDock() {
             const dock = document.getElementById('left-dock');
@@ -928,6 +932,8 @@
 
         let canGuestSpeak = false, isHandRaised = false;
         const allowedSpeakers = new Set();
+     const allowedCameras = new Set();
+
         const raisedHands = new Set();
 
         let peer = null, localStream = null, isMicOn = true, isCamOn = true;
@@ -1041,6 +1047,14 @@
                 return;
             }
             list.innerHTML = '';
+            if (connections.size > 0) {
+    const camAllBtn = document.createElement('button');
+    camAllBtn.innerText = '🚫 Oprește toate camerele (Economie internet)';
+    camAllBtn.style.cssText = 'width:100%; padding:4px; margin-bottom:4px; background:#475569; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;';
+    camAllBtn.onclick = disableAllGuestCameras;
+    list.appendChild(camAllBtn);
+}
+
             if (raisedHands.size > 1) {
     const clearAllBtn = document.createElement('button');
     clearAllBtn.innerText = '✋ Coboară toate mâinile (' + raisedHands.size + ')';
@@ -1056,6 +1070,7 @@
                 const name = guestNames.get(id) || ('Invitat ' + idx);
                 const isActive = (activeDrawerId === id);
                 const canSpeak = allowedSpeakers.has(id);
+                const camAllowed = allowedCameras.has(id);
                 const hasHand = raisedHands.has(id);
 
                 row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge" onclick="lowerGuestHand(\'' + id + '\')" title="Click pentru a coborî mâna" style="cursor:pointer;">✋ ✕</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
@@ -1063,6 +1078,8 @@
                     '<div style="display:flex; gap:3px;">' +
                     '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
                     '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
+                    '<button onclick="toggleGuestCam(\'' + id + '\')" title="Permite/Oprește camera" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (camAllowed ? '#16a34a' : '#64748b') + '; color:white;">' + (camAllowed ? '📷' : '🚫') + '</button>' +
+
                     '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
                     '<button onclick="kickGuest(\'' + id + '\')" title="Scoate din sesiune" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
 
@@ -1124,6 +1141,25 @@
             }
             renderGuestsControlUI();
             updateVideoLayout();
+        }
+
+             function toggleGuestCam(peerId) {
+            if (!isAdmin) return;
+            if (allowedCameras.has(peerId)) allowedCameras.delete(peerId);
+            else allowedCameras.add(peerId);
+
+            const c = connections.get(peerId);
+            if (c && c.open) c.send({ type: 'cam_perm', canCam: allowedCameras.has(peerId) });
+            renderGuestsControlUI();
+        }
+
+        function disableAllGuestCameras() {
+            if (!isAdmin) return;
+            allowedCameras.clear();
+            connections.forEach((c) => {
+                if (c && c.open) c.send({ type: 'cam_perm', canCam: false });
+            });
+            renderGuestsControlUI();
         }
 
 
@@ -1370,6 +1406,8 @@
                 updateConnectionStatusUI();
 
                 if (isAdmin) {
+                    allowedCameras.add(c.peer);
+
                     saveCurrentCanvasToSlide();
                     const host = document.getElementById('host-name').value.trim() || 'Admin';
                     c.send({ type: 'hello', name: host });
@@ -1402,6 +1440,13 @@ if (data.type === 'mic_perm') {
     updateMediaButtons();
     return;
 }
+                if (data.type === 'cam_perm') {
+    isCamOn = data.canCam;
+    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+    updateMediaButtons();
+    return;
+}
+
                 if (data.type === 'raise_hand') {
                     if (data.raised) raisedHands.add(c.peer);
                     else raisedHands.delete(c.peer);
@@ -1475,13 +1520,17 @@ else if (data.type === 'clear_all') { clearAllSlides(false); }
 else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
 else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
 });
-c.on('close', () => {
-connections.delete(c.peer);
-remoteStreams.delete(c.peer);
-guestNames.delete(c.peer);
-if (activeDrawerId === c.peer) activeDrawerId = null;
-updateConnectionStatusUI();
-});
+            c.on('close', () => {
+                connections.delete(c.peer);
+                remoteStreams.delete(c.peer);
+                guestNames.delete(c.peer);
+                allowedSpeakers.delete(c.peer);
+                allowedCameras.delete(c.peer);
+                raisedHands.delete(c.peer);
+                if (activeDrawerId === c.peer) activeDrawerId = null;
+                updateConnectionStatusUI();
+            });
+
 }
 function setupCallEvents(call) {
 call.on('stream', (stream) => {
@@ -1493,7 +1542,7 @@ remoteStreams.delete(call.peer);
 updateVideoLayout();
 });
 }
-        function kickGuest(peerId) {
+         function kickGuest(peerId) {
             if (!isAdmin) return;
             const name = guestNames.get(peerId) || 'acest participant';
             if (!confirm('Sigur vrei să îl scoți din sesiune pe ' + name + '?')) return;
@@ -1508,11 +1557,13 @@ updateVideoLayout();
                 remoteStreams.delete(peerId);
                 guestNames.delete(peerId);
                 allowedSpeakers.delete(peerId);
+                allowedCameras.delete(peerId);
                 raisedHands.delete(peerId);
                 if (activeDrawerId === peerId) activeDrawerId = null;
                 updateConnectionStatusUI();
             }, 150);
         }
+
 
         function endCall() {
             if (isAdmin) {
@@ -1526,6 +1577,7 @@ updateVideoLayout();
                 remoteStreams.clear();
                 guestNames.clear();
                 allowedSpeakers.clear();
+                allowedCameras.clear();
                 raisedHands.clear();
                 activeDrawerId = null;
                 updateConnectionStatusUI();
@@ -1535,6 +1587,7 @@ updateVideoLayout();
                 }
             }, 150);
         }
+
 
 
                     
