@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-         <title>Tablă Interactivă Live Pro v9.8</title>
+     <title>Tablă Interactivă Live Pro v9.9</title>
+
 
 
 
@@ -138,7 +139,11 @@
 .new-tag { background: #dc2626; color: white; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; margin-right: 4px; vertical-align: middle; }
 #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; animation: pulse 1s infinite; }
 .video-hand-tag { position: absolute; top: 4px; right: 4px; background: #f59e0b; color: white; font-size: 13px; padding: 2px 6px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+#screen-share-box { position: absolute; inset: 12px; background: #0f172a; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); display: none; flex-direction: column; overflow: hidden; z-index: 28; border: 2px solid #2563eb; }
+#screen-share-banner { background: #2563eb; color: white; padding: 6px 12px; font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+#screen-share-video { width: 100%; flex: 1; object-fit: contain; background: #000; }
 
+        
     </style>
 </head>
 <body>
@@ -211,6 +216,8 @@
             </div>
         </div>
 
+        <button id="btn-share-screen" class="admin-only" onclick="toggleScreenShare()" style="background:#0284c7; color:white; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🖥️ Partajează Ecran</button>
+
         <button id="hands-alert-btn" class="admin-only" onclick="openGuestsMenu()">✋ 0 mâini ridicate</button>
         <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
         <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
@@ -272,6 +279,14 @@
             <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
             <canvas id="board"></canvas>
         </div>
+             <div id="screen-share-box">
+         <div id="screen-share-banner">
+             <span id="screen-share-title">🖥️ Partajare Ecran Live</span>
+             <button id="btn-stop-share-inner" class="admin-only" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🛑 Oprește partajarea</button>
+         </div>
+         <video id="screen-share-video" autoplay playsinline></video>
+     </div>
+
     </div>
 
     <!-- VIDEO PANEL -->
@@ -335,10 +350,12 @@
         function closeMenus() {
             document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
         }
-        document.addEventListener('click', (e) => {
+         document.addEventListener('click', (e) => {
+            if (!e.target.isConnected) return;
             if (e.target.closest('#guests-control-list')) return;
             if (!e.target.closest('.menu-group')) closeMenus();
         });
+
 
 
         function toggleLeftDock() {
@@ -1162,6 +1179,50 @@
             renderGuestsControlUI();
         }
 
+        let screenStream = null;
+
+        async function toggleScreenShare() {
+            if (!isAdmin) return;
+            if (screenStream) {
+                stopScreenShare();
+                return;
+            }
+            try {
+                screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                const btn = document.getElementById('btn-share-screen');
+                btn.innerText = '🛑 Oprește Ecran';
+                btn.style.background = '#dc2626';
+
+                document.getElementById('screen-share-box').style.display = 'flex';
+                document.getElementById('screen-share-title').innerText = '🖥️ Partajezi ecranul cu participanții (Tablă ascunsă temporar)';
+                document.getElementById('screen-share-video').srcObject = screenStream;
+
+                connections.forEach((c, guestId) => {
+                    if (c && c.open) peer.call(guestId, screenStream, { metadata: { type: 'screen' } });
+                });
+
+                screenStream.getVideoTracks().at(0).onended = () => stopScreenShare();
+            } catch (err) {
+                screenStream = null;
+            }
+        }
+
+        function stopScreenShare() {
+            if (screenStream) {
+                screenStream.getTracks().forEach(t => t.stop());
+                screenStream = null;
+            }
+            const btn = document.getElementById('btn-share-screen');
+            if (btn) {
+                btn.innerText = '🖥️ Partajează Ecran';
+                btn.style.background = '#0284c7';
+            }
+            document.getElementById('screen-share-box').style.display = 'none';
+            document.getElementById('screen-share-video').srcObject = null;
+            if (isAdmin) conn.send({ type: 'stop_screen' });
+        }
+
+     
 
         function toggleRaiseHand() {
             if (isAdmin) return;
@@ -1388,7 +1449,24 @@
                 }
             });
             peer.on('connection', (c) => { setupDataEvents(c); });
-            peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
+                        peer.on('call', (call) => {
+                if (call.metadata && call.metadata.type === 'screen') {
+                    call.answer();
+                    call.on('stream', (stream) => {
+                        document.getElementById('screen-share-box').style.display = 'flex';
+                        document.getElementById('screen-share-title').innerText = '🖥️ Administratorul își partajează ecranul';
+                        document.getElementById('screen-share-video').srcObject = stream;
+                    });
+                    call.on('close', () => {
+                        document.getElementById('screen-share-box').style.display = 'none';
+                        document.getElementById('screen-share-video').srcObject = null;
+                    });
+                    return;
+                }
+                call.answer(localStream);
+                setupCallEvents(call);
+            });
+
         }
 
         function connectToId(peerId) {
@@ -1407,6 +1485,8 @@
 
                 if (isAdmin) {
                     allowedCameras.add(c.peer);
+                    if (screenStream) peer.call(c.peer, screenStream, { metadata: { type: 'screen' } });
+
 
                     saveCurrentCanvasToSlide();
                     const host = document.getElementById('host-name').value.trim() || 'Admin';
@@ -1433,6 +1513,12 @@
                     updateVideoLayout();
                     return;
                 }
+                if (data.type === 'stop_screen') {
+    document.getElementById('screen-share-box').style.display = 'none';
+    document.getElementById('screen-share-video').srcObject = null;
+    return;
+}
+
 if (data.type === 'mic_perm') {
     canGuestSpeak = data.canSpeak;
     isMicOn = data.canSpeak;
