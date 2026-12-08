@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
-    <meta charset="UTF-8"> 
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tablă Interactivă Live Pro v7.5</title>
+    <title>Tablă Interactivă Live Pro v7.6</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { overflow: hidden; background: #e2e8f0; touch-action: none; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
@@ -136,409 +136,455 @@
 
         function restoreCanvasFromDataUrl(dataUrl, callback) {
             ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-            if (!dataUrl) { if (callback) callback(); return; }
-const img = new Image();
-img.onload = () => { ctx.drawImage(img, 0, 0); if (callback) callback(); };
-img.src = dataUrl;
-}
-function undoAction(emit) {
-if (emit && !isAdmin && !canGuestDraw) return;
-const s = slides.at(currentSlideIndex);
-if (s.history.length === 0) return;
-s.redoStack.push(canvas.toDataURL());
-const prevState = s.history.pop();
-restoreCanvasFromDataUrl(prevState, () => saveCurrentCanvasToSlide());
-if (emit && conn && conn.open) conn.send({ type: 'undo' });
-}
-function redoAction(emit) {
-if (emit && !isAdmin && !canGuestDraw) return;
-const s = slides.at(currentSlideIndex);
-if (s.redoStack.length === 0) return;
-s.history.push(canvas.toDataURL());
-const nextState = s.redoStack.pop();
-restoreCanvasFromDataUrl(nextState, () => saveCurrentCanvasToSlide());
-if (emit && conn && conn.open) conn.send({ type: 'redo' });
-}
-function createNewSlide(emit = true) {
-if (emit && !isAdmin) return;
-saveCurrentCanvasToSlide();
-slides.push(makeSlide());
-switchSlide(slides.length - 1, false);
-if (emit && conn && conn.open) conn.send({ type: 'new_slide' });
-}
-function switchSlide(index, emit = true) {
-if (emit && !isAdmin && !canGuestDraw) return;
-if (index < 0 || index >= slides.length) return;
-saveCurrentCanvasToSlide();
-currentSlideIndex = index;
-const target = slides.at(currentSlideIndex);
-setBackgroundImage(target.bgSrc, false);
-restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
-}
-function renderSlidesUI() {
-const list = document.getElementById('slides-list');
-list.innerHTML = '';
-slides.forEach((s, idx) => {
-const item = document.createElement('div');
-item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
-item.onclick = () => switchSlide(idx, true);
-const thumb = document.createElement('img');
-thumb.className = 'slide-thumb';
-if (s.drawing) thumb.src = s.drawing;
-item.appendChild(thumb);
-const label = document.createElement('span');
-label.innerText = 'Slide ' + (idx + 1);
-item.appendChild(label);
-list.appendChild(item);
-});
-}
-renderSlidesUI();
-const urlParams = new URLSearchParams(window.location.search);
-const roomToJoin = urlParams.get('join');
-const isAdmin = !roomToJoin;
-let canGuestDraw = false;
-if (!isAdmin) {
-document.getElementById('role-badge').innerText = '👤 Partener';
-document.getElementById('role-badge').style.background = '#f1f5f9';
-document.getElementById('role-badge').style.color = '#334155';
-document.getElementById('btn-perm').style.display = 'none';
-document.getElementById('host-name').style.display = 'none';
-document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
-applyGuestDrawState(false);
-}
-function applyGuestDrawState(allowed) {
-canGuestDraw = allowed;
-if (!isAdmin) {
-toolbar.classList.toggle('locked', !allowed);
-guestLockBanner.style.display = allowed ? 'none' : 'block';
-canvas.style.cursor = allowed ? 'crosshair' : 'not-allowed';
-}
-}
-function toggleGuestPermission() {
-if (!isAdmin) return;
-canGuestDraw = !canGuestDraw;
-const btn = document.getElementById('btn-perm');
-btn.innerText = canGuestDraw ? '🔓 Partener: Poate scrie' : '🔒 Partener: Blocat';
-btn.className = canGuestDraw ? 'success' : 'danger';
-if (conn && conn.open) conn.send({ type: 'permission', canDraw: canGuestDraw });
-}
-function setTopBarVisibility(show) {
-topBar.classList.toggle('hidden', !show);
-toggleMenuBtn.innerText = show ? '▲ Ascunde' : '▼ Meniu';
-}
-function toggleTopBar() { setTopBarVisibility(topBar.classList.contains('hidden')); }
-const savedName = localStorage.getItem('boardHostName');
-if (savedName) document.getElementById('host-name').value = savedName;
-function saveHostName() { localStorage.setItem('boardHostName', document.getElementById('host-name').value); }
-function fitBoardToScreen() {
-const availW = window.innerWidth - 290;
-const availH = window.innerHeight - 110;
-const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-let finalW = Math.max(availW, 400);
-let finalH = finalW / aspect;
-if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
-boardContainer.style.width = finalW + 'px';
-boardContainer.style.height = finalH + 'px';
-ctx.lineCap = 'round';
-ctx.lineJoin = 'round';
-}
-window.addEventListener('resize', fitBoardToScreen);
-fitBoardToScreen();
-let isDrawing = false, currentColor = '#000000', isEraser = false;
-let lastX = 0, lastY = 0;
-function updateSizeLabel() {
-const val = document.getElementById('size-slider').value;
-document.getElementById('size-label').innerText = (isEraser ? 'Radieră: ' : 'Grosime: ') + val;
-}
-function setColor(color, btn) {
-isEraser = false; currentColor = color;
-document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
-document.getElementById('btn-eraser').classList.remove('active-tool');
-btn.classList.add('active');
-updateSizeLabel();
-}
-function setEraser() {
-isEraser = true;
-document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
-document.getElementById('btn-eraser').classList.add('active-tool');
-const slider = document.getElementById('size-slider');
-if (parseInt(slider.value) < 10) slider.value = 18;
-updateSizeLabel();
-}
-function getVirtualCoords(e) {
-const rect = canvas.getBoundingClientRect();
-return {
-x: (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width),
-y: (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height)
-};
-}
-canvas.addEventListener('pointerdown', (e) => {
-if (!isAdmin && !canGuestDraw) return;
-isDrawing = true;
-setTopBarVisibility(false);
-pushHistoryState();
-if (conn && conn.open) conn.send({ type: 'push_history' });
-const coords = getVirtualCoords(e);
-lastX = coords.x; lastY = coords.y;
-});
-canvas.addEventListener('pointermove', (e) => {
-if (!isDrawing) return;
-if (!isAdmin && !canGuestDraw) return;
-const coords = getVirtualCoords(e);
-const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
-const sliderVal = parseInt(document.getElementById('size-slider').value);
-const activeSize = isEraser ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
-drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, isEraser);
-lastX = coords.x; lastY = coords.y;
-});
-function finishStroke() {
-if (isDrawing) { isDrawing = false; saveCurrentCanvasToSlide(); }
-}
-canvas.addEventListener('pointerup', finishStroke);
-canvas.addEventListener('pointerout', finishStroke);
-function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
-ctx.save();
-ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
-if (!erase) ctx.strokeStyle = color;
-ctx.beginPath();
-ctx.moveTo(x0, y0);
-ctx.lineTo(x1, y1);
-ctx.lineWidth = size;
-ctx.stroke();
-ctx.closePath();
-ctx.restore();
-if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
-}
-let peer = null, conn = null, currentCall = null, localStream = null;
-let isMicOn = true, isCamOn = true;
-async function startLocalMedia() {
-if (localStream) return true;
-try {
-localStream = await navigator.mediaDevices.getUserMedia({
-video: true,
-audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-});
-} catch (err) {
-try {
-localStream = await navigator.mediaDevices.getUserMedia({
-video: false,
-audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-});
-isCamOn = false;
-} catch (err2) { return false; }
-}
-document.getElementById('local-video').srcObject = localStream;
-updateMediaButtons();
-return true;
-}
-function updateMediaButtons() {
-const btnMic = document.getElementById('btn-mic');
-const btnCam = document.getElementById('btn-cam');
-btnMic.innerText = isMicOn ? "🎤 Mic ON" : "🔇 Mic OFF";
-btnMic.className = isMicOn ? "secondary" : "danger";
-btnCam.innerText = isCamOn ? "📷 Cam ON" : "🚫 Cam OFF";
-btnCam.className = isCamOn ? "secondary" : "danger";
-}
-async function toggleMic() {
-const ok = await startLocalMedia();
-if (!ok) return alert("Permite accesul la microfon din iconița de lângă adresa site-ului.");
-isMicOn = !isMicOn;
-localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
-updateMediaButtons();
-}
-async function toggleCam() {
-if (!localStream || localStream.getVideoTracks().length === 0) {
-try {
-const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
-const newTrack = camStream.getVideoTracks().at(0);
-if (!localStream) localStream = camStream;
-else localStream.addTrack(newTrack);
-document.getElementById('local-video').srcObject = localStream;
-isCamOn = true;
-updateMediaButtons();
-return;
-} catch (err) { return alert("Camera este folosită de alt tab sau alt program."); }
-}
-isCamOn = !isCamOn;
-localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
-updateMediaButtons();
-}
-function initPeer() {
-peer = new Peer();
-peer.on('open', (id) => {
-document.getElementById('my-id').innerText = id;
-document.getElementById('status').innerText = "Gata de invitație";
-if (roomToJoin && roomToJoin !== id) {
-document.getElementById('status').innerText = "Se conectează...";
-setTimeout(() => connectToId(roomToJoin), 800);
-}
-});
-peer.on('error', (err) => { document.getElementById('status').innerText = "Eroare: " + err.type; });
-peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
-peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
-}
-function connectToId(peerId) {
-conn = peer.connect(peerId);
-setupDataEvents();
-if (localStream) {
-currentCall = peer.call(peerId, localStream);
-setupCallEvents(currentCall);
-}
-}
-function setupDataEvents() {
-conn.on('open', () => {
-const statusEl = document.getElementById('status');
-statusEl.innerText = "Conectat Live!";
-statusEl.classList.add('connected');
-document.getElementById('hangup-btn').style.display = 'inline-block';
-if (isAdmin) {
-saveCurrentCanvasToSlide();
-conn.send({ type: 'permission', canDraw: canGuestDraw });
-conn.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
-}
-});
-conn.on('data', (data) => {
-if (data.type === 'draw') {
-if (isAdmin && !canGuestDraw) return;
-drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-} else if (data.type === 'push_history') { pushHistoryState(); }
-else if (data.type === 'undo') { undoAction(false); }
-else if (data.type === 'redo') { redoAction(false); }
-else if (data.type === 'new_slide') {
-saveCurrentCanvasToSlide();
-slides.push(makeSlide());
-switchSlide(slides.length - 1, false);
-} else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
-else if (data.type === 'sync_all_slides') {
-slides = data.slides;
-currentSlideIndex = data.currentIndex;
-const target = slides.at(currentSlideIndex);
-setBackgroundImage(target.bgSrc, false);
-restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-} else if (data.type === 'clear') { clearBoard(false); }
-else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
-else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
-});
-conn.on('close', resetConnectionUI);
-}
-function setupCallEvents(call) {
-call.on('stream', (remoteStream) => { document.getElementById('remote-video').srcObject = remoteStream; });
-call.on('close', () => { document.getElementById('remote-video').srcObject = null; });
-}
-function endCall() {
-if (currentCall) currentCall.close();
-if (conn) conn.close();
-resetConnectionUI();
-}
-function resetConnectionUI() {
-const statusEl = document.getElementById('status');
-statusEl.innerText = "Deconectat";
-statusEl.classList.remove('connected');
-document.getElementById('hangup-btn').style.display = 'none';
-document.getElementById('remote-video').srcObject = null;
-setTopBarVisibility(true);
-}
-function handleImageUpload(event) {
-if (!isAdmin) return;
-const file = event.target.files.item(0);
-if (!file) return;
-const reader = new FileReader();
-reader.onload = function(e) {
-const img = new Image();
-img.onload = function() {
-const offCanvas = document.createElement('canvas');
-const maxDim = 1200;
-let w = img.width, h = img.height;
-if (w > maxDim || h > maxDim) {
-if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
-else { w = Math.round(w * maxDim / h); h = maxDim; }
-}
-offCanvas.width = w; offCanvas.height = h;
-offCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
-setBackgroundImage(offCanvas.toDataURL('image/jpeg', 0.8), true);
-saveCurrentCanvasToSlide();
-};
-img.src = e.target.result;
-};
-reader.readAsDataURL(file);
-event.target.value = '';
-}
-function setBackgroundImage(src, emit) {
-bgImage.src = src || '';
-bgImage.style.display = src ? 'block' : 'none';
-if (emit && conn && conn.open) conn.send({ type: 'image', src });
-}
-function saveBoardAsPNG() {
-const exportCanvas = document.createElement('canvas');
-exportCanvas.width = VIRTUAL_WIDTH;
-exportCanvas.height = VIRTUAL_HEIGHT;
-const eCtx = exportCanvas.getContext('2d');
-eCtx.fillStyle = '#ffffff';
-eCtx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-if (bgImage.style.display === 'block' && bgImage.src) {
-const ratio = Math.min(VIRTUAL_WIDTH / bgImage.naturalWidth, VIRTUAL_HEIGHT / bgImage.naturalHeight);
-const w = bgImage.naturalWidth * ratio;
-const h = bgImage.naturalHeight * ratio;
-eCtx.drawImage(bgImage, (VIRTUAL_WIDTH - w) / 2, (VIRTUAL_HEIGHT - h) / 2, w, h);
-}
-eCtx.drawImage(canvas, 0, 0);
-const link = document.createElement('a');
-const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
-link.download = Tabla-Slide${currentSlideIndex + 1}-${dateStr}.png;
-link.href = exportCanvas.toDataURL('image/png');
-link.click();
-}
-function clearBoard(emit) {
-if (emit && !isAdmin) return;
-pushHistoryState();
-ctx.clearRect(0, 0, canvas.width, canvas.height);
-setBackgroundImage('', false);
-saveCurrentCanvasToSlide();
-if (emit && conn && conn.open) conn.send({ type: 'clear' });
-}
-function getInviteUrl() {
-const myId = document.getElementById('my-id').innerText;
-const base = window.location.href.split('?').at(0);
-return base + '?join=' + myId;
-}
-function getInviteMessage() {
-const link = getInviteUrl();
-const host = document.getElementById('host-name').value.trim();
-const senderText = host ? ' (' + host + ')' : '';
-return {
-subject: 'Invitație Tablă Interactivă Live' + senderText,
-body: 'Salut! Te invit la o sesiune pe tabla interactivă live' + senderText + '. Apasă pe acest link pentru conectare automată:\n' + link
-};
-}
-function sendWhatsApp() {
-const msg = getInviteMessage();
-const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg.body);
+                       if (!dataUrl) { if (callback) callback(); return; }
+            const img = new Image();
+            img.onload = () => { ctx.drawImage(img, 0, 0); if (callback) callback(); };
+            img.src = dataUrl;
+        }
 
-window.open(waUrl, '_blank');
-}
-function sendEmail() {
-const msg = getInviteMessage();
-window.location.href = 'mailto:?subject=' + encodeURIComponent(msg.subject) + '&body=' + encodeURIComponent(msg.body);
-}
-function sendSMS() {
-const msg = getInviteMessage();
-const sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
-window.location.href = 'sms:' + sep + 'body=' + encodeURIComponent(msg.body);
-}
-function copyInviteLink() {
-const link = getInviteUrl();
-navigator.clipboard.writeText(link);
-alert("Link de invitație copiat:\n" + link);
-}
-window.addEventListener('DOMContentLoaded', async () => {
-await startLocalMedia();
-if (typeof Peer !== 'undefined') {
-initPeer();
-} else {
-document.getElementById('status').innerText = "Eroare rețea PeerJS";
-}
-});
-            </script>
+        function undoAction(emit) {
+            if (emit && !isAdmin && !canGuestDraw) return;
+            const s = slides.at(currentSlideIndex);
+            if (s.history.length === 0) return;
+            s.redoStack.push(canvas.toDataURL());
+            const prevState = s.history.pop();
+            restoreCanvasFromDataUrl(prevState, () => saveCurrentCanvasToSlide());
+            if (emit && conn && conn.open) conn.send({ type: 'undo' });
+        }
+
+        function redoAction(emit) {
+            if (emit && !isAdmin && !canGuestDraw) return;
+            const s = slides.at(currentSlideIndex);
+            if (s.redoStack.length === 0) return;
+            s.history.push(canvas.toDataURL());
+            const nextState = s.redoStack.pop();
+            restoreCanvasFromDataUrl(nextState, () => saveCurrentCanvasToSlide());
+            if (emit && conn && conn.open) conn.send({ type: 'redo' });
+        }
+
+        function createNewSlide(emit = true) {
+            if (emit && !isAdmin) return;
+            saveCurrentCanvasToSlide();
+            slides.push(makeSlide());
+            switchSlide(slides.length - 1, false);
+            if (emit && conn && conn.open) conn.send({ type: 'new_slide' });
+        }
+
+        function switchSlide(index, emit = true) {
+            if (emit && !isAdmin && !canGuestDraw) return;
+            if (index < 0 || index >= slides.length) return;
+            saveCurrentCanvasToSlide();
+            currentSlideIndex = index;
+            const target = slides.at(currentSlideIndex);
+            setBackgroundImage(target.bgSrc, false);
+            restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+            if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
+        }
+
+        function renderSlidesUI() {
+            const list = document.getElementById('slides-list');
+            list.innerHTML = '';
+            slides.forEach((s, idx) => {
+                const item = document.createElement('div');
+                item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
+                item.onclick = () => switchSlide(idx, true);
+                const thumb = document.createElement('img');
+                thumb.className = 'slide-thumb';
+                if (s.drawing) thumb.src = s.drawing;
+                item.appendChild(thumb);
+                const label = document.createElement('span');
+                label.innerText = 'Slide ' + (idx + 1);
+                item.appendChild(label);
+                list.appendChild(item);
+            });
+        }
+        renderSlidesUI();
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomToJoin = urlParams.get('join');
+        const isAdmin = !roomToJoin;
+        let canGuestDraw = false;
+
+        if (!isAdmin) {
+            document.getElementById('role-badge').innerText = '👤 Partener';
+            document.getElementById('role-badge').style.background = '#f1f5f9';
+            document.getElementById('role-badge').style.color = '#334155';
+            document.getElementById('btn-perm').style.display = 'none';
+            document.getElementById('host-name').style.display = 'none';
+            document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
+            applyGuestDrawState(false);
+        }
+
+        function applyGuestDrawState(allowed) {
+            canGuestDraw = allowed;
+            if (!isAdmin) {
+                toolbar.classList.toggle('locked', !allowed);
+                guestLockBanner.style.display = allowed ? 'none' : 'block';
+                canvas.style.cursor = allowed ? 'crosshair' : 'not-allowed';
+            }
+        }
+
+        function toggleGuestPermission() {
+            if (!isAdmin) return;
+            canGuestDraw = !canGuestDraw;
+            const btn = document.getElementById('btn-perm');
+            btn.innerText = canGuestDraw ? '🔓 Partener: Poate scrie' : '🔒 Partener: Blocat';
+            btn.className = canGuestDraw ? 'success' : 'danger';
+            if (conn && conn.open) conn.send({ type: 'permission', canDraw: canGuestDraw });
+        }
+
+        function setTopBarVisibility(show) {
+            topBar.classList.toggle('hidden', !show);
+            toggleMenuBtn.innerText = show ? '▲ Ascunde' : '▼ Meniu';
+        }
+        function toggleTopBar() { setTopBarVisibility(topBar.classList.contains('hidden')); }
+
+        const savedName = localStorage.getItem('boardHostName');
+        if (savedName) document.getElementById('host-name').value = savedName;
+        function saveHostName() { localStorage.setItem('boardHostName', document.getElementById('host-name').value); }
+
+        function fitBoardToScreen() {
+            const availW = window.innerWidth - 290;
+            const availH = window.innerHeight - 110;
+            const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
+            let finalW = Math.max(availW, 400);
+            let finalH = finalW / aspect;
+            if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
+            boardContainer.style.width = finalW + 'px';
+            boardContainer.style.height = finalH + 'px';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+        window.addEventListener('resize', fitBoardToScreen);
+        fitBoardToScreen();
+
+        let isDrawing = false, currentColor = '#000000', isEraser = false;
+        let lastX = 0, lastY = 0;
+
+        function updateSizeLabel() {
+            const val = document.getElementById('size-slider').value;
+            document.getElementById('size-label').innerText = (isEraser ? 'Radieră: ' : 'Grosime: ') + val;
+        }
+
+        function setColor(color, btn) {
+            isEraser = false; currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-eraser').classList.remove('active-tool');
+            btn.classList.add('active');
+            updateSizeLabel();
+        }
+
+        function setEraser() {
+            isEraser = true;
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-eraser').classList.add('active-tool');
+            const slider = document.getElementById('size-slider');
+            if (parseInt(slider.value) < 10) slider.value = 18;
+            updateSizeLabel();
+        }
+
+        function getVirtualCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width),
+                y: (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height)
+            };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!isAdmin && !canGuestDraw) return;
+            isDrawing = true;
+            setTopBarVisibility(false);
+            pushHistoryState();
+            if (conn && conn.open) conn.send({ type: 'push_history' });
+            const coords = getVirtualCoords(e);
+            lastX = coords.x; lastY = coords.y;
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isDrawing) return;
+            if (!isAdmin && !canGuestDraw) return;
+            const coords = getVirtualCoords(e);
+            const pressure = e.pressure && e.pressure !== 0.5 ? e.pressure * 2 : 1;
+            const sliderVal = parseInt(document.getElementById('size-slider').value);
+            const activeSize = isEraser ? (sliderVal * 2.2) : (sliderVal * 1.5 * pressure);
+            drawLine(lastX, lastY, coords.x, coords.y, currentColor, activeSize, true, isEraser);
+            lastX = coords.x; lastY = coords.y;
+        });
+
+        function finishStroke() {
+            if (isDrawing) { isDrawing = false; saveCurrentCanvasToSlide(); }
+        }
+        canvas.addEventListener('pointerup', finishStroke);
+        canvas.addEventListener('pointerout', finishStroke);
+
+        function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
+            ctx.save();
+            ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+            if (!erase) ctx.strokeStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.lineWidth = size;
+            ctx.stroke();
+            ctx.closePath();
+            ctx.restore();
+            if (emit && conn && conn.open) conn.send({ type: 'draw', x0, y0, x1, y1, color, size, erase });
+        }
+
+        let peer = null, conn = null, currentCall = null, localStream = null;
+        let isMicOn = true, isCamOn = true;
+
+        async function startLocalMedia() {
+            if (localStream) return true;
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                });
+            } catch (err) {
+                try {
+                    localStream = await navigator.mediaDevices.getUserMedia({
+                        video: false,
+                        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                    });
+                    isCamOn = false;
+                } catch (err2) { return false; }
+            }
+            document.getElementById('local-video').srcObject = localStream;
+            updateMediaButtons();
+            return true;
+        }
+
+        function updateMediaButtons() {
+            const btnMic = document.getElementById('btn-mic');
+            const btnCam = document.getElementById('btn-cam');
+                        btnMic.innerText = isMicOn ? "\u{1F3A4} Mic ON" : "\u{1F507} Mic OFF";
+            btnMic.className = isMicOn ? "secondary" : "danger";
+            btnCam.innerText = isCamOn ? "\u{1F4F7} Cam ON" : "\u{1F6AB} Cam OFF";
+            btnCam.className = isCamOn ? "secondary" : "danger";
+        }
+
+        async function toggleMic() {
+            const ok = await startLocalMedia();
+            if (!ok) return alert("Permite accesul la microfon din iconita de langa adresa site-ului.");
+            isMicOn = !isMicOn;
+            localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+            updateMediaButtons();
+        }
+
+        async function toggleCam() {
+            if (!localStream || localStream.getVideoTracks().length === 0) {
+                try {
+                    const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    const newTrack = camStream.getVideoTracks().at(0);
+                    if (!localStream) localStream = camStream;
+                    else localStream.addTrack(newTrack);
+                    document.getElementById('local-video').srcObject = localStream;
+                    isCamOn = true;
+                    updateMediaButtons();
+                    return;
+                } catch (err) { return alert("Camera este folosita de alt tab sau alt program."); }
+            }
+            isCamOn = !isCamOn;
+            localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+            updateMediaButtons();
+        }
+
+        function initPeer() {
+            peer = new Peer();
+            peer.on('open', (id) => {
+                document.getElementById('my-id').innerText = id;
+                document.getElementById('status').innerText = "Gata de invitatie";
+                if (roomToJoin && roomToJoin !== id) {
+                    document.getElementById('status').innerText = "Se conecteaza...";
+                    setTimeout(() => connectToId(roomToJoin), 800);
+                }
+            });
+            peer.on('error', (err) => { document.getElementById('status').innerText = "Eroare: " + err.type; });
+            peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
+            peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
+        }
+
+        function connectToId(peerId) {
+            conn = peer.connect(peerId);
+            setupDataEvents();
+            if (localStream) {
+                currentCall = peer.call(peerId, localStream);
+                setupCallEvents(currentCall);
+            }
+        }
+
+        function setupDataEvents() {
+            conn.on('open', () => {
+                const statusEl = document.getElementById('status');
+                statusEl.innerText = "Conectat Live!";
+                statusEl.classList.add('connected');
+                document.getElementById('hangup-btn').style.display = 'inline-block';
+                if (isAdmin) {
+                    saveCurrentCanvasToSlide();
+                    conn.send({ type: 'permission', canDraw: canGuestDraw });
+                    conn.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
+                }
+            });
+            conn.on('data', (data) => {
+                if (data.type === 'draw') {
+                    if (isAdmin && !canGuestDraw) return;
+                    drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
+                } else if (data.type === 'push_history') { pushHistoryState(); }
+                else if (data.type === 'undo') { undoAction(false); }
+                else if (data.type === 'redo') { redoAction(false); }
+                else if (data.type === 'new_slide') {
+                    saveCurrentCanvasToSlide();
+                    slides.push(makeSlide());
+                    switchSlide(slides.length - 1, false);
+                } else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
+                else if (data.type === 'sync_all_slides') {
+                    slides = data.slides;
+                    currentSlideIndex = data.currentIndex;
+                    const target = slides.at(currentSlideIndex);
+                    setBackgroundImage(target.bgSrc, false);
+                    restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+                } else if (data.type === 'clear') { clearBoard(false); }
+                else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+                else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
+            });
+            conn.on('close', resetConnectionUI);
+        }
+
+        function setupCallEvents(call) {
+            call.on('stream', (remoteStream) => { document.getElementById('remote-video').srcObject = remoteStream; });
+            call.on('close', () => { document.getElementById('remote-video').srcObject = null; });
+        }
+
+        function endCall() {
+            if (currentCall) currentCall.close();
+            if (conn) conn.close();
+            resetConnectionUI();
+        }
+
+        function resetConnectionUI() {
+            const statusEl = document.getElementById('status');
+            statusEl.innerText = "Deconectat";
+            statusEl.classList.remove('connected');
+            document.getElementById('hangup-btn').style.display = 'none';
+            document.getElementById('remote-video').srcObject = null;
+            setTopBarVisibility(true);
+        }
+
+        function handleImageUpload(event) {
+            if (!isAdmin) return;
+            const file = event.target.files.item(0);
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const offCanvas = document.createElement('canvas');
+                    const maxDim = 1200;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                        else { w = Math.round(w * maxDim / h); h = maxDim; }
+                    }
+                    offCanvas.width = w; offCanvas.height = h;
+                    offCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    setBackgroundImage(offCanvas.toDataURL('image/jpeg', 0.8), true);
+                    saveCurrentCanvasToSlide();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function setBackgroundImage(src, emit) {
+            bgImage.src = src || '';
+            bgImage.style.display = src ? 'block' : 'none';
+            if (emit && conn && conn.open) conn.send({ type: 'image', src });
+        }
+
+        function saveBoardAsPNG() {
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = VIRTUAL_WIDTH;
+            exportCanvas.height = VIRTUAL_HEIGHT;
+            const eCtx = exportCanvas.getContext('2d');
+            eCtx.fillStyle = '#ffffff';
+            eCtx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+            if (bgImage.style.display === 'block' && bgImage.src) {
+                const ratio = Math.min(VIRTUAL_WIDTH / bgImage.naturalWidth, VIRTUAL_HEIGHT / bgImage.naturalHeight);
+                const w = bgImage.naturalWidth * ratio;
+                const h = bgImage.naturalHeight * ratio;
+                eCtx.drawImage(bgImage, (VIRTUAL_WIDTH - w) / 2, (VIRTUAL_HEIGHT - h) / 2, w, h);
+            }
+            eCtx.drawImage(canvas, 0, 0);
+            const link = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+            link.download = 'Tabla-Slide' + (currentSlideIndex + 1) + '-' + dateStr + '.png';
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function clearBoard(emit) {
+            if (emit && !isAdmin) return;
+            pushHistoryState();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            setBackgroundImage('', false);
+            saveCurrentCanvasToSlide();
+            if (emit && conn && conn.open) conn.send({ type: 'clear' });
+        }
+
+        function getInviteUrl() {
+            const myId = document.getElementById('my-id').innerText;
+            const base = window.location.href.split('?').at(0);
+            return base + '?join=' + myId;
+        }
+
+        function getInviteMessage() {
+            const link = getInviteUrl();
+            const host = document.getElementById('host-name').value.trim();
+            const senderText = host ? ' (' + host + ')' : '';
+            return {
+                subject: 'Invitatie Tabla Interactiva Live' + senderText,
+                body: 'Salut! Te invit la o sesiune pe tabla interactiva live' + senderText + '. Apasa pe acest link pentru conectare automata:\n' + link
+            };
+        }
+
+        function sendWhatsApp() {
+            const msg = getInviteMessage();
+            const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg.body);
+            window.open(waUrl, '_blank');
+        }
+
+
+        function sendEmail() {
+            const msg = getInviteMessage();
+            window.location.href = 'mailto:?subject=' + encodeURIComponent(msg.subject) + '&body=' + encodeURIComponent(msg.body);
+        }
+
+        function sendSMS() {
+            const msg = getInviteMessage();
+            const sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
+            window.location.href = 'sms:' + sep + 'body=' + encodeURIComponent(msg.body);
+        }
+
+        function copyInviteLink() {
+                        const link = getInviteUrl();
+            navigator.clipboard.writeText(link);
+            alert("Link de invitatie copiat:\n" + link);
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await startLocalMedia();
+            if (typeof Peer !== 'undefined') {
+                initPeer();
+            } else {
+                document.getElementById('status').innerText = "Eroare retea PeerJS";
+            }
+        });
+    </script>
 </body>
 </html>
+
+
+ 
