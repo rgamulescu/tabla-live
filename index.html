@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-   <title>Tablă Interactivă Live Pro v9.1</title>
+<title>Tablă Interactivă Live Pro v9.2</title>
+
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -106,6 +107,10 @@
         #sel-bar { position: fixed; display: none; gap: 4px; background: #1e293b; padding: 5px 8px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); z-index: 55; align-items: center; }
         #sel-bar button { background: #334155; color: white; border: none; padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; }
         #sel-bar button:hover { background: #2563eb; }
+        #other-guests { position: fixed; right: 12px; top: 52px; bottom: 268px; width: 152px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; z-index: 24; padding-right: 2px; }
+        .mini-video-box { width: 100%; height: 84px; flex-shrink: 0; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,0.18); border: 2px solid white; }
+        .mini-video-box video { width: 100%; height: 100%; object-fit: cover; }
+        .guest-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; background: #f8fafc; border-radius: 6px; font-size: 12px; }
 
     </style>
 </head>
@@ -165,7 +170,10 @@
                 <div style="padding: 4px 8px;">
                     <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px;">
                 </div>
-                <button id="btn-perm" class="drop-item danger-text admin-only" onclick="toggleGuestPermission()">🔒 Partener: Blocat (Click pt. acces)</button>
+                <div id="guests-control-list" class="admin-only" style="display:flex; flex-direction:column; gap:4px; padding: 2px 4px;">
+                <span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>
+                </div>
+
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
                 <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
@@ -236,20 +244,25 @@
     </div>
 
     <!-- VIDEO PANEL -->
-    <div id="video-panel">
-        <div class="video-box">
-            <video id="remote-video" autoplay playsinline></video>
-            <span class="video-label">Partener</span>
-        </div>
-        <div class="video-box">
-            <video id="local-video" autoplay muted playsinline></video>
-            <span class="video-label">Tu</span>
-        </div>
-        <div id="media-controls">
-            <button id="btn-mic" class="secondary" onclick="toggleMic()">🎤 Mic ON</button>
-            <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
-        </div>
+<!-- BANDA PARTICIPANȚI SECUNDARI (SUS DREAPTA) -->
+<div id="other-guests"></div>
+
+<!-- VIDEO PANEL FOCUS (JOS DREAPTA: ADMIN + PARTICIPANT ACTIV) -->
+<div id="video-panel">
+    <div class="video-box">
+        <video id="remote-video" autoplay playsinline></video>
+        <span class="video-label" id="spotlight-label">Participant activ</span>
     </div>
+    <div class="video-box">
+        <video id="local-video" autoplay muted playsinline></video>
+        <span class="video-label">Tu</span>
+    </div>
+    <div id="media-controls">
+        <button id="btn-mic" class="secondary" onclick="toggleMic()">🎤 Mic ON</button>
+        <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
+    </div>
+</div>
+
  <script>
         const boardContainer = document.getElementById('board-container');
         const canvas = document.getElementById('board');
@@ -857,8 +870,25 @@
         }
 
 
-        let peer = null, conn = null, currentCall = null, localStream = null;
-        let isMicOn = true, isCamOn = true;
+        let peer = null, localStream = null, isMicOn = true, isCamOn = true;
+        const connections = new Map();
+        const remoteStreams = new Map();
+        const guestNames = new Map();
+        let activeDrawerId = null;
+
+        // Pod de compatibilitate pentru toate apelurile existente conn.send(...)
+        const conn = {
+            get open() { return connections.size > 0; },
+            send(payload) {
+                connections.forEach((c) => { if (c && c.open) c.send(payload); });
+            }
+        };
+
+        function broadcastExcept(senderId, payload) {
+            connections.forEach((c, id) => {
+                if (id !== senderId && c && c.open) c.send(payload);
+            });
+        }
 
         async function startLocalMedia() {
             if (localStream) return true;
@@ -884,15 +914,15 @@
         function updateMediaButtons() {
             const btnMic = document.getElementById('btn-mic');
             const btnCam = document.getElementById('btn-cam');
-                        btnMic.innerText = isMicOn ? "\u{1F3A4} Mic ON" : "\u{1F507} Mic OFF";
+            btnMic.innerText = isMicOn ? "🎤 Mic ON" : "🔇 Mic OFF";
             btnMic.className = isMicOn ? "secondary" : "danger";
-            btnCam.innerText = isCamOn ? "\u{1F4F7} Cam ON" : "\u{1F6AB} Cam OFF";
+            btnCam.innerText = isCamOn ? "📷 Cam ON" : "🚫 Cam OFF";
             btnCam.className = isCamOn ? "secondary" : "danger";
         }
 
         async function toggleMic() {
             const ok = await startLocalMedia();
-            if (!ok) return alert("Permite accesul la microfon din iconita de langa adresa site-ului.");
+            if (!ok) return alert("Permite accesul la microfon din iconița de lângă adresa site-ului.");
             isMicOn = !isMicOn;
             localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
             updateMediaButtons();
@@ -909,24 +939,106 @@
                     isCamOn = true;
                     updateMediaButtons();
                     return;
-                } catch (err) { return alert("Camera este folosita de alt tab sau alt program."); }
+                } catch (err) { return alert("Camera este folosită de alt tab sau alt program."); }
             }
             isCamOn = !isCamOn;
             localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
             updateMediaButtons();
         }
 
+        function setActiveDrawer(peerId) {
+            if (!isAdmin) return;
+            activeDrawerId = (activeDrawerId === peerId) ? null : peerId;
+            connections.forEach((c, id) => {
+                if (c && c.open) c.send({ type: 'permission', canDraw: (id === activeDrawerId), activeId: activeDrawerId });
+            });
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
+        function renderGuestsControlUI() {
+            if (!isAdmin) return;
+            const list = document.getElementById('guests-control-list');
+            if (!list) return;
+            if (connections.size === 0) {
+                list.innerHTML = '<span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>';
+                return;
+            }
+            list.innerHTML = '';
+            let idx = 1;
+            connections.forEach((c, id) => {
+                const row = document.createElement('div');
+                row.className = 'guest-row';
+                const name = guestNames.get(id) || ('Invitat ' + idx);
+                const isActive = (activeDrawerId === id);
+                row.innerHTML = '<span>👤 <b>' + name + '</b></span>' +
+                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 7px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#dc2626') + '; color:white;">' +
+                    (isActive ? '✏️ Are creionul' : '🔒 Dă creionul') + '</button>';
+                list.appendChild(row);
+                idx++;
+            });
+        }
+
+        function updateVideoLayout() {
+            const remoteVid = document.getElementById('remote-video');
+            const spotLabel = document.getElementById('spotlight-label');
+            const otherBox = document.getElementById('other-guests');
+            otherBox.innerHTML = '';
+
+            const ids = Array.from(remoteStreams.keys());
+            if (ids.length === 0) {
+                remoteVid.srcObject = null;
+                spotLabel.innerText = 'Participant activ';
+                return;
+            }
+
+            let spotlightId = activeDrawerId && remoteStreams.has(activeDrawerId) ? activeDrawerId : ids.at(0);
+            remoteVid.srcObject = remoteStreams.get(spotlightId);
+            const spotName = guestNames.get(spotlightId) || (isAdmin ? 'Participant activ' : 'Admin');
+            spotLabel.innerText = (activeDrawerId === spotlightId ? '✏️ ' : '') + spotName;
+
+            ids.forEach((id, i) => {
+                if (id === spotlightId) return;
+                const box = document.createElement('div');
+                box.className = 'mini-video-box';
+                const v = document.createElement('video');
+                v.autoplay = true;
+                v.playsInline = true;
+                v.srcObject = remoteStreams.get(id);
+                const lbl = document.createElement('span');
+                lbl.className = 'video-label';
+                lbl.innerText = guestNames.get(id) || ('Invitat ' + (i + 1));
+                box.appendChild(v);
+                box.appendChild(lbl);
+                otherBox.appendChild(box);
+            });
+        }
+
+        function updateConnectionStatusUI() {
+            const statusEl = document.getElementById('status');
+            if (connections.size > 0) {
+                statusEl.innerText = 'Conectat (' + connections.size + (connections.size === 1 ? ' invitat)' : ' invitați)');
+                statusEl.classList.add('connected');
+                document.getElementById('hangup-btn').style.display = 'inline-block';
+            } else {
+                statusEl.innerText = 'Gata de invitație';
+                statusEl.classList.remove('connected');
+                document.getElementById('hangup-btn').style.display = 'none';
+            }
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
         function initPeer() {
             peer = new Peer();
             peer.on('open', (id) => {
                 document.getElementById('my-id').innerText = id;
-                document.getElementById('status').innerText = "Gata de invitatie";
+                document.getElementById('status').innerText = "Gata de invitație";
                 if (roomToJoin && roomToJoin !== id) {
-                    document.getElementById('status').innerText = "Se conecteaza...";
+                    document.getElementById('status').innerText = "Se conectează...";
                     setTimeout(() => connectToId(roomToJoin), 800);
                 }
             });
-            
             peer.on('disconnected', () => {
                 document.getElementById('status').innerText = "Se reconectează...";
                 setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
@@ -937,86 +1049,105 @@
                     setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 3000);
                 }
             });
-
-            
-            
-            peer.on('connection', (connection) => { conn = connection; setupDataEvents(); });
-            peer.on('call', (call) => { currentCall = call; call.answer(localStream); setupCallEvents(call); });
+            peer.on('connection', (c) => { setupDataEvents(c); });
+            peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
         }
 
         function connectToId(peerId) {
-            conn = peer.connect(peerId);
-            setupDataEvents();
+            const c = peer.connect(peerId);
+            setupDataEvents(c);
             if (localStream) {
-                currentCall = peer.call(peerId, localStream);
-                setupCallEvents(currentCall);
+                const call = peer.call(peerId, localStream);
+                setupCallEvents(call);
             }
         }
 
-        function setupDataEvents() {
-            conn.on('open', () => {
-                const statusEl = document.getElementById('status');
-                statusEl.innerText = "Conectat Live!";
-                statusEl.classList.add('connected');
-                document.getElementById('hangup-btn').style.display = 'inline-block';
+        function setupDataEvents(c) {
+            c.on('open', () => {
+                connections.set(c.peer, c);
+                updateConnectionStatusUI();
+
                 if (isAdmin) {
                     saveCurrentCanvasToSlide();
-                    conn.send({ type: 'permission', canDraw: canGuestDraw });
-                    conn.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
+                    const host = document.getElementById('host-name').value.trim() || 'Admin';
+                    c.send({ type: 'hello', name: host });
+                    c.send({ type: 'permission', canDraw: (c.peer === activeDrawerId), activeId: activeDrawerId });
+                    c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
+                } else {
+                    const guestName = prompt("Introdu numele tău pentru sesiune:", "Invitat") || "Invitat";
+                    c.send({ type: 'hello', name: guestName });
                 }
             });
-            conn.on('data', (data) => {
-                if (data.type === 'draw') {
-                    if (isAdmin && !canGuestDraw) return;
-                    drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-                } else if (data.type === 'shape') {
-                    if (isAdmin && !canGuestDraw) return;
-                    drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+            c.on('data', (data) => {
+                if (data.type === 'hello') {
+                    guestNames.set(c.peer, data.name);
+                    updateConnectionStatusUI();
+                    return;
                 }
-                else if (data.type === 'push_history') { pushHistoryState(); }
-                else if (data.type === 'undo') { undoAction(false); }
-                else if (data.type === 'redo') { redoAction(false); }
-                else if (data.type === 'new_slide') {
-                    saveCurrentCanvasToSlide();
-                    slides.push(makeSlide());
-                    switchSlide(slides.length - 1, false);
-                } else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
-                else if (data.type === 'sync_all_slides') {
-                    slides = data.slides;
-                    currentSlideIndex = data.currentIndex;
-                    const target = slides.at(currentSlideIndex);
-                    setBackgroundImage(target.bgSrc, false);
-                    restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-                 } else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
-                else if (data.type === 'clear_all') { clearAllSlides(false); }
-                else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
-                else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
-                else if (data.type === 'sync_canvas') { restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide); }
+                if (data.type === 'permission') {
+                    applyGuestDrawState(data.canDraw);
 
-                else if (data.type === 'permission') { applyGuestDrawState(data.canDraw); }
-            });
-            conn.on('close', resetConnectionUI);
-        }
+                    activeDrawerId = data.activeId || null;
+                    updateVideoLayout();
+                    return;
+                }
+if (isAdmin) {
+if (c.peer !== activeDrawerId) return;
+broadcastExcept(c.peer, data);
+}
+if (data.type === 'draw') {
+drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
+} else if (data.type === 'shape') {
+drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+} else if (data.type === 'push_history') { pushHistoryState(); }
+else if (data.type === 'undo') { undoAction(false); }
+else if (data.type === 'redo') { redoAction(false); }
+else if (data.type === 'new_slide') {
+saveCurrentCanvasToSlide();
+slides.push(makeSlide());
+switchSlide(slides.length - 1, false);
+} else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
+else if (data.type === 'sync_all_slides') {
+slides = data.slides;
+currentSlideIndex = data.currentIndex;
+const target = slides.at(currentSlideIndex);
+setBackgroundImage(target.bgSrc, false);
+restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+} else if (data.type === 'sync_canvas') {
+restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
+} else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
+else if (data.type === 'clear_all') { clearAllSlides(false); }
+else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
+});
+c.on('close', () => {
+connections.delete(c.peer);
+remoteStreams.delete(c.peer);
+guestNames.delete(c.peer);
+if (activeDrawerId === c.peer) activeDrawerId = null;
+updateConnectionStatusUI();
+});
+}
+function setupCallEvents(call) {
+call.on('stream', (stream) => {
+remoteStreams.set(call.peer, stream);
+updateVideoLayout();
+});
+call.on('close', () => {
+remoteStreams.delete(call.peer);
+updateVideoLayout();
+});
+}
+function endCall() {
+connections.forEach(c => c.close());
+connections.clear();
+remoteStreams.clear();
+guestNames.clear();
+activeDrawerId = null;
+updateConnectionStatusUI();
+}
 
-        function setupCallEvents(call) {
-            call.on('stream', (remoteStream) => { document.getElementById('remote-video').srcObject = remoteStream; });
-            call.on('close', () => { document.getElementById('remote-video').srcObject = null; });
-        }
-
-        function endCall() {
-            if (currentCall) currentCall.close();
-            if (conn) conn.close();
-            resetConnectionUI();
-        }
-
-        function resetConnectionUI() {
-            const statusEl = document.getElementById('status');
-            statusEl.innerText = "Deconectat";
-            statusEl.classList.remove('connected');
-            document.getElementById('hangup-btn').style.display = 'none';
-            document.getElementById('remote-video').srcObject = null;
-            setTopBarVisibility(true);
-        }
+                    
 
         function handleImageUpload(event) {
             if (!isAdmin) return;
