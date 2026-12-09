@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.5</title>
+<title>Tablă Interactivă Live Pro v10.6</title>
+
 
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
@@ -241,6 +242,8 @@
     <!-- TRUSA VERTICALĂ DIN STÂNGA -->
     <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
     <div id="left-dock">
+        <button class="dock-btn" id="tool-move" onclick="setTool('move')" title="Mută / Redimensionează">✥</button>
+
         <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
         <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
         <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
@@ -274,13 +277,16 @@
     <div id="eraser-cursor"></div>
 
     <div id="sel-bar">
-    <button onclick="copySelection()" title="Copiază (Ctrl+C)">📋 Copy</button>
-    <button onclick="pasteClipboard()" title="Lipește (Ctrl+V)">📌 Paste</button>
-    <button onclick="rotateSelection(45)" title="Rotește 45°">↻ 45°</button>
-    <button onclick="rotateSelection(90)" title="Rotește 90°">↻ 90°</button>
-    <button onclick="commitSelection()" style="background:#16a34a;">✓ OK</button>
-    <button onclick="cancelSelection()" style="background:#dc2626;">✕</button>
-</div>
+        <button onclick="copySelection()" title="Copiază (Ctrl+C)">📋 Copy</button>
+        <button onclick="pasteClipboard()" title="Lipește (Ctrl+V)">📌 Paste</button>
+        <button onclick="scaleSelection(1.15)" title="Mărește selecția">➕</button>
+        <button onclick="scaleSelection(0.85)" title="Micșorează selecția">➖</button>
+        <button onclick="rotateSelection(45)" title="Rotește 45°">↻ 45°</button>
+        <button onclick="rotateSelection(90)" title="Rotește 90°">↻ 90°</button>
+        <button onclick="commitSelection()" style="background:#16a34a;">✓ OK</button>
+        <button onclick="cancelSelection()" style="background:#dc2626;">✕</button>
+    </div>
+
 
     
     <!-- ZONA DE LUCRU CU ZOOM -->
@@ -687,6 +693,7 @@ document.addEventListener('pointerdown', (e) => {
                 const slider = document.getElementById('size-slider');
                 if (parseInt(slider.value) < 12) slider.value = 20;
             }
+            if (tool !== 'select' && tool !== 'move' && selBox) commitSelection();
             highlightActiveToolButton();
             updateSizeLabel();
             updateCursorStyle();
@@ -846,33 +853,126 @@ document.addEventListener('pointerdown', (e) => {
             selBar.style.display = 'flex';
         }
 
-        function renderActiveSelection(drawOutline = true) {
+
+        let resizeCorner = null;
+        let selStartBox = null;
+
+        function scaleSelection(factor) {
+            if (!selBox) return;
+            const cx = selBox.x + selBox.w / 2;
+            const cy = selBox.y + selBox.h / 2;
+            const newW = Math.max(16, selBox.w * factor);
+            const newH = Math.max(16, selBox.h * factor);
+            selBox.x = cx - newW / 2;
+            selBox.y = cy - newH / 2;
+            selBox.w = newW;
+            selBox.h = newH;
+            renderActiveSelection(true);
+        }
+
+        function getResizeHandleAt(x, y) {
+            if (!selBox) return null;
+            const r = 14;
+            const corners = {
+                nw: { x: selBox.x, y: selBox.y },
+                ne: { x: selBox.x + selBox.w, y: selBox.y },
+                se: { x: selBox.x + selBox.w, y: selBox.y + selBox.h },
+                sw: { x: selBox.x, y: selBox.y + selBox.h }
+            };
+            for (const [key, pt] of Object.entries(corners)) {
+                if (Math.hypot(x - pt.x, y - pt.y) <= r) return key;
+            }
+            return null;
+        }
+
+        function renderActiveSelection(showBox) {
             if (!selBox || !selImgCanvas) return;
-            ctx.putImageData(selBaseSnapshot, 0, 0);
+            if (selBaseSnapshot) ctx.putImageData(selBaseSnapshot, 0, 0);
+
             ctx.save();
             const cx = selBox.x + selBox.w / 2;
             const cy = selBox.y + selBox.h / 2;
             ctx.translate(cx, cy);
             ctx.rotate((selRotation * Math.PI) / 180);
             ctx.drawImage(selImgCanvas, -selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
-            if (drawOutline) {
+            ctx.restore();
+
+            if (showBox) {
+                ctx.save();
                 ctx.strokeStyle = '#2563eb';
                 ctx.lineWidth = 2;
-                ctx.setLineDash([8, 6]);
-                ctx.strokeRect(-selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(selBox.x, selBox.y, selBox.w, selBox.h);
+                ctx.setLineDash([]);
+
+                // Desenează cele 4 pătrățele albastre în colțuri pentru mărire/micșorare
+                ctx.fillStyle = '#2563eb';
+                const hs = 10;
+                const pts = [
+                    [selBox.x, selBox.y],
+                    [selBox.x + selBox.w, selBox.y],
+                    [selBox.x + selBox.w, selBox.y + selBox.h],
+                    [selBox.x, selBox.y + selBox.h]
+                ];
+                pts.forEach(([px, py]) => {
+                    ctx.fillRect(px - hs / 2, py - hs / 2, hs, hs);
+                });
+                ctx.restore();
+
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = rect.width / VIRTUAL_WIDTH;
+                const scaleY = rect.height / VIRTUAL_HEIGHT;
+                const tb = document.getElementById('sel-toolbar');
+                if (tb) {
+                    tb.style.display = 'flex';
+                    tb.style.left = Math.max(60, rect.left + selBox.x * scaleX) + 'px';
+                    tb.style.top = Math.max(48, rect.top + selBox.y * scaleY - 44) + 'px';
+                }
             }
-            ctx.restore();
-            if (drawOutline) positionSelBar();
+        }
+
+        function updateSnapPointsAfterTransform(oldBox, newBox, angleDeg) {
+            const pts = getSlideSnapPoints();
+            if (!pts || pts.length === 0 || !oldBox || !newBox) return;
+
+            const oldCx = oldBox.x + oldBox.w / 2;
+            const oldCy = oldBox.y + oldBox.h / 2;
+            const newCx = newBox.x + newBox.w / 2;
+            const newCy = newBox.y + newBox.h / 2;
+            const sx = newBox.w / Math.max(1, oldBox.w);
+            const sy = newBox.h / Math.max(1, oldBox.h);
+            const rad = (angleDeg * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+
+            pts.forEach((p) => {
+                if (p.x >= oldBox.x - 10 && p.x <= oldBox.x + oldBox.w + 10 &&
+                    p.y >= oldBox.y - 10 && p.y <= oldBox.y + oldBox.h + 10) {
+                    const rx = (p.x - oldCx) * sx;
+                    const ry = (p.y - oldCy) * sy;
+                    p.x = newCx + (rx * cos - ry * sin);
+                    p.y = newCy + (rx * sin + ry * cos);
+                }
+            });
         }
 
         function commitSelection() {
             if (!selBox) return;
             renderActiveSelection(false);
-            selBox = null; selImgCanvas = null; selBaseSnapshot = null; selRotation = 0;
-            selBar.style.display = 'none';
-            updateCursorStyle();
-            syncCanvasToPartner();
+            if (selStartBox) {
+                updateSnapPointsAfterTransform(selStartBox, selBox, selRotation);
+            }
+            selBox = null;
+            selStartBox = null;
+            selImgCanvas = null;
+            selBaseSnapshot = null;
+            selRotation = 0;
+            const tb = document.getElementById('sel-toolbar');
+            if (tb) tb.style.display = 'none';
+            saveCurrentCanvasToSlide();
         }
+
+
 
         function cancelSelection() {
             if (!selBox) return;
@@ -941,15 +1041,24 @@ document.addEventListener('pointerdown', (e) => {
             const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
             const coords = getVirtualCoords(e, isShapeTool);
 
-
-            if (currentTool === 'select') {
-                if (selBox && coords.x >= selBox.x && coords.x <= selBox.x + selBox.w && coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
-                    isDraggingSel = true;
-                    dragOffsetX = coords.x - selBox.x;
-                    dragOffsetY = coords.y - selBox.y;
-                    return;
+            if (currentTool === 'select' || currentTool === 'move') {
+                if (selBox) {
+                    const corner = getResizeHandleAt(coords.x, coords.y);
+                    if (corner) {
+                        resizeCorner = corner;
+                        startX = coords.x;
+                        startY = coords.y;
+                        return;
+                    }
+                    if (coords.x >= selBox.x && coords.x <= selBox.x + selBox.w &&
+                        coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
+                        isDraggingSel = true;
+                        dragOffsetX = coords.x - selBox.x;
+                        dragOffsetY = coords.y - selBox.y;
+                        return;
+                    }
+                    commitSelection();
                 }
-                if (selBox) commitSelection();
                 isDrawing = true;
                 startX = lastX = coords.x;
                 startY = lastY = coords.y;
@@ -966,6 +1075,7 @@ document.addEventListener('pointerdown', (e) => {
                 snapshotBeforeShape = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
             }
         });
+
 
         canvas.addEventListener('pointermove', (e) => {
             if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
@@ -1012,6 +1122,32 @@ if (!isDrawing && !isDraggingSel) {
 
 
             if (currentTool === 'select') {
+                if (resizeCorner && selBox) {
+    if (resizeCorner === 'se') {
+        selBox.w = Math.max(20, coords.x - selBox.x);
+        selBox.h = Math.max(20, coords.y - selBox.y);
+    } else if (resizeCorner === 'nw') {
+        const right = selBox.x + selBox.w;
+        const bottom = selBox.y + selBox.h;
+        selBox.x = Math.min(right - 20, coords.x);
+        selBox.y = Math.min(bottom - 20, coords.y);
+        selBox.w = right - selBox.x;
+        selBox.h = bottom - selBox.y;
+    } else if (resizeCorner === 'ne') {
+        const bottom = selBox.y + selBox.h;
+        selBox.w = Math.max(20, coords.x - selBox.x);
+        selBox.y = Math.min(bottom - 20, coords.y);
+        selBox.h = bottom - selBox.y;
+    } else if (resizeCorner === 'sw') {
+        const right = selBox.x + selBox.w;
+        selBox.x = Math.min(right - 20, coords.x);
+        selBox.w = right - selBox.x;
+        selBox.h = Math.max(20, coords.y - selBox.y);
+    }
+    renderActiveSelection(true);
+    return;
+}
+
                 if (isDraggingSel && selBox) {
                     selBox.x = coords.x - dragOffsetX;
                     selBox.y = coords.y - dragOffsetY;
@@ -1051,13 +1187,14 @@ if (!isDrawing && !isDraggingSel) {
             }
         });
         canvas.addEventListener('pointerleave', () => clearSnapOverlay());
-        function finishStroke() {
+                function finishStroke() {
             clearSnapOverlay();
+            if (resizeCorner) { resizeCorner = null; return; }
             if (isDraggingSel) { isDraggingSel = false; return; }
             if (!isDrawing) return;
             isDrawing = false;
 
-            if (currentTool === 'select') {
+            if (currentTool === 'select' || currentTool === 'move') {
                 ctx.putImageData(snapshotBeforeShape, 0, 0);
                 const x = Math.min(startX, lastX);
                 const y = Math.min(startY, lastY);
@@ -1072,6 +1209,7 @@ if (!isDrawing && !isDraggingSel) {
                     ctx.clearRect(x, y, w, h);
                     selBaseSnapshot = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
                     selBox = { x, y, w, h };
+                    selStartBox = { x, y, w, h };
                     selRotation = 0;
                     updateCursorStyle();
                     renderActiveSelection(true);
@@ -1094,6 +1232,7 @@ if (!isDrawing && !isDraggingSel) {
             }
             saveCurrentCanvasToSlide();
         }
+
 
         canvas.addEventListener('pointerup', finishStroke);
 
