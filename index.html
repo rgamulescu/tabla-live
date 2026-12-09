@@ -3343,7 +3343,17 @@ updateVideoLayout();
             if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
             if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
         }
-   
+
+     // Ascunde cercul din centru imediat după ce apeși pe butonul Radierei
+        document.querySelectorAll('.dock-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setTimeout(() => {
+                    if (typeof eraserCursor !== 'undefined' && eraserCursor) {
+                        eraserCursor.style.display = 'none';
+                    }
+                }, 0);
+            });
+        });
     </script>
 </body>
 </html>
