@@ -3298,28 +3298,40 @@ updateVideoLayout();
             }
         }, true);
 
-        // 2. Ascunde complet cercul Radierei în centrul tablei; îl arată DOAR când miști mouse-ul pe canvas
+        // 2. Cercul Radierei apare STRICT când miști mouse-ul pe canvas (niciodată în centru la click pe buton)
         const styleEraserFix = document.createElement('style');
         styleEraserFix.textContent = `
-            #eraser-cursor { pointer-events: none !important; transition: none !important; }
-            #eraser-cursor.waiting-move { opacity: 0 !important; visibility: hidden !important; }
+            #eraser-cursor {
+                pointer-events: none !important;
+                transition: none !important;
+                opacity: 0 !important;
+                visibility: hidden !important;
+            }
+            #eraser-cursor.active-on-canvas {
+                opacity: 1 !important;
+                visibility: visible !important;
+            }
             .dropdown-content, .drop-item { pointer-events: auto !important; z-index: 999999 !important; }
         `;
         document.head.appendChild(styleEraserFix);
 
-        const prevSetToolClean = window.setTool;
-        if (typeof prevSetToolClean === 'function') {
-            window.setTool = function(t) {
-                prevSetToolClean(t);
+        document.querySelectorAll('.dock-btn').forEach(btn => {
+            btn.addEventListener('pointerdown', () => {
                 const ec = document.getElementById('eraser-cursor');
-                if (ec) ec.classList.add('waiting-move');
-            };
-        }
+                if (ec) ec.classList.remove('active-on-canvas');
+            }, true);
+        });
+
         canvas.addEventListener('pointermove', () => {
             const ec = document.getElementById('eraser-cursor');
-            if (ec && ec.classList.contains('waiting-move')) {
-                ec.classList.remove('waiting-move');
+            if (ec && typeof currentTool !== 'undefined' && currentTool === 'eraser') {
+                ec.classList.add('active-on-canvas');
             }
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+            const ec = document.getElementById('eraser-cursor');
+            if (ec) ec.classList.remove('active-on-canvas');
         });
 
 
