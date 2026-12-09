@@ -308,7 +308,8 @@
      }
 
 
-        
+                #menubar { position: relative !important; z-index: 9999 !important; }
+
         .slide-item { position: relative !important; }
 
         
@@ -2281,6 +2282,26 @@ document.addEventListener('pointerdown', (e) => {
             renderSlackSidebar();
             updateChatUnreadBadge();
         }
+
+             function appendChatMessage(sender, text, isPrivate = false, isIncoming = true) {
+            if (isPrivate) {
+                let targetId = 'admin';
+                if (isAdmin) {
+                    for (const [pid, name] of guestNames.entries()) {
+                        if (name === sender) { targetId = pid; break; }
+                    }
+                }
+                pushMessageToThread(targetId, sender, text, true, isIncoming);
+            } else {
+                pushMessageToThread('all', sender, text, false, isIncoming);
+            }
+        }
+
+
+     function appendChatMessage(sender, text, isPrivate = false, isIncoming = false) {
+        pushMessageToThread('all', sender, text, isPrivate, isIncoming);
+    }
+
 
         function updateChatUnreadBadge() {
             const badge = document.getElementById('chat-unread');
