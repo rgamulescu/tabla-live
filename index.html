@@ -3270,79 +3270,43 @@ updateVideoLayout();
                 soundBtn.title = 'Sunet notificări chat: OPRIT';
             }
         }
-          // 1. Interceptează în faza de capturare (true) orice click pe un element din meniu, înainte ca altceva să îl blocheze
-        const savedMenuHandlers = new Map();
-        document.querySelectorAll('.drop-item').forEach(item => {
-            const code = item.getAttribute('onclick');
-            if (code) {
-                savedMenuHandlers.set(item, code);
-                item.removeAttribute('onclick');
-            }
-        });
 
-        document.addEventListener('pointerdown', function(e) {
-            const dropItem = e.target.closest('.drop-item');
-            if (dropItem) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                const code = savedMenuHandlers.get(dropItem);
-                if (code) {
-                    try { (new Function(code)).call(dropItem, e); } catch (err) { console.error('Eroare meniu:', err); }
-                }
-                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-                return;
-            }
-            if (!e.target.closest('.menu-group')) {
-                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-            }
-        }, true);
+    // Restaurează funcționarea normală și curată a meniurilor (Fișier, Editare, Pagină, Vizualizare, Sesiune)
+    function toggleMenu(btn) {
+        if (!btn || !btn.parentElement) return;
+        const group = btn.parentElement;
+        const wasOpen = group.classList.contains('open');
+        document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+        if (!wasOpen) group.classList.add('open');
+    }
 
-        // 2. Cercul Radierei apare STRICT când miști mouse-ul pe canvas (niciodată în centru la click pe buton)
-        const styleEraserFix = document.createElement('style');
-        styleEraserFix.textContent = `
-            #eraser-cursor {
-                pointer-events: none !important;
-                transition: none !important;
-                opacity: 0 !important;
-                visibility: hidden !important;
-            }
-            #eraser-cursor.active-on-canvas {
-                opacity: 1 !important;
-                visibility: visible !important;
-            }
-            .dropdown-content, .drop-item { pointer-events: auto !important; z-index: 999999 !important; }
-        `;
-        document.head.appendChild(styleEraserFix);
+    function closeMenus() {
+        document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+    }
 
-        document.querySelectorAll('.dock-btn').forEach(btn => {
-            btn.addEventListener('pointerdown', () => {
-                const ec = document.getElementById('eraser-cursor');
-                if (ec) ec.classList.remove('active-on-canvas');
-            }, true);
-        });
-
-        canvas.addEventListener('pointermove', () => {
-            const ec = document.getElementById('eraser-cursor');
-            if (ec && typeof currentTool !== 'undefined' && currentTool === 'eraser') {
-                ec.classList.add('active-on-canvas');
-            }
-        });
-
-        canvas.addEventListener('pointerleave', () => {
-            const ec = document.getElementById('eraser-cursor');
-            if (ec) ec.classList.remove('active-on-canvas');
-        });
-
-        // 3. Păstrează notificarea roșie pe # Grup până dai click explicit pe el
-        function toggleChatPanel() {
-            const panel = document.getElementById('chat-panel');
-            const icon = document.getElementById('chat-toggle-icon');
-            if (!panel) return;
-            const isMin = panel.classList.toggle('minimized');
-            if (icon) icon.innerText = isMin ? '▸' : '▾';
-            if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
-            if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.menu-trigger')) return;
+        if (e.target.closest('.drop-item')) {
+            setTimeout(closeMenus, 10);
+            return;
         }
+        if (!e.target.closest('.menu-group')) {
+            closeMenus();
+        }
+    });
+
+    // Păstrează notificarea roșie pe # Grup până dai click explicit pe el
+    function toggleChatPanel() {
+        const panel = document.getElementById('chat-panel');
+        const icon = document.getElementById('chat-toggle-icon');
+        if (!panel) return;
+        const isMin = panel.classList.toggle('minimized');
+        if (icon) icon.innerText = isMin ? '▸' : '▾';
+        if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
+        if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
+    }
+
+     
 
      // Ascunde cercul din centru imediat după ce apeși pe butonul Radierei
         document.querySelectorAll('.dock-btn').forEach(btn => {
