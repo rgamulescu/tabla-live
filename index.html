@@ -159,11 +159,13 @@
 .menu-group { position: relative !important; }
 .menu-group > .dropdown-content { display: none; position: absolute; top: 36px; left: 0; z-index: 9999 !important; }
 .menu-group.open > .dropdown-content { display: flex !important; }
-            #slides-panel { left: 10px !important; top: 52px !important; width: 128px !important; z-index: 42 !important; }
+        #slides-panel { left: 10px !important; top: 52px !important; width: 128px !important; z-index: 42 !important; }
+        #slides-panel.hidden { display: none !important; }
         #left-dock, #show-dock-btn { left: 146px !important; top: 52px !important; z-index: 42 !important; transition: left 0.15s ease; }
+        #left-dock.hidden { display: none !important; }
         body.slides-collapsed #left-dock,
         body.slides-collapsed #show-dock-btn { left: 68px !important; }
-        #chat-box { left: auto !important; right: 14px !important; bottom: 14px !important; z-index: 45 !important; }
+        #chat-box, #chat-panel { left: auto !important; right: 14px !important; bottom: 14px !important; z-index: 45 !important; }
 
 .slide-item { position: relative !important; }
 
