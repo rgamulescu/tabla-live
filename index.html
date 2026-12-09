@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.9</title>
+<title>Tablă Interactivă Live Pro v11.0</title>
+
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -206,7 +207,9 @@
                 <button class="drop-item" onclick="setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
                 <div class="drop-sep"></div>
                 <button id="btn-snap-toggle" class="drop-item" onclick="toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc: ON</button>
+                <button id="btn-otrack-toggle" class="drop-item" onclick="toggleOTrackMode(); closeMenus()">📐 Snap Guides / OTrack (F11): ON</button>
 
+                
             </div>
         </div>
 
@@ -905,11 +908,7 @@ document.addEventListener('pointerdown', (e) => {
         let snapEnabled = true;
         let currentSnapIndicator = null;
 
-        function toggleSnapMode() {
-            snapEnabled = !snapEnabled;
-            const btn = document.getElementById('btn-snap-toggle');
-            if (btn) btn.innerText = '🧲 Auto-Snap Capete/Mijloc: ' + (snapEnabled ? 'ON' : 'OFF');
-        }
+
 
         function getSlideSnapPoints() {
             const s = slides.at(currentSlideIndex);
@@ -964,38 +963,7 @@ document.addEventListener('pointerdown', (e) => {
             if (snapCtx) snapCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
         }
 
-        function drawSnapMarker(pt, orthoAngleDeg = null) {
-            clearSnapOverlay();
-            if (!snapCtx) return;
 
-            if (pt) {
-                snapCtx.save();
-                snapCtx.strokeStyle = '#16a34a';
-                snapCtx.lineWidth = 3;
-                if (pt.type === 'mid') {
-                    snapCtx.beginPath();
-                    snapCtx.moveTo(pt.x, pt.y - 10);
-                    snapCtx.lineTo(pt.x + 9, pt.y + 8);
-                    snapCtx.lineTo(pt.x - 9, pt.y + 8);
-                    snapCtx.closePath();
-                    snapCtx.stroke();
-                } else {
-                    snapCtx.strokeRect(pt.x - 8, pt.y - 8, 16, 16);
-                }
-                snapCtx.restore();
-            }
-
-            if (orthoAngleDeg !== null) {
-                snapCtx.save();
-                snapCtx.fillStyle = '#0284c7';
-                snapCtx.font = 'bold 14px sans-serif';
-                const labelText = typeof orthoAngleDeg === 'number' ? ('📐 Ortho ' + orthoAngleDeg + '°') : ('📐 ' + orthoAngleDeg);
-                snapCtx.fillText(labelText, lastX + 14, lastY - 12);
-
-
-                snapCtx.restore();
-            }
-        }
 
         function applyOrthoConstraint(x0, y0, x1, y1) {
             const dx = x1 - x0;
@@ -1016,16 +984,111 @@ document.addEventListener('pointerdown', (e) => {
             };
         }
 
+
+        let snapEnabled = true;
+        let otrackEnabled = true;
+        let currentSnapIndicator = null;
+        let activeGuides = [];
+        let forcedRefPoint = null;
+
+        function toggleSnapMode() {
+            snapEnabled = !snapEnabled;
+            const btn = document.getElementById('btn-snap-toggle');
+            if (btn) btn.innerText = '🧲 Auto-Snap Capete/Mijloc (F3): ' + (snapEnabled ? 'ON' : 'OFF');
+            if (!snapEnabled) clearSnapOverlay();
+        }
+
+        function toggleOTrackMode() {
+            otrackEnabled = !otrackEnabled;
+            const btn = document.getElementById('btn-otrack-toggle');
+            if (btn) btn.innerText = '📐 Snap Guides / OTrack (F11): ' + (otrackEnabled ? 'ON' : 'OFF');
+            if (!otrackEnabled) clearSnapOverlay();
+        }
+
+        function drawSnapMarker(pt, orthoAngleDeg = null) {
+            clearSnapOverlay();
+            if (!snapCtx) return;
+
+            // 1. Desenează liniile punctate de ghidaj OTrack (AutoCAD / ArchiCAD)
+            if (otrackEnabled && activeGuides.length > 0) {
+                snapCtx.save();
+                snapCtx.strokeStyle = '#16a34a';
+                snapCtx.lineWidth = 1.5;
+                snapCtx.setLineDash([6, 5]);
+                activeGuides.forEach(g => {
+                    snapCtx.beginPath();
+                    snapCtx.moveTo(g.x0, g.y0);
+                    snapCtx.lineTo(g.x1, g.y1);
+                    snapCtx.stroke();
+
+                    // Mică cruce pe punctul de referință sursă
+                    snapCtx.setLineDash([]);
+                    snapCtx.beginPath();
+                    snapCtx.moveTo(g.refX - 5, g.refY);
+                    snapCtx.lineTo(g.refX + 5, g.refY);
+                    snapCtx.moveTo(g.refX, g.refY - 5);
+                    snapCtx.lineTo(g.refX, g.refY + 5);
+                    snapCtx.stroke();
+                    snapCtx.setLineDash([6, 5]);
+                });
+                snapCtx.restore();
+            }
+
+            // 2. Desenează punctul forțat cu tasta Q (Hotspot ArchiCAD)
+            if (forcedRefPoint) {
+                snapCtx.save();
+                snapCtx.strokeStyle = '#0284c7';
+                snapCtx.lineWidth = 2;
+                snapCtx.beginPath();
+                snapCtx.arc(forcedRefPoint.x, forcedRefPoint.y, 6, 0, Math.PI * 2);
+                snapCtx.stroke();
+                snapCtx.restore();
+            }
+
+            // 3. Desenează pătratul (Endpoint) sau triunghiul (Midpoint) verde
+            if (pt) {
+                snapCtx.save();
+                snapCtx.strokeStyle = '#16a34a';
+                snapCtx.lineWidth = 3;
+                snapCtx.setLineDash([]);
+                if (pt.type === 'mid') {
+                    snapCtx.beginPath();
+                    snapCtx.moveTo(pt.x, pt.y - 10);
+                    snapCtx.lineTo(pt.x + 9, pt.y + 8);
+                    snapCtx.lineTo(pt.x - 9, pt.y + 8);
+                    snapCtx.closePath();
+                    snapCtx.stroke();
+                } else {
+                    snapCtx.strokeRect(pt.x - 8, pt.y - 8, 16, 16);
+                }
+                snapCtx.restore();
+            }
+
+            // 4. Etichetă unghi Ortho (Shift)
+            if (orthoAngleDeg !== null) {
+                snapCtx.save();
+                snapCtx.fillStyle = '#0284c7';
+                snapCtx.font = 'bold 14px sans-serif';
+                const labelText = typeof orthoAngleDeg === 'number' ? ('📐 Ortho ' + orthoAngleDeg + '°') : ('📐 ' + orthoAngleDeg);
+                snapCtx.fillText(labelText, lastX + 14, lastY - 12);
+                snapCtx.restore();
+            }
+        }
+
         function getVirtualCoords(e, useSnap = false) {
             const rect = canvas.getBoundingClientRect();
-            const rawX = (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width);
-            const rawY = (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height);
+            let rawX = (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width);
+            let rawY = (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height);
             currentSnapIndicator = null;
+            activeGuides = [];
 
             if (useSnap && snapEnabled) {
-                const pts = getSlideSnapPoints();
+                const pts = [...getSlideSnapPoints()];
+                if (forcedRefPoint) pts.push(forcedRefPoint);
+
+                // Pasul A: Lipire directă pe un punct (OSNAP Endpoint / Midpoint)
                 let best = null;
-                let minDist = 24;
+                let minDist = 20;
                 for (let i = 0; i < pts.length; i++) {
                     const d = Math.hypot(pts.at(i).x - rawX, pts.at(i).y - rawY);
                     if (d < minDist) {
@@ -1037,10 +1100,32 @@ document.addEventListener('pointerdown', (e) => {
                     currentSnapIndicator = best;
                     return { x: best.x, y: best.y };
                 }
+
+                // Pasul B: Aliniere pe orizontală / verticală (OTrack / Smart Guides)
+                if (otrackEnabled && pts.length > 0) {
+                    let snapX = null, refForX = null, minDx = 12;
+                    let snapY = null, refForY = null, minDy = 12;
+
+                    for (let i = 0; i < pts.length; i++) {
+                        const dx = Math.abs(pts.at(i).x - rawX);
+                        const dy = Math.abs(pts.at(i).y - rawY);
+                        if (dx < minDx) { minDx = dx; snapX = pts.at(i).x; refForX = pts.at(i); }
+                        if (dy < minDy) { minDy = dy; snapY = pts.at(i).y; refForY = pts.at(i); }
+                    }
+
+                    if (snapX !== null) rawX = snapX;
+                    if (snapY !== null) rawY = snapY;
+
+                    if (refForX) {
+                        activeGuides.push({ x0: refForX.x, y0: refForX.y, x1: rawX, y1: rawY, refX: refForX.x, refY: refForX.y });
+                    }
+                    if (refForY) {
+                        activeGuides.push({ x0: refForY.x, y0: refForY.y, x1: rawX, y1: rawY, refX: refForY.x, refY: refForY.y });
+                    }
+                }
             }
             return { x: rawX, y: rawY };
         }
-
 
   
 
@@ -1219,6 +1304,25 @@ document.addEventListener('pointerdown', (e) => {
 
         document.addEventListener('keydown', (e) => {
             if (e.target.tagName === 'INPUT') return;
+            if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+             if (e.key === 'F3') {
+                 e.preventDefault();
+                 toggleSnapMode();
+             } else if (e.key === 'F11') {
+                 e.preventDefault();
+                 toggleOTrackMode();
+             } else if (e.key.toLowerCase() === 'q') {
+                 e.preventDefault();
+                 forcedRefPoint = currentSnapIndicator
+                     ? { x: currentSnapIndicator.x, y: currentSnapIndicator.y, type: 'end' }
+                     : { x: lastX, y: lastY, type: 'end' };
+                 drawSnapMarker(currentSnapIndicator);
+             } else if (e.key === 'Escape' && forcedRefPoint) {
+                 forcedRefPoint = null;
+                 clearSnapOverlay();
+             }
+         }
+
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selBox) { e.preventDefault(); copySelection(); }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clipboardCanvas) { e.preventDefault(); pasteClipboard(); }
             if (e.key === 'Escape' && selBox) cancelSelection();
@@ -1316,11 +1420,14 @@ document.addEventListener('pointerdown', (e) => {
                 return;
             }
 
-            if (!isDrawing && !isDraggingSel) {
-                if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
-                else clearSnapOverlay();
-                return;
-            }
+         if (!isDrawing && !isDraggingSel) {
+             lastX = coords.x;
+             lastY = coords.y;
+             if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
+             else clearSnapOverlay();
+             return;
+         }
+
 
             let activeOrthoDeg = null;
             if (isDrawing && e.shiftKey) {
