@@ -598,6 +598,10 @@ document.addEventListener('pointerdown', (e) => {
         let deletedSlidesUndo = [];
         let deletedSlidesRedo = [];
 
+    
+        let redoStack = [];
+
+
         function deleteSlideAt(idx) {
             if (!isAdmin || slides.length <= 1) return;
             saveCurrentCanvasToSlide();
@@ -669,10 +673,7 @@ document.addEventListener('pointerdown', (e) => {
             if (emit && conn && conn.open) conn.send({ type: 'new_slide' });
         }
 
-        let deletedSlidesUndo = [];
-        let deletedSlidesRedo = [];
-        let redoStack = [];
-
+   
 
         function undoLastAction(emit = true) {
             if (isAdmin && deletedSlidesUndo.length > 0) {
