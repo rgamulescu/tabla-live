@@ -352,6 +352,7 @@
  function toggleMenu(btn) {
     const group = btn.parentElement;
     const wasOpen = group.classList.contains('open');
+     
     closeMenus();
     if (!wasOpen) {
         group.classList.add('open');
@@ -359,6 +360,7 @@
         if (drop) drop.style.display = 'flex';
     }
 }
+     
 function closeMenus() {
     document.querySelectorAll('.menu-group').forEach(g => {
         g.classList.remove('open');
@@ -366,6 +368,12 @@ function closeMenus() {
         if (drop) drop.style.display = '';
     });
 }
+document.addEventListener('pointerdown', (e) => {
+    if (!e.target.isConnected) return;
+    if (e.target.closest('#guests-control-list')) return;
+    if (!e.target.closest('.menu-group')) closeMenus();
+});
+
 
 
 
