@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
-    <meta charset="UTF-8"> 
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v11.6</title>   
+<title>Tablă Interactivă Live Pro v9.4</title>
+
 
 
 
@@ -31,7 +32,7 @@
             box-shadow: 0 10px 25px rgba(0,0,0,0.2); border: 1px solid #cbd5e1;
             padding: 6px; z-index: 60; flex-direction: column; gap: 3px;
         }
-        ..open .dropdown-content { display: flex; }
+        .menu-group.open .dropdown-content { display: flex; }
         .drop-item {
             background: transparent; color: #1e293b; border: none; text-align: left;
             padding: 7px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;
@@ -43,29 +44,12 @@
         .drop-sep { height: 1px; background: #e2e8f0; margin: 4px 0; }
 
         /* TRUSA VERTICALĂ DIN STÂNGA (TIP GIMP) */
-#slides-panel {
-    position: fixed; left: 10px; top: 52px; bottom: 52px; width: 128px;
-    background: rgba(255,255,255,0.96); border: 1px solid #cbd5e1; border-radius: 10px;
-    padding: 8px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 35;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
-}
-#left-dock {
-    position: fixed; left: 146px; top: 52px; width: 48px; max-height: calc(100vh - 104px);
-    background: rgba(255,255,255,0.96); border: 1px solid #cbd5e1; border-radius: 10px;
-    padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;
-    overflow-y: auto; z-index: 35; box-shadow: 0 6px 20px rgba(0,0,0,0.08);
-}
-.slide-thumb { position: relative; }
-.slide-del-btn {
-    position: absolute; top: 4px; left: 4px; width: 18px; height: 18px;
-    background: #dc2626; color: white; border: none; border-radius: 4px;
-    font-size: 10px; font-weight: 800; line-height: 1; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; z-index: 5;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-}
-.slide-del-btn:hover { background: #b91c1c; transform: scale(1.1); }
-
-        
+        #left-dock {
+            position: fixed; left: 10px; top: 52px; width: 58px;
+            background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            padding: 6px; display: flex; flex-direction: column; align-items: center;
+            gap: 6px; z-index: 30; transition: transform 0.25s ease;
+        }
         #left-dock.collapsed { transform: translateX(-80px); }
         #show-dock-btn {
             position: fixed; left: 10px; top: 52px; z-index: 29;
@@ -84,28 +68,30 @@
         .color-dot.active { border-color: #1e293b; transform: scale(1.18); }
 
         /* PANOU SLIDE-URI (PLIANT) */
-
+        #slides-panel {
+            position: fixed; left: 78px; top: 52px; bottom: 16px; width: 112px;
+            background: rgba(255, 255, 255, 0.96); border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12); padding: 8px;
+            display: flex; flex-direction: column; gap: 8px; z-index: 25; overflow-y: auto;
+        }
         #slides-panel.hidden { display: none; }
         .slide-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 5px; background: white; cursor: pointer; text-align: center; font-size: 11px; font-weight: 600; color: #334155; }
         .slide-item.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
         .slide-thumb { width: 100%; height: 46px; background: #f8fafc; border-radius: 4px; margin-bottom: 3px; object-fit: contain; display: block; border: 1px solid #e2e8f0; }
 
-       /* ZONA DE LUCRU & ZOOM */
+        /* ZONA DE LUCRU & ZOOM */
         #workspace {
             position: fixed; top: 42px; left: 0; right: 0; bottom: 0;
             display: flex; align-items: center; justify-content: center; overflow: auto;
-            touch-action: none;
         }
         #board-container {
             position: relative; background: white; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-            border-radius: 6px; overflow: hidden; transform-origin: center center;
-            touch-action: none;
+            border-radius: 6px; overflow: hidden; transform-origin: center center; transition: transform 0.15s ease;
         }
-
         #bg-image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; z-index: 1; }
         canvas { position: relative; display: block; background: transparent; cursor: crosshair; z-index: 2; width: 100%; height: 100%; }
 
-        /* PANOU VIDEO DREAPTA */ 
+        /* PANOU VIDEO DREAPTA */
         #video-panel { position: fixed; right: 12px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 25; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
         .video-box { width: 136px; height: 96px; background: #1e293b; border-radius: 8px; overflow: hidden; position: relative; }
         .video-box video { width: 100%; height: 100%; object-fit: cover; }
@@ -130,10 +116,10 @@
 #chat-panel { position: fixed; left: 10px; bottom: 14px; width: 270px; height: 230px; background: white; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.18); display: flex; flex-direction: column; z-index: 32; overflow: hidden; border: 1px solid #cbd5e1; transition: height 0.2s; }
 #chat-panel.minimized { height: 34px; }
         
-<div id="chat-header" toggleChatPanel()">
+<div id="chat-header" onclick="toggleChatPanel()">
     <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#1e293b; color:#facc15; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">0 noi</span></span>
     <div style="display:flex; align-items:center; gap:6px;">
-        <button event.stopPropagation(); markAllChatRead()" title="Marchează toate mesajele ca citite" style="background:#334155; color:#f8fafc; border:none; padding:2px 6px; border-radius:4px; font-size:10px; cursor:pointer;">✓ Citit</button>
+        <button onclick="event.stopPropagation(); markAllChatRead()" title="Marchează toate mesajele ca citite" style="background:#334155; color:#f8fafc; border:none; padding:2px 6px; border-radius:4px; font-size:10px; cursor:pointer;">✓ Citit</button>
         <span id="chat-toggle-icon">▾</span>
     </div>
 </div>
@@ -153,279 +139,6 @@
 .new-tag { background: #dc2626; color: white; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; margin-right: 4px; vertical-align: middle; }
 #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; animation: pulse 1s infinite; }
 .video-hand-tag { position: absolute; top: 4px; right: 4px; background: #f59e0b; color: white; font-size: 13px; padding: 2px 6px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
-#screen-share-box { position: absolute; inset: 12px; background: #0f172a; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); display: none; flex-direction: column; overflow: hidden; z-index: 28; border: 2px solid #2563eb; }
-#screen-share-banner { background: #2563eb; color: white; padding: 6px 12px; font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
-#screen-share-video { width: 100%; flex: 1; object-fit: contain; background: #000; }
-        /* 1. Deblochează meniurile Fișier, Editare, Pagină */
-     #menubar {
-         position: fixed !important;
-         top: 0 !important; left: 0 !important; right: 0 !important;
-         height: 42px !important;
-         display: flex !important;
-         align-items: center !important;
-         overflow: visible !important;
-         z-index: 99999 !important;
-     }
-
-        .menu-group { position: relative !important; }
-        .menu-group > .dropdown-content { display: none; position: absolute; top: 36px; left: 0; z-index: 999999 !important; }
-        .menu-group.open > .dropdown-content {
-            display: flex !important;
-            z-index: 999999 !important;
-        }
-
-        /* 2. Panou Slide-uri & Buton X roșu pe fiecare slide (inclusiv Slide 1) */
-        #slides-panel { left: 10px !important; top: 52px !important; width: 128px !important; z-index: 42 !important; }
-        #slides-panel.hidden { display: none !important; }
-        .slide-item { position: relative !important; }
-        .slide-del-btn { z-index: 25 !important; pointer-events: auto !important; }
-
-        /* 3. Trusa de unelte (fără !important pe left/top ca să o poți muta cu ✥) */
-        #top-bar, #left-dock, #show-dock-btn { left: 146px; top: 52px; z-index: 42 !important; }
-        #top-bar.hidden, #left-dock.hidden { display: none !important; }
-        body.slides-collapsed #top-bar,
-        body.slides-collapsed #left-dock,
-        body.slides-collapsed #show-dock-btn { left: 68px; }
-
-        /* 4. Chat stil Slack (2 coloane) & Flash Roșu-Galben */
-        #chat-box, #chat-panel {
-            left: auto !important;
-            right: 14px !important;
-            top: 52px !important;
-            bottom: auto !important;
-            width: 375px !important;
-            height: calc(100vh - 235px) !important;
-            max-height: 520px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            background: white !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 10px !important;
-            box-shadow: 0 10px 28px rgba(0,0,0,0.18) !important;
-            z-index: 45 !important;
-            overflow: hidden !important;
-        }
-        #chat-header {
-            display: flex !important;
-            flex-direction: row !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            gap: 10px !important;
-            white-space: nowrap !important;
-            padding: 8px 12px !important;
-            cursor: pointer !important;
-        }
-        @keyframes chatFlashRedYellow {
-            0%, 100% { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 0 14px rgba(220,38,38,0.85); }
-            50% { background: #facc15 !important; color: #1e293b !important; box-shadow: 0 0 14px rgba(250,204,21,0.9); }
-        }
-        #chat-header.has-unread,
-        #chat-panel.has-unread #chat-header,
-        .slack-ch-btn.has-unread {
-            animation: chatFlashRedYellow 0.85s infinite !important;
-            font-weight: 800 !important;
-        }
-        .slack-dot-alert {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #facc15;
-            box-shadow: 0 0 6px #facc15;
-            margin-right: 5px;
-            flex-shrink: 0;
-        }
-
-     #slack-layout {
-         display: flex;
-         flex: 1 1 auto;
-         min-height: 0;
-         overflow: hidden;
-     }
-     #slack-sidebar {
-         width: 125px;
-         background: #3f0e40;
-         color: #e2e8f0;
-         display: flex;
-         flex-direction: column;
-         padding: 8px 6px;
-         gap: 4px;
-         overflow-y: auto;
-         flex-shrink: 0;
-     }
-     .slack-section-title {
-         font-size: 10px;
-         font-weight: 700;
-         text-transform: uppercase;
-         color: #cbd5e1;
-         opacity: 0.75;
-         padding: 4px 6px 2px;
-     }
-     .slack-ch-btn {
-         display: flex;
-         align-items: center;
-         justify-content: space-between;
-         width: 100%;
-         background: transparent;
-         color: #f8fafc;
-         border: none;
-         border-radius: 6px;
-         padding: 6px 8px;
-         font-size: 11.5px;
-         font-weight: 600;
-         text-align: left;
-         cursor: pointer;
-         gap: 4px;
-     }
-     .slack-ch-btn:hover { background: rgba(255,255,255,0.12); }
-     .slack-ch-btn.active { background: #1164a3; color: #ffffff; font-weight: 700; }
-     .slack-ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-     .slack-badge {
-         background: #e11d48;
-         color: white;
-         font-size: 10px;
-         font-weight: 800;
-         padding: 1px 5px;
-         border-radius: 999px;
-         flex-shrink: 0;
-     }
-     #slack-main {
-         flex: 1 1 auto;
-         display: flex;
-         flex-direction: column;
-         min-width: 0;
-         background: #ffffff;
-     }
-     #slack-channel-topbar {
-         padding: 6px 10px;
-         font-size: 12px;
-         font-weight: 700;
-         color: #1e293b;
-         background: #f8fafc;
-         border-bottom: 1px solid #e2e8f0;
-         flex-shrink: 0;
-     }
-     #chat-messages {
-         flex: 1 1 auto !important;
-         min-height: 0 !important;
-         padding: 8px !important;
-         overflow-y: auto !important;
-         display: flex !important;
-         flex-direction: column !important;
-         gap: 6px !important;
-     }
-     #chat-panel:not(.minimized) #chat-input-box {
-         flex: 0 0 auto !important;
-         display: flex !important;
-         padding: 8px !important;
-         background: #f8fafc !important;
-         border-top: 1px solid #e2e8f0 !important;
-     }
-     #chat-box.minimized, #chat-panel.minimized {
-         width: auto !important;
-         height: auto !important;
-         max-height: none !important;
-     }
-     #chat-box.minimized > *:not(#chat-header),
-     #chat-panel.minimized > *:not(#chat-header) {
-         display: none !important;
-     }
-
-
-                   #menubar {
-            position: fixed !important;
-            top: 0 !important;
-            left: 0 !important;
-            right: 0 !important;
-            z-index: 99999 !important;
-        }
-
-     @keyframes chatPulseRed {
-         0%, 100% { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 0 12px rgba(220,38,38,0.7); }
-         50% { background: #991b1b !important; color: #ffffff !important; box-shadow: 0 0 4px rgba(220,38,38,0.3); }
-     }
-     #chat-header.has-unread {
-         animation: chatPulseRed 0.9s infinite !important;
-     }
-        .slide-item { position: relative !important; }
-
-        #chat-header.has-unread,
-        #chat-panel.has-unread #chat-header,
-        .slack-ch-btn.has-unread {
-            animation: chatPulseRed 0.85s infinite !important;
-        }
-
-                /* Blochează saltul ecranului la schimbarea uneltei / Radierei */
-        html, body {
-            overflow: hidden !important;
-            height: 100vh !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        /* Butonul X roșu fixat strict în colțul fiecărui slide (nu se mai suprapun!) */
-        #slides-list {
-            display: flex !important;
-            flex-direction: column !important;
-            gap: 8px !important;
-        }
-        .slide-item {
-            position: relative !important;
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-        }
-        .slide-del-btn {
-            position: absolute !important;
-            top: 4px !important;
-            right: 4px !important;
-            left: auto !important;
-            width: 20px !important;
-            height: 20px !important;
-            line-height: 18px !important;
-            padding: 0 !important;
-            background: #dc2626 !important;
-            color: #ffffff !important;
-            border: 1px solid #ffffff !important;
-            border-radius: 50% !important;
-            font-size: 11px !important;
-            font-weight: 800 !important;
-            cursor: pointer !important;
-            z-index: 30 !important;
-            pointer-events: auto !important;
-        }
-
-        /* Deblochează meniurile Fișier, Editare, Pagină */
-        #menubar {
-            position: fixed !important;
-            top: 0 !important; left: 0 !important; right: 0 !important;
-            height: 42px !important;
-            display: flex !important;
-            align-items: center !important;
-            overflow: visible !important;
-            z-index: 99999 !important;
-        }
-        .menu-group {
-            position: relative !important;
-            z-index: 99999 !important;
-        }
-        .menu-trigger {
-            position: relative !important;
-            z-index: 99999 !important;
-            pointer-events: auto !important;
-        }
-        .menu-group.open > .dropdown-content {
-            display: flex !important;
-            flex-direction: column !important;
-            position: absolute !important;
-            top: 36px !important;
-            left: 0 !important;
-            z-index: 999999 !important;
-        }
-
-                #eraser-cursor {
-            pointer-events: none !important;
-        }
 
     </style>
 </head>
@@ -435,44 +148,36 @@
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
-         <div class="menu-group">
-            <button class="menu-trigger" toggleMenu(this)">📁 Fișier ▾</button>
+    <div class="menu-group admin-only">
+    <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
+
             <div class="dropdown-content">
-                <button class="drop-item admin-only" createNewSlide(); closeMenus()">➕ Slide nou</button>
-                <button class="drop-item admin-only" document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
+                <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
+                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
-                <button class="drop-item" saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
-                <div class="drop-sep admin-only"></div>
-                <button id="btn-rec-video" class="drop-item admin-only" toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
-                <button id="btn-rec-audio" class="drop-item admin-only" toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
+                <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
+                <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
             </div>
         </div>
 
         <div class="menu-group">
-            <button class="menu-trigger" toggleMenu(this)">✏️ Editare ▾</button>
-
+            <button class="menu-trigger" onclick="toggleMenu(this)">✏️ Editare ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item" undoAction(true); ">↩️ Undo (Anulează)</button>
-                <button class="drop-item" redoAction(true); ">↪️ Redo (Refă)</button>
+                <button class="drop-item" onclick="undoAction(true); closeMenus()">↩️ Undo (Anulează)</button>
+                <button class="drop-item" onclick="redoAction(true); closeMenus()">↪️ Redo (Refă)</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item admin-only" clearCurrentSlide(true); ">🧹 Șterge slide curent</button>
-                <button class="drop-item danger-text admin-only" clearAllSlides(true); ">🗑️ Șterge toate slide-urile</button>
+                <button class="drop-item admin-only" onclick="clearCurrentSlide(true); closeMenus()">🧹 Șterge slide curent</button>
+                <button class="drop-item danger-text admin-only" onclick="clearAllSlides(true); closeMenus()">🗑️ Șterge toate slide-urile</button>
             </div>
         </div>
 
         <div class="menu-group admin-only">
-            <button class="menu-trigger" toggleMenu(this)">📐 Pagină ▾</button>
+            <button class="menu-trigger" onclick="toggleMenu(this)">📐 Pagină ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item" setPaperType('blank', true); ">⬜ Alb simplu</button>
-                <button class="drop-item" setPaperType('math', true); ">⊞ Matematică (Pătrățele)</button>
-                <button class="drop-item" setPaperType('lined', true); ">☰ Română / Dictando (Linii)</button>
-                <button class="drop-item" setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
-                <div class="drop-sep"></div>
-                <button id="btn-snap-toggle" class="drop-item" toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc: ON</button>
-                <button id="btn-otrack-toggle" class="drop-item" onclick="toggleOTrackMode(); closeMenus()">📐 Snap Guides / OTrack (F11): ON</button>
-
-                
+                <button class="drop-item" onclick="setPaperType('blank', true); closeMenus()">⬜ Alb simplu</button>
+                <button class="drop-item" onclick="setPaperType('math', true); closeMenus()">⊞ Matematică (Pătrățele)</button>
+                <button class="drop-item" onclick="setPaperType('lined', true); closeMenus()">☰ Română / Dictando (Linii)</button>
+                <button class="drop-item" onclick="setPaperType('dots', true); closeMenus()">⠿ Punctat (Grid)</button>
             </div>
         </div>
 
@@ -481,17 +186,16 @@
             <div class="dropdown-content">
                 <button class="drop-item" onclick="changeZoom(0.15)">➕ Zoom In (+)</button>
                 <button class="drop-item" onclick="changeZoom(-0.15)">➖ Zoom Out (-)</button>
-                                <button class="drop-item" onclick="resetZoom(); ">🎯 Reset Zoom (100%)</button>
+                                <button class="drop-item" onclick="resetZoom(); closeMenus()">🎯 Reset Zoom (100%)</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="toggleSlidesPanel(); ">📑 Arată / Ascunde Slide-uri</button>
+                <button class="drop-item" onclick="toggleSlidesPanel(); closeMenus()">📑 Arată / Ascunde Slide-uri</button>
                 <button class="drop-item" onclick="toggleLeftDock(); closeMenus()">🧰 Arată / Ascunde Trusă unelte</button>
-
             </div>
         </div>
 
         <div class="menu-group">
             <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
-            <div class="dropdown-content" style="min-width: 340px;">
+            <div class="dropdown-content" style="min-width: 230px;">
                 <div style="padding: 4px 8px;">
                     <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px;">
                 </div>
@@ -500,21 +204,16 @@
                 </div>
 
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="sendWhatsApp(); ">💬 Trimite pe WhatsApp</button>
-                <button class="drop-item" onclick="sendEmail(); ">✉️ Trimite pe Email</button>
-                <button class="drop-item" onclick="sendSMS(); ">📱 Trimite prin SMS</button>
-                <button class="drop-item" onclick="copyInviteLink(); ">📋 Copiază Link Invitație</button>
-                <button class="drop-item" onclick="spawnDummyGuests(); ">🤖 Simulează 3 Dummy (Test UI)</button>
+                <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
+                <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
+                <button class="drop-item" onclick="sendSMS(); closeMenus()">📱 Trimite prin SMS</button>
+                <button class="drop-item" onclick="copyInviteLink(); closeMenus()">📋 Copiază Link Invitație</button>
+                <button class="drop-item" onclick="spawnDummyGuests(); closeMenus()">🤖 Simulează 3 Dummy (Test UI)</button>
             </div>
         </div>
 
-        <button id="btn-share-screen" onclick="toggleScreenShare()" style="background:#0284c7; color:white; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🖥️ Partajează Ecran</button>
-
-
         <button id="hands-alert-btn" class="admin-only" onclick="openGuestsMenu()">✋ 0 mâini ridicate</button>
         <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
-        <button id="rec-indicator" onclick="stopRecording()" style="display:none; background:#dc2626; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:800; cursor:pointer; animation: pulse 1s infinite;">🔴 REC 00:00 (Stop)</button>
-
         <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
         <button class="danger" id="hangup-btn" style="display:none; padding: 4px 8px; font-size: 11px; border: none; border-radius: 5px; cursor: pointer;" onclick="endCall()">Închide</button>
         <span id="status">Se pregătește...</span>
@@ -525,14 +224,8 @@
 
     <!-- TRUSA VERTICALĂ DIN STÂNGA -->
     <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
-
     <div id="left-dock">
-         <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
-        <button class="dock-btn" id="tool-move" onclick="setTool('move')" title="Mută / Redimensionează" style="font-size: 22px; width: 38px; height: 38px;">✥</button>
-
-
-       
-
+        <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
         <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
         <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
         <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
@@ -556,10 +249,7 @@
     </div>
 
     <!-- PANOU SLIDE-URI -->
-    <button id="show-slides-btn" onclick="toggleSlidesPanel()" title="Arată Slide-urile" style="display:none; position:fixed; left:10px; top:52px; z-index:45; background:white; border:1px solid #cbd5e1; border-radius:8px; padding:6px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.12);">📑 ▶</button>
-
     <div id="slides-panel">
-         <button onclick="toggleSlidesPanel()" title="Minimizează Slide-urile" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:3px; font-size:11px; font-weight:700; color:#475569; cursor:pointer;">◀ Ascunde</button>
         <button id="btn-new-slide" class="admin-only" onclick="createNewSlide()" style="width: 100%; padding: 6px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 11px; cursor: pointer;">+ Slide nou</button>
         <div id="slides-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
     </div>
@@ -568,16 +258,13 @@
     <div id="eraser-cursor"></div>
 
     <div id="sel-bar">
-        <button onclick="copySelection()" title="Copiază (Ctrl+C)">📋 Copy</button>
-        <button onclick="pasteClipboard()" title="Lipește (Ctrl+V)">📌 Paste</button>
-        <button onclick="scaleSelection(1.15)" title="Mărește selecția">➕</button>
-        <button onclick="scaleSelection(0.85)" title="Micșorează selecția">➖</button>
-        <button onclick="rotateSelection(45)" title="Rotește 45°">↻ 45°</button>
-        <button onclick="rotateSelection(90)" title="Rotește 90°">↻ 90°</button>
-        <button onclick="commitSelection()" style="background:#16a34a;">✓ OK</button>
-        <button onclick="cancelSelection()" style="background:#dc2626;">✕</button>
-    </div>
-
+    <button onclick="copySelection()" title="Copiază (Ctrl+C)">📋 Copy</button>
+    <button onclick="pasteClipboard()" title="Lipește (Ctrl+V)">📌 Paste</button>
+    <button onclick="rotateSelection(45)" title="Rotește 45°">↻ 45°</button>
+    <button onclick="rotateSelection(90)" title="Rotește 90°">↻ 90°</button>
+    <button onclick="commitSelection()" style="background:#16a34a;">✓ OK</button>
+    <button onclick="cancelSelection()" style="background:#dc2626;">✕</button>
+</div>
 
     
     <!-- ZONA DE LUCRU CU ZOOM -->
@@ -585,18 +272,7 @@
         <div id="board-container">
             <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
             <canvas id="board"></canvas>
-            <canvas id="snap-overlay" width="1600" height="900" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5;"></canvas>
         </div>
-
-             <div id="screen-share-box">
-         <div id="screen-share-banner">
-             <span id="screen-share-title">🖥️ Partajare Ecran Live</span>
-             <button id="btn-stop-share-inner" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🛑 Oprește partajarea</button>
-
-         </div>
-         <video id="screen-share-video" autoplay playsinline></video>
-     </div>
-
     </div>
 
     <!-- VIDEO PANEL -->
@@ -619,44 +295,28 @@
     </div>
 </div>
 
-<!-- PANOU CHAT STIL SLACK (GRUP + MESAJE DIRECTE) -->
-<div id="chat-panel" class="minimized">
- <div id="chat-header" onclick="toggleChatPanel()">
-     <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
-     <span style="display:flex; align-items:center; gap:8px;">
-         <button id="chat-sound-btn" onclick="event.stopPropagation(); toggleChatSound()" title="Sunet notificări chat: PORNIT" style="background:transparent; border:none; color:inherit; font-size:13px; cursor:pointer; padding:0;">🔔</button>
-         <span id="chat-toggle-icon">▸</span>
-     </span>
- </div>
-
-    <div id="slack-layout">
-        <div id="slack-sidebar">
-            <div class="slack-section-title">Canale</div>
-            <button id="slack-btn-all" class="slack-ch-btn active" onclick="switchChatChannel('all')">
-                <span class="slack-ch-name">📢 # Grup</span>
-                <span id="slack-badge-all" class="slack-badge" style="display:none;">0</span>
-            </button>
-            <div class="slack-section-title" style="margin-top:6px;">Mesaje Directe</div>
-            <div id="slack-dm-list" style="display:flex; flex-direction:column; gap:3px;"></div>
+    <!-- PANOU CHAT GRUP & PRIVAT ADMIN -->
+<div id="chat-panel">
+    <div id="chat-header" onclick="toggleChatPanel()">
+        <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
+        <span id="chat-toggle-icon">▾</span>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-box">
+        <div id="chat-target-row" style="display:flex; gap:4px;">
+            <select id="chat-target" style="flex:1; font-size:11px; padding:3px; border:1px solid #cbd5e1; border-radius:4px;">
+                <option value="all">📢 Către Toți (Grup)</option>
+                <option value="admin">👑 Privat către Admin</option>
+            </select>
         </div>
-        <div id="slack-main">
-            <div id="slack-channel-topbar">📢 # Grup (Toți participanții)</div>
-            <div id="chat-messages"></div>
-            <div id="chat-input-box">
-                <div style="display:flex; gap:4px; width:100%;">
-                    <input type="text" id="chat-input" placeholder="Mesaj în # Grup..." onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-                    <button onclick="sendChatMessage()" style="background:#1164a3; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Trimite</button>
-                </div>
-            </div>
+        <div style="display:flex; gap:4px;">
+            <input type="text" id="chat-input" placeholder="Scrie un mesaj..." onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-size:12px;">
+            <button onclick="sendChatMessage()" style="background:#2563eb; color:white; border:none; padding:5px 10px; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">Trimite</button>
         </div>
     </div>
 </div>
 
-
  <script>
-             const urlParams = new URLSearchParams(window.location.search);
-        const roomToJoin = urlParams.get('join');
-        const isAdmin = !roomToJoin;
         const boardContainer = document.getElementById('board-container');
         const canvas = document.getElementById('board');
         const ctx = canvas.getContext('2d');
@@ -667,81 +327,31 @@
         const guestLockBanner = document.getElementById('guest-lock-banner');
 
              /* MENIURI DERULANTE, TRUSĂ STÂNGA & ZOOM */
-  // 1. Repară definitiv meniurile Fișier, Editare, Pagină (oprește închiderea instantanee la click)
-        document.querySelectorAll('.menu-trigger').forEach(btn => {
-            btn.onclick = function(e) {
-                e.stopPropagation();
-                const group = this.parentElement;
-                const wasOpen = group.classList.contains('open');
-                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-                if (!wasOpen) group.classList.add('open');
-            };
+        function toggleMenu(btn) {
+            const group = btn.parentElement;
+            const wasOpen = group.classList.contains('open');
+            closeMenus();
+            if (!wasOpen) group.classList.add('open');
+        }
+        function closeMenus() {
+            document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
+        }
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.menu-group')) closeMenus();
         });
 
-     // 2. Previne saltul în centrul ecranului la selectarea Radierei
-        const origSetTool = typeof setTool === 'function' ? setTool : null;
-        if (origSetTool) {
-            window.setTool = function(t) {
-                const prevX = lastX, prevY = lastY;
-                origSetTool(t);
-                lastX = prevX;
-                lastY = prevY;
-                const ec = document.getElementById('eraser-cursor');
-                if (ec && t === 'eraser') {
-                    ec.style.display = 'none';
-                }
-            };
-        }
-     
-function closeMenus() {
-    document.querySelectorAll('.menu-group').forEach(g => {
-        g.classList.remove('open');
-        const drop = g.querySelector('.dropdown-content');
-        if (drop) drop.style.display = '';
-    });
-}
-document.addEventListener('pointerdown', (e) => {
-    if (!e.target.isConnected) return;
-    if (e.target.closest('#guests-control-list')) return;
-    if (!e.target.closest('.menu-group')) closeMenus();
-});
-
-
-
-
-
-         function toggleLeftDock() {
-            const topB = document.getElementById('top-bar');
+        function toggleLeftDock() {
             const dock = document.getElementById('left-dock');
             const showBtn = document.getElementById('show-dock-btn');
-            const target = topB || dock;
-            if (!target) return;
-
-            const willHide = !target.classList.contains('hidden');
-            if (topB) topB.classList.toggle('hidden', willHide);
-            if (dock) dock.classList.toggle('hidden', willHide);
-            if (showBtn) showBtn.style.display = willHide ? 'block' : 'none';
+            const slidesPanel = document.getElementById('slides-panel');
+            const collapsed = dock.classList.toggle('collapsed');
+            showBtn.style.display = collapsed ? 'block' : 'none';
+            slidesPanel.style.left = collapsed ? '56px' : '78px';
         }
-
 
         function toggleSlidesPanel() {
-            const panel = document.getElementById('slides-panel');
-            const showBtn = document.getElementById('show-slides-btn');
-            if (!panel) return;
-
-            const willHide = !panel.classList.contains('hidden');
-            panel.classList.toggle('hidden');
-
-            if (willHide) {
-                if (showBtn) showBtn.style.display = 'block';
-                document.body.classList.add('slides-collapsed');
-            } else {
-                if (showBtn) showBtn.style.display = 'none';
-                document.body.classList.remove('slides-collapsed');
-            }
+            document.getElementById('slides-panel').classList.toggle('hidden');
         }
-
-     
 
         let currentZoom = 1;
         function changeZoom(delta) {
@@ -756,78 +366,6 @@ document.addEventListener('pointerdown', (e) => {
             boardContainer.style.transform = 'scale(' + currentZoom + ')';
             document.getElementById('zoom-badge').innerText = Math.round(currentZoom * 100) + '%';
         }
-
-        /* ==========================================
-           PINCH-TO-ZOOM & PAN CU DOUĂ DEGETE (TABLETĂ)
-           ========================================== */
-        const activeTouchPointers = new Map();
-        let initialPinchDist = null;
-        let initialPinchZoom = 1;
-        let lastPinchMidX = 0;
-        let lastPinchMidY = 0;
-
-        workspace.addEventListener('pointerdown', (e) => {
-            if (e.pointerType !== 'touch') return;
-            activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-            if (activeTouchPointers.size === 2) {
-                if (isDrawing) {
-                    isDrawing = false;
-                    if (snapshotBeforeShape) {
-                        ctx.putImageData(snapshotBeforeShape, 0, 0);
-                        snapshotBeforeShape = null;
-                    }
-                }
-                const pts = Array.from(activeTouchPointers.values());
-                initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-                initialPinchZoom = (typeof currentZoom !== 'undefined') ? currentZoom : 1;
-                lastPinchMidX = (pts[0].x + pts[1].x) / 2;
-                lastPinchMidY = (pts[0].y + pts[1].y) / 2;
-            }
-        }, { capture: true });
-
-        workspace.addEventListener('pointermove', (e) => {
-            if (e.pointerType !== 'touch' || !activeTouchPointers.has(e.pointerId)) return;
-            activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-            if (activeTouchPointers.size === 2 && initialPinchDist) {
-                e.stopPropagation();
-                const pts = Array.from(activeTouchPointers.values());
-                const newDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-                const midX = (pts[0].x + pts[1].x) / 2;
-                const midY = (pts[0].y + pts[1].y) / 2;
-
-                const scaleRatio = newDist / Math.max(10, initialPinchDist);
-                const targetZoom = Math.min(3.0, Math.max(0.3, initialPinchZoom * scaleRatio));
-
-                if (typeof applyZoom === 'function') {
-                    applyZoom(targetZoom);
-                } else if (typeof currentZoom !== 'undefined') {
-                    currentZoom = targetZoom;
-                    boardContainer.style.transform = 'scale(' + currentZoom + ')';
-                    const zb = document.getElementById('zoom-badge');
-                    if (zb) zb.innerText = Math.round(currentZoom * 100) + '%';
-                }
-
-                workspace.scrollLeft -= (midX - lastPinchMidX);
-                workspace.scrollTop -= (midY - lastPinchMidY);
-                lastPinchMidX = midX;
-                lastPinchMidY = midY;
-            }
-        }, { capture: true });
-
-        function clearTouchPointer(e) {
-            if (e.pointerType !== 'touch') return;
-            activeTouchPointers.delete(e.pointerId);
-            if (activeTouchPointers.size < 2) {
-                initialPinchDist = null;
-            }
-        }
-        workspace.addEventListener('pointerup', clearTouchPointer, { capture: true });
-        workspace.addEventListener('pointercancel', clearTouchPointer, { capture: true });
-
-
-     
 
         /* FUNDALURI ȘCOLARE (MATEMATICĂ, ROMÂNĂ, PUNCTAT) */
         let currentPaperType = 'blank';
@@ -915,46 +453,8 @@ document.addEventListener('pointerdown', (e) => {
             img.src = dataUrl;
         }
 
-
-        let deletedSlidesUndo = [];
-        let deletedSlidesRedo = [];
-
-    
-        let redoStack = [];
-
-
-// 2. Varianta simplă și sigură pentru ștergerea oricărui slide (inclusiv primul)
-    function deleteSlideAt(idx) {
-            const index = Number(idx);
-            if (!isAdmin || Number.isNaN(index) || index < 0 || index >= slides.length || slides.length <= 1) return;
-
-            const removedSlide = slides[index];
-            deletedSlidesUndo.push({ index: index, slide: removedSlide });
-            deletedSlidesRedo = [];
-
-            slides.splice(index, 1);
-            if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
-            else if (currentSlideIndex > index) currentSlideIndex--;
-
-            switchSlide(currentSlideIndex, false);
-            if (conn && conn.open) conn.send({ type: 'delete_slide', index: index });
-        }
-        renderSlidesUI();
-
         function undoAction(emit) {
             if (emit && !isAdmin && !canGuestDraw) return;
-
-            if (isAdmin && deletedSlidesUndo.length > 0) {
-                saveCurrentCanvasToSlide();
-                const entry = deletedSlidesUndo.pop();
-                deletedSlidesRedo.push(entry);
-                slides.splice(entry.index, 0, entry.slide);
-                currentSlideIndex = entry.index;
-                switchSlide(currentSlideIndex, false);
-                if (conn && conn.open) conn.send({ type: 'restore_slide', index: entry.index, slide: entry.slide });
-                return;
-            }
-
             const s = slides.at(currentSlideIndex);
             if (s.history.length === 0) return;
             s.redoStack.push(canvas.toDataURL());
@@ -965,18 +465,6 @@ document.addEventListener('pointerdown', (e) => {
 
         function redoAction(emit) {
             if (emit && !isAdmin && !canGuestDraw) return;
-
-            if (isAdmin && deletedSlidesRedo.length > 0) {
-                saveCurrentCanvasToSlide();
-                const entry = deletedSlidesRedo.pop();
-                deletedSlidesUndo.push(entry);
-                slides.splice(entry.index, 1);
-                if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
-                switchSlide(currentSlideIndex, false);
-                if (conn && conn.open) conn.send({ type: 'delete_slide', index: entry.index });
-                return;
-            }
-
             const s = slides.at(currentSlideIndex);
             if (s.redoStack.length === 0) return;
             s.history.push(canvas.toDataURL());
@@ -985,9 +473,6 @@ document.addEventListener('pointerdown', (e) => {
             if (emit && conn && conn.open) conn.send({ type: 'redo' });
         }
 
-
-
-     
         function createNewSlide(emit = true) {
             if (emit && !isAdmin) return;
             saveCurrentCanvasToSlide();
@@ -996,53 +481,6 @@ document.addEventListener('pointerdown', (e) => {
             if (emit && conn && conn.open) conn.send({ type: 'new_slide' });
         }
 
-   
-
-        function undoLastAction(emit = true) {
-            if (isAdmin && deletedSlidesUndo.length > 0) {
-                saveCurrentCanvasToSlide();
-                const entry = deletedSlidesUndo.pop();
-                deletedSlidesRedo.push(entry);
-                slides.splice(entry.index, 0, entry.slide);
-                currentSlideIndex = entry.index;
-                loadSlide(currentSlideIndex, false);
-                renderSlidesUI();
-                if (conn && conn.open) conn.send({ type: 'restore_slide', index: entry.index, slide: entry.slide });
-                return;
-            }
-
-            if (undoStack.length === 0) return;
-            const currentSnap = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-            redoStack.push(currentSnap);
-            const prev = undoStack.pop();
-            ctx.putImageData(prev, 0, 0);
-            saveCurrentCanvasToSlide();
-            if (emit && conn && conn.open) conn.send({ type: 'undo' });
-        }
-
-        function redoLastAction(emit = true) {
-            if (isAdmin && deletedSlidesRedo.length > 0) {
-                saveCurrentCanvasToSlide();
-                const entry = deletedSlidesRedo.pop();
-                deletedSlidesUndo.push(entry);
-                slides.splice(entry.index, 1);
-                if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
-                loadSlide(currentSlideIndex, false);
-                renderSlidesUI();
-                if (conn && conn.open) conn.send({ type: 'delete_slide', index: entry.index });
-                return;
-            }
-
-            if (redoStack.length === 0) return;
-            const currentSnap = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-            undoStack.push(currentSnap);
-            const next = redoStack.pop();
-            ctx.putImageData(next, 0, 0);
-            saveCurrentCanvasToSlide();
-            if (emit && conn && conn.open) conn.send({ type: 'redo' });
-        }
-
-     
         function switchSlide(index, emit = true) {
             if (emit && !isAdmin && !canGuestDraw) return;
             if (index < 0 || index >= slides.length) return;
@@ -1054,51 +492,28 @@ document.addEventListener('pointerdown', (e) => {
             if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
         }
 
-
-// 3. Șterge exact slide-ul pe care dai click (fără decalare de index)
         function renderSlidesUI() {
             const list = document.getElementById('slides-list');
-            if (!list) return;
             list.innerHTML = '';
             slides.forEach((s, idx) => {
                 const item = document.createElement('div');
                 item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
-                item.onclick = (e) => {
-                    if (e.target && e.target.closest('.slide-del-btn')) return;
-                    switchSlide(idx, true);
-                };
-
-                if (typeof isAdmin !== 'undefined' && isAdmin && slides.length > 1) {
-                    const delBtn = document.createElement('button');
-                    delBtn.type = 'button';
-                    delBtn.className = 'slide-del-btn';
-                    delBtn.innerText = '✕';
-                    delBtn.title = 'Șterge Slide ' + (idx + 1);
-                    delBtn.onpointerdown = (e) => { e.stopPropagation(); };
-                    delBtn.onmousedown = (e) => { e.stopPropagation(); };
-                    delBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        deleteSlideAt(idx);
-                    };
-                    item.appendChild(delBtn);
-                }
-
+                item.onclick = () => switchSlide(idx, true);
                 const thumb = document.createElement('img');
                 thumb.className = 'slide-thumb';
                 if (s.drawing) thumb.src = s.drawing;
                 item.appendChild(thumb);
-
                 const label = document.createElement('span');
                 label.innerText = 'Slide ' + (idx + 1);
                 item.appendChild(label);
                 list.appendChild(item);
             });
         }
-     
-
         renderSlidesUI();
 
-
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomToJoin = urlParams.get('join');
+        const isAdmin = !roomToJoin;
         let canGuestDraw = false;
 
         if (isAdmin) {
@@ -1177,7 +592,6 @@ document.addEventListener('pointerdown', (e) => {
                 eraserCursor.style.display = 'none';
             } else if (currentTool === 'eraser') {
                 canvas.style.cursor = 'none';
-                eraserCursor.style.display = 'none';
             } else if (currentTool === 'select') {
                 canvas.style.cursor = selBox ? 'move' : 'crosshair';
                 eraserCursor.style.display = 'none';
@@ -1186,7 +600,6 @@ document.addEventListener('pointerdown', (e) => {
                 eraserCursor.style.display = 'none';
             }
         }
-
 
         function updateEraserVisualSize() {
             if (currentTool !== 'eraser') return;
@@ -1231,235 +644,18 @@ document.addEventListener('pointerdown', (e) => {
                 const slider = document.getElementById('size-slider');
                 if (parseInt(slider.value) < 12) slider.value = 20;
             }
-            if (tool !== 'select' && tool !== 'move' && selBox) commitSelection();
             highlightActiveToolButton();
             updateSizeLabel();
             updateCursorStyle();
         }
 
-        let snapEnabled = true;
-        let currentSnapIndicator = null;
-
-
-
-        function getSlideSnapPoints() {
-            const s = slides.at(currentSlideIndex);
-            if (!s) return [];
-            if (!s.snapPoints) s.snapPoints = [];
-            return s.snapPoints;
-        }
-
-        function registerShapeSnapPoints(shape, x0, y0, x1, y1) {
-            const pts = getSlideSnapPoints();
-            const addPt = (x, y, type) => {
-                if (!pts.some(p => Math.hypot(p.x - x, p.y - y) < 3)) {
-                    pts.push({ x, y, type });
-                }
-            };
-
-            if (shape === 'line' || shape === 'arrow') {
-                addPt(x0, y0, 'end');
-                addPt(x1, y1, 'end');
-                addPt((x0 + x1) / 2, (y0 + y1) / 2, 'mid');
-            } else if (shape === 'rect') {
-                addPt(x0, y0, 'end');
-                addPt(x1, y0, 'end');
-                addPt(x1, y1, 'end');
-                addPt(x0, y1, 'end');
-                addPt((x0 + x1) / 2, y0, 'mid');
-                addPt(x1, (y0 + y1) / 2, 'mid');
-                addPt((x0 + x1) / 2, y1, 'mid');
-                addPt(x0, (y0 + y1) / 2, 'mid');
-            } else if (shape === 'triangle') {
-                const midX = (x0 + x1) / 2;
-                addPt(midX, y0, 'end');
-                addPt(x1, y1, 'end');
-                addPt(x0, y1, 'end');
-                addPt((midX + x1) / 2, (y0 + y1) / 2, 'mid');
-                addPt((x0 + x1) / 2, y1, 'mid');
-                addPt((midX + x0) / 2, (y0 + y1) / 2, 'mid');
-            } else if (shape === 'circle') {
-                const r = Math.hypot(x1 - x0, y1 - y0);
-                addPt(x0, y0, 'end');
-                addPt(x0 + r, y0, 'mid');
-                addPt(x0 - r, y0, 'mid');
-                addPt(x0, y0 + r, 'mid');
-                addPt(x0, y0 - r, 'mid');
-            }
-        }
-
-        const snapOverlay = document.getElementById('snap-overlay');
-        const snapCtx = snapOverlay ? snapOverlay.getContext('2d') : null;
-
-        function clearSnapOverlay() {
-            if (snapCtx) snapCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-        }
-
-
-
-        function applyOrthoConstraint(x0, y0, x1, y1) {
-            const dx = x1 - x0;
-            const dy = y1 - y0;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 1) return { x: x1, y: y1, deg: 0 };
-
-            const rawAngle = Math.atan2(dy, dx);
-            const step = Math.PI / 4; // 45 grade
-            const snappedAngle = Math.round(rawAngle / step) * step;
-            let deg = Math.round((snappedAngle * 180) / Math.PI);
-            if (deg < 0) deg += 360;
-
-            return {
-                x: x0 + dist * Math.cos(snappedAngle),
-                y: y0 + dist * Math.sin(snappedAngle),
-                deg: deg
-            };
-        }
-
-
-        ;
-        let otrackEnabled = true;
-    
-        let activeGuides = [];
-        let forcedRefPoint = null;
-
-        function toggleSnapMode() {
-            snapEnabled = !snapEnabled;
-            const btn = document.getElementById('btn-snap-toggle');
-            if (btn) btn.innerText = '🧲 Auto-Snap Capete/Mijloc (F3): ' + (snapEnabled ? 'ON' : 'OFF');
-            if (!snapEnabled) clearSnapOverlay();
-        }
-
-        function toggleOTrackMode() {
-            otrackEnabled = !otrackEnabled;
-            const btn = document.getElementById('btn-otrack-toggle');
-            if (btn) btn.innerText = '📐 Snap Guides / OTrack (F11): ' + (otrackEnabled ? 'ON' : 'OFF');
-            if (!otrackEnabled) clearSnapOverlay();
-        }
-
-        function drawSnapMarker(pt, orthoAngleDeg = null) {
-            clearSnapOverlay();
-            if (!snapCtx) return;
-
-            // 1. Desenează liniile punctate de ghidaj OTrack (AutoCAD / ArchiCAD)
-            if (otrackEnabled && activeGuides.length > 0) {
-                snapCtx.save();
-                snapCtx.strokeStyle = '#16a34a';
-                snapCtx.lineWidth = 1.5;
-                snapCtx.setLineDash([6, 5]);
-                activeGuides.forEach(g => {
-                    snapCtx.beginPath();
-                    snapCtx.moveTo(g.x0, g.y0);
-                    snapCtx.lineTo(g.x1, g.y1);
-                    snapCtx.stroke();
-
-                    // Mică cruce pe punctul de referință sursă
-                    snapCtx.setLineDash([]);
-                    snapCtx.beginPath();
-                    snapCtx.moveTo(g.refX - 5, g.refY);
-                    snapCtx.lineTo(g.refX + 5, g.refY);
-                    snapCtx.moveTo(g.refX, g.refY - 5);
-                    snapCtx.lineTo(g.refX, g.refY + 5);
-                    snapCtx.stroke();
-                    snapCtx.setLineDash([6, 5]);
-                });
-                snapCtx.restore();
-            }
-
-            // 2. Desenează punctul forțat cu tasta Q (Hotspot ArchiCAD)
-            if (forcedRefPoint) {
-                snapCtx.save();
-                snapCtx.strokeStyle = '#0284c7';
-                snapCtx.lineWidth = 2;
-                snapCtx.beginPath();
-                snapCtx.arc(forcedRefPoint.x, forcedRefPoint.y, 6, 0, Math.PI * 2);
-                snapCtx.stroke();
-                snapCtx.restore();
-            }
-
-            // 3. Desenează pătratul (Endpoint) sau triunghiul (Midpoint) verde
-            if (pt) {
-                snapCtx.save();
-                snapCtx.strokeStyle = '#16a34a';
-                snapCtx.lineWidth = 3;
-                snapCtx.setLineDash([]);
-                if (pt.type === 'mid') {
-                    snapCtx.beginPath();
-                    snapCtx.moveTo(pt.x, pt.y - 10);
-                    snapCtx.lineTo(pt.x + 9, pt.y + 8);
-                    snapCtx.lineTo(pt.x - 9, pt.y + 8);
-                    snapCtx.closePath();
-                    snapCtx.stroke();
-                } else {
-                    snapCtx.strokeRect(pt.x - 8, pt.y - 8, 16, 16);
-                }
-                snapCtx.restore();
-            }
-
-            // 4. Etichetă unghi Ortho (Shift)
-            if (orthoAngleDeg !== null) {
-                snapCtx.save();
-                snapCtx.fillStyle = '#0284c7';
-                snapCtx.font = 'bold 14px sans-serif';
-                const labelText = typeof orthoAngleDeg === 'number' ? ('📐 Ortho ' + orthoAngleDeg + '°') : ('📐 ' + orthoAngleDeg);
-                snapCtx.fillText(labelText, lastX + 14, lastY - 12);
-                snapCtx.restore();
-            }
-        }
-
-        function getVirtualCoords(e, useSnap = false) {
+        function getVirtualCoords(e) {
             const rect = canvas.getBoundingClientRect();
-            let rawX = (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width);
-            let rawY = (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height);
-            currentSnapIndicator = null;
-            activeGuides = [];
-
-            if (useSnap && snapEnabled) {
-                const pts = [...getSlideSnapPoints()];
-                if (forcedRefPoint) pts.push(forcedRefPoint);
-
-                // Pasul A: Lipire directă pe un punct (OSNAP Endpoint / Midpoint)
-                let best = null;
-                let minDist = 20;
-                for (let i = 0; i < pts.length; i++) {
-                    const d = Math.hypot(pts.at(i).x - rawX, pts.at(i).y - rawY);
-                    if (d < minDist) {
-                        minDist = d;
-                        best = pts.at(i);
-                    }
-                }
-                if (best) {
-                    currentSnapIndicator = best;
-                    return { x: best.x, y: best.y };
-                }
-
-                // Pasul B: Aliniere pe orizontală / verticală (OTrack / Smart Guides)
-                if (otrackEnabled && pts.length > 0) {
-                    let snapX = null, refForX = null, minDx = 12;
-                    let snapY = null, refForY = null, minDy = 12;
-
-                    for (let i = 0; i < pts.length; i++) {
-                        const dx = Math.abs(pts.at(i).x - rawX);
-                        const dy = Math.abs(pts.at(i).y - rawY);
-                        if (dx < minDx) { minDx = dx; snapX = pts.at(i).x; refForX = pts.at(i); }
-                        if (dy < minDy) { minDy = dy; snapY = pts.at(i).y; refForY = pts.at(i); }
-                    }
-
-                    if (snapX !== null) rawX = snapX;
-                    if (snapY !== null) rawY = snapY;
-
-                    if (refForX) {
-                        activeGuides.push({ x0: refForX.x, y0: refForX.y, x1: rawX, y1: rawY, refX: refForX.x, refY: refForX.y });
-                    }
-                    if (refForY) {
-                        activeGuides.push({ x0: refForY.x, y0: refForY.y, x1: rawX, y1: rawY, refX: refForY.x, refY: refForY.y });
-                    }
-                }
-            }
-            return { x: rawX, y: rawY };
+            return {
+                x: (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width),
+                y: (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height)
+            };
         }
-
-  
 
         function positionSelBar() {
             if (!selBox) { selBar.style.display = 'none'; return; }
@@ -1473,127 +669,33 @@ document.addEventListener('pointerdown', (e) => {
             selBar.style.display = 'flex';
         }
 
-
-        let resizeCorner = null;
-        let selStartBox = null;
-
-        function scaleSelection(factor) {
-            if (!selBox) return;
-            const cx = selBox.x + selBox.w / 2;
-            const cy = selBox.y + selBox.h / 2;
-            const newW = Math.max(16, selBox.w * factor);
-            const newH = Math.max(16, selBox.h * factor);
-            selBox.x = cx - newW / 2;
-            selBox.y = cy - newH / 2;
-            selBox.w = newW;
-            selBox.h = newH;
-            renderActiveSelection(true);
-        }
-
-        function getResizeHandleAt(x, y) {
-            if (!selBox) return null;
-            const r = 14;
-            const corners = {
-                nw: { x: selBox.x, y: selBox.y },
-                ne: { x: selBox.x + selBox.w, y: selBox.y },
-                se: { x: selBox.x + selBox.w, y: selBox.y + selBox.h },
-                sw: { x: selBox.x, y: selBox.y + selBox.h }
-            };
-            for (const [key, pt] of Object.entries(corners)) {
-                if (Math.hypot(x - pt.x, y - pt.y) <= r) return key;
-            }
-            return null;
-        }
-
-        function renderActiveSelection(showBox) {
+        function renderActiveSelection(drawOutline = true) {
             if (!selBox || !selImgCanvas) return;
-            if (selBaseSnapshot) ctx.putImageData(selBaseSnapshot, 0, 0);
-
+            ctx.putImageData(selBaseSnapshot, 0, 0);
             ctx.save();
             const cx = selBox.x + selBox.w / 2;
             const cy = selBox.y + selBox.h / 2;
             ctx.translate(cx, cy);
             ctx.rotate((selRotation * Math.PI) / 180);
             ctx.drawImage(selImgCanvas, -selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
-            ctx.restore();
-
-            if (showBox) {
-                ctx.save();
+            if (drawOutline) {
                 ctx.strokeStyle = '#2563eb';
                 ctx.lineWidth = 2;
-                ctx.setLineDash([6, 4]);
-                ctx.strokeRect(selBox.x, selBox.y, selBox.w, selBox.h);
-                ctx.setLineDash([]);
-
-                // Desenează cele 4 pătrățele albastre în colțuri pentru mărire/micșorare
-                ctx.fillStyle = '#2563eb';
-                const hs = 10;
-                const pts = [
-                    [selBox.x, selBox.y],
-                    [selBox.x + selBox.w, selBox.y],
-                    [selBox.x + selBox.w, selBox.y + selBox.h],
-                    [selBox.x, selBox.y + selBox.h]
-                ];
-                pts.forEach(([px, py]) => {
-                    ctx.fillRect(px - hs / 2, py - hs / 2, hs, hs);
-                });
-                ctx.restore();
-
-                const rect = canvas.getBoundingClientRect();
-                const scaleX = rect.width / VIRTUAL_WIDTH;
-                const scaleY = rect.height / VIRTUAL_HEIGHT;
-                const tb = document.getElementById('sel-bar');
-
-                if (tb) {
-                    tb.style.display = 'flex';
-                    tb.style.left = Math.max(60, rect.left + selBox.x * scaleX) + 'px';
-                    tb.style.top = Math.max(48, rect.top + selBox.y * scaleY - 44) + 'px';
-                }
+                ctx.setLineDash([8, 6]);
+                ctx.strokeRect(-selBox.w / 2, -selBox.h / 2, selBox.w, selBox.h);
             }
-        }
-
-        function updateSnapPointsAfterTransform(oldBox, newBox, angleDeg) {
-            const pts = getSlideSnapPoints();
-            if (!pts || pts.length === 0 || !oldBox || !newBox) return;
-
-            const oldCx = oldBox.x + oldBox.w / 2;
-            const oldCy = oldBox.y + oldBox.h / 2;
-            const newCx = newBox.x + newBox.w / 2;
-            const newCy = newBox.y + newBox.h / 2;
-            const sx = newBox.w / Math.max(1, oldBox.w);
-            const sy = newBox.h / Math.max(1, oldBox.h);
-            const rad = (angleDeg * Math.PI) / 180;
-            const cos = Math.cos(rad);
-            const sin = Math.sin(rad);
-
-            pts.forEach((p) => {
-                if (p.x >= oldBox.x - 10 && p.x <= oldBox.x + oldBox.w + 10 &&
-                    p.y >= oldBox.y - 10 && p.y <= oldBox.y + oldBox.h + 10) {
-                    const rx = (p.x - oldCx) * sx;
-                    const ry = (p.y - oldCy) * sy;
-                    p.x = newCx + (rx * cos - ry * sin);
-                    p.y = newCy + (rx * sin + ry * cos);
-                }
-            });
+            ctx.restore();
+            if (drawOutline) positionSelBar();
         }
 
         function commitSelection() {
             if (!selBox) return;
             renderActiveSelection(false);
-            if (selStartBox) {
-                updateSnapPointsAfterTransform(selStartBox, selBox, selRotation);
-            }
-            selBox = null;
-            selStartBox = null;
-            selImgCanvas = null;
-            selBaseSnapshot = null;
-            selRotation = 0;
-           const tb = document.getElementById('sel-bar');
-            if (tb) tb.style.display = 'none';
-            saveCurrentCanvasToSlide();
+            selBox = null; selImgCanvas = null; selBaseSnapshot = null; selRotation = 0;
+            selBar.style.display = 'none';
+            updateCursorStyle();
+            syncCanvasToPartner();
         }
-
-
 
         function cancelSelection() {
             if (!selBox) return;
@@ -1636,34 +738,10 @@ document.addEventListener('pointerdown', (e) => {
 
         document.addEventListener('keydown', (e) => {
             if (e.target.tagName === 'INPUT') return;
-            if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-             if (e.key === 'F3') {
-                 e.preventDefault();
-                 toggleSnapMode();
-             } else if (e.key === 'F11') {
-                 e.preventDefault();
-                 toggleOTrackMode();
-             } else if (e.key.toLowerCase() === 'q') {
-                 e.preventDefault();
-                 forcedRefPoint = currentSnapIndicator
-                     ? { x: currentSnapIndicator.x, y: currentSnapIndicator.y, type: 'end' }
-                     : { x: lastX, y: lastY, type: 'end' };
-                 drawSnapMarker(currentSnapIndicator);
-             } else if (e.key === 'Escape' && forcedRefPoint) {
-                 forcedRefPoint = null;
-                 clearSnapOverlay();
-             }
-         }
-
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selBox) { e.preventDefault(); copySelection(); }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clipboardCanvas) { e.preventDefault(); pasteClipboard(); }
             if (e.key === 'Escape' && selBox) cancelSelection();
             if (e.key === 'Enter' && selBox) commitSelection();
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-                e.preventDefault();
-                redoLastAction(true);
-            }
-
         });
 
         canvas.addEventListener('pointerenter', () => {
@@ -1683,27 +761,16 @@ document.addEventListener('pointerdown', (e) => {
         canvas.addEventListener('pointerdown', (e) => {
             if (!isAdmin && !canGuestDraw) return;
             setTopBarVisibility(false);
-            const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
-            const coords = getVirtualCoords(e, isShapeTool);
+            const coords = getVirtualCoords(e);
 
-            if (currentTool === 'select' || currentTool === 'move') {
-                if (selBox) {
-                    const corner = getResizeHandleAt(coords.x, coords.y);
-                    if (corner) {
-                        resizeCorner = corner;
-                        startX = coords.x;
-                        startY = coords.y;
-                        return;
-                    }
-                    if (coords.x >= selBox.x && coords.x <= selBox.x + selBox.w &&
-                        coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
-                        isDraggingSel = true;
-                        dragOffsetX = coords.x - selBox.x;
-                        dragOffsetY = coords.y - selBox.y;
-                        return;
-                    }
-                    commitSelection();
+            if (currentTool === 'select') {
+                if (selBox && coords.x >= selBox.x && coords.x <= selBox.x + selBox.w && coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
+                    isDraggingSel = true;
+                    dragOffsetX = coords.x - selBox.x;
+                    dragOffsetY = coords.y - selBox.y;
+                    return;
                 }
+                if (selBox) commitSelection();
                 isDrawing = true;
                 startX = lastX = coords.x;
                 startY = lastY = coords.y;
@@ -1721,72 +788,17 @@ document.addEventListener('pointerdown', (e) => {
             }
         });
 
-
         canvas.addEventListener('pointermove', (e) => {
-            const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
-            let coords = getVirtualCoords(e, isShapeTool);
-
-            if (resizeCorner && selBox) {
-                if (resizeCorner === 'se') {
-                    selBox.w = Math.max(20, coords.x - selBox.x);
-                    selBox.h = Math.max(20, coords.y - selBox.y);
-                } else if (resizeCorner === 'nw') {
-                    const right = selBox.x + selBox.w;
-                    const bottom = selBox.y + selBox.h;
-                    selBox.x = Math.min(right - 20, coords.x);
-                    selBox.y = Math.min(bottom - 20, coords.y);
-                    selBox.w = right - selBox.x;
-                    selBox.h = bottom - selBox.y;
-                } else if (resizeCorner === 'ne') {
-                    const bottom = selBox.y + selBox.h;
-                    selBox.w = Math.max(20, coords.x - selBox.x);
-                    selBox.y = Math.min(bottom - 20, coords.y);
-                    selBox.h = bottom - selBox.y;
-                } else if (resizeCorner === 'sw') {
-                    const right = selBox.x + selBox.w;
-                    selBox.x = Math.min(right - 20, coords.x);
-                    selBox.w = right - selBox.x;
-                    selBox.h = Math.max(20, coords.y - selBox.y);
-                }
-                renderActiveSelection(true);
-                return;
+            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
+                updateEraserVisualSize();
+                eraserCursor.style.display = 'block';
+                eraserCursor.style.left = e.clientX + 'px';
+                eraserCursor.style.top = e.clientY + 'px';
             }
+            if (!isAdmin && !canGuestDraw) return;
+            const coords = getVirtualCoords(e);
 
-         if (!isDrawing && !isDraggingSel) {
-             lastX = coords.x;
-             lastY = coords.y;
-             if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
-             else clearSnapOverlay();
-             return;
-         }
-
-
-            let activeOrthoDeg = null;
-            if (isDrawing && e.shiftKey) {
-                if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'circle') {
-                    const ortho = applyOrthoConstraint(startX, startY, coords.x, coords.y);
-                    coords.x = ortho.x;
-                    coords.y = ortho.y;
-                    activeOrthoDeg = ortho.deg;
-                } else if (currentTool === 'rect') {
-                    const dx = coords.x - startX;
-                    const dy = coords.y - startY;
-                    const side = Math.max(Math.abs(dx), Math.abs(dy));
-                    coords.x = startX + (dx >= 0 ? side : -side);
-                    coords.y = startY + (dy >= 0 ? side : -side);
-                    activeOrthoDeg = 'Pătrat 1:1';
-                } else if (currentTool === 'triangle') {
-                    const dx = coords.x - startX;
-                    const dy = coords.y - startY;
-                    const side = Math.max(Math.abs(dx), Math.abs(dy) / (Math.sqrt(3) / 2));
-                    const h = side * (Math.sqrt(3) / 2);
-                    coords.x = startX + (dx >= 0 ? side : -side);
-                    coords.y = startY + (dy >= 0 ? h : -h);
-                    activeOrthoDeg = 'Echilateral';
-                }
-            }
-
-            if (currentTool === 'select' || currentTool === 'move') {
+            if (currentTool === 'select') {
                 if (isDraggingSel && selBox) {
                     selBox.x = coords.x - dragOffsetX;
                     selBox.y = coords.y - dragOffsetY;
@@ -1798,7 +810,7 @@ document.addEventListener('pointerdown', (e) => {
                 ctx.save();
                 ctx.strokeStyle = '#2563eb';
                 ctx.lineWidth = 2;
-                ctx.setLineDash([8, 6]);
+                ctx.setLineDash(new Array(8, 6));
                 ctx.strokeRect(startX, startY, coords.x - startX, coords.y - startY);
                 ctx.restore();
                 lastX = coords.x;
@@ -1818,21 +830,17 @@ document.addEventListener('pointerdown', (e) => {
             } else {
                 ctx.putImageData(snapshotBeforeShape, 0, 0);
                 drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
-                drawSnapMarker(currentSnapIndicator, activeOrthoDeg);
                 lastX = coords.x;
                 lastY = coords.y;
             }
         });
 
-        canvas.addEventListener('pointerleave', () => clearSnapOverlay());
-                function finishStroke() {
-            clearSnapOverlay();
-            if (resizeCorner) { resizeCorner = null; return; }
+        function finishStroke() {
             if (isDraggingSel) { isDraggingSel = false; return; }
             if (!isDrawing) return;
             isDrawing = false;
 
-            if (currentTool === 'select' || currentTool === 'move') {
+            if (currentTool === 'select') {
                 ctx.putImageData(snapshotBeforeShape, 0, 0);
                 const x = Math.min(startX, lastX);
                 const y = Math.min(startY, lastY);
@@ -1847,7 +855,6 @@ document.addEventListener('pointerdown', (e) => {
                     ctx.clearRect(x, y, w, h);
                     selBaseSnapshot = ctx.getImageData(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
                     selBox = { x, y, w, h };
-                    selStartBox = { x, y, w, h };
                     selRotation = 0;
                     updateCursorStyle();
                     renderActiveSelection(true);
@@ -1858,11 +865,6 @@ document.addEventListener('pointerdown', (e) => {
 
             if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle') {
                 const sliderVal = parseInt(document.getElementById('size-slider').value);
-                if (snapshotBeforeShape) {
-                    ctx.putImageData(snapshotBeforeShape, 0, 0);
-                    drawShape(currentTool, startX, startY, lastX, lastY, currentColor, sliderVal * 1.5, false);
-                }
-                registerShapeSnapPoints(currentTool, startX, startY, lastX, lastY);
                 if (conn && conn.open) {
                     conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
                 }
@@ -1870,8 +872,6 @@ document.addEventListener('pointerdown', (e) => {
             }
             saveCurrentCanvasToSlide();
         }
-
-
         canvas.addEventListener('pointerup', finishStroke);
 
         function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
@@ -1931,8 +931,6 @@ document.addEventListener('pointerdown', (e) => {
 
         let canGuestSpeak = false, isHandRaised = false;
         const allowedSpeakers = new Set();
-     const allowedCameras = new Set();
-
         const raisedHands = new Set();
 
         let peer = null, localStream = null, isMicOn = true, isCamOn = true;
@@ -2024,7 +1022,15 @@ document.addEventListener('pointerdown', (e) => {
             updateMediaButtons();
         }
 
-
+        function setActiveDrawer(peerId) {
+            if (!isAdmin) return;
+            activeDrawerId = (activeDrawerId === peerId) ? null : peerId;
+            connections.forEach((c, id) => {
+                if (c && c.open) c.send({ type: 'permission', canDraw: (id === activeDrawerId), activeId: activeDrawerId });
+            });
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
 
         function renameGuest(peerId) {
             if (!isAdmin) return;
@@ -2037,71 +1043,15 @@ document.addEventListener('pointerdown', (e) => {
             }
         }
 
-        function toggleAllHands(checked) {
-            if (!isAdmin) return;
-            if (!checked) lowerAllHands();
-        }
-
-        function toggleAllMics(checked) {
-            if (!isAdmin) return;
-            connections.forEach((c, id) => {
-                if (checked) {
-                    allowedSpeakers.add(id);
-                    raisedHands.delete(id);
-                } else {
-                    allowedSpeakers.delete(id);
-                }
-                if (c && c.open) {
-                    c.send({ type: 'mic_perm', canSpeak: checked });
-                    if (checked) c.send({ type: 'lower_hand' });
-                }
-            });
-            renderGuestsControlUI();
-            updateVideoLayout();
-        }
-
-        function toggleAllCameras(checked) {
-            if (!isAdmin) return;
-            if (checked) enableAllGuestCameras();
-            else disableAllGuestCameras();
-        }
-
         function renderGuestsControlUI() {
             if (!isAdmin) return;
             const list = document.getElementById('guests-control-list');
             if (!list) return;
             if (connections.size === 0) {
                 list.innerHTML = '<span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>';
-                updateHandsAlertUI();
-                updateAdminChatTargets();
                 return;
             }
-
             list.innerHTML = '';
-
-            const allHandsUp = raisedHands.size > 0;
-            const allMicsOn = connections.size > 0 && allowedSpeakers.size === connections.size;
-            const allCamsOn = connections.size > 0 && allowedCameras.size === connections.size;
-
-            const headerRow = document.createElement('div');
-            headerRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:4px 8px; background:#e2e8f0; border-radius:6px; font-size:11px; font-weight:700; color:#334155; margin-bottom:2px;';
-            headerRow.innerHTML =
-                '<span style="display:flex; align-items:center; gap:5px;">' +
-                    '<input type="checkbox" ' + (allHandsUp ? 'checked' : '') + ' onchange="toggleAllHands(this.checked)" title="Debifează pentru a coborî toate mâinile" style="cursor:pointer;"> ✋ Participant' +
-                '</span>' +
-                '<div style="display:flex; align-items:center; gap:6px;">' +
-                    '<span style="width:24px; text-align:center;" title="Redenumește">🏷️</span>' +
-                    '<label style="width:26px; display:flex; flex-direction:column; align-items:center; cursor:pointer; font-size:10px;" title="Bifează/Debifează toate microfoanele">' +
-                        '<input type="checkbox" ' + (allMicsOn ? 'checked' : '') + ' onchange="toggleAllMics(this.checked)" style="cursor:pointer;">🎤' +
-                    '</label>' +
-                    '<label style="width:26px; display:flex; flex-direction:column; align-items:center; cursor:pointer; font-size:10px;" title="Bifează/Debifează toate camerele">' +
-                        '<input type="checkbox" ' + (allCamsOn ? 'checked' : '') + ' onchange="toggleAllCameras(this.checked)" style="cursor:pointer;">📷' +
-                    '</label>' +
-                    '<span style="width:26px; text-align:center;" title="Creion">✏️</span>' +
-                    '<span style="width:26px; text-align:center;" title="Scoate">🚪</span>' +
-                '</div>';
-            list.appendChild(headerRow);
-
             let idx = 1;
             connections.forEach((c, id) => {
                 const row = document.createElement('div');
@@ -2109,61 +1059,20 @@ document.addEventListener('pointerdown', (e) => {
                 const name = guestNames.get(id) || ('Invitat ' + idx);
                 const isActive = (activeDrawerId === id);
                 const canSpeak = allowedSpeakers.has(id);
-                const camAllowed = allowedCameras.has(id);
                 const hasHand = raisedHands.has(id);
 
-                row.innerHTML = '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px;">' +
-                    (hasHand ? '<span class="hand-badge" onclick="lowerGuestHand(\'' + id + '\')" title="Click pentru a coborî mâna" style="cursor:pointer;">✋ ✕</span> ' : '👤 ') +
-                    '<b>' + name + '</b></span>' +
-                    '<div style="display:flex; gap:4px; align-items:center;">' +
-                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="width:24px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
-                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
-                    '<button onclick="toggleGuestCam(\'' + id + '\')" title="Permite/Oprește camera" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (camAllowed ? '#16a34a' : '#64748b') + '; color:white;">' + (camAllowed ? '📷' : '🚫') + '</button>' +
-                    '<button onclick="setActiveDrawer(\'' + id + '\')" title="Acordă creionul" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️' : '✏️') + '</button>' +
-                    '<button onclick="kickGuest(\'' + id + '\')" title="Scoate din sesiune" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
+                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge">✋</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
+                    '<div style="display:flex; gap:3px;">' +
+                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
+                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
+                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
                     '</div>';
                 list.appendChild(row);
                 idx++;
             });
-
             updateHandsAlertUI();
             updateAdminChatTargets();
-        }
 
-
-        function lowerGuestHand(peerId) {
-            if (!isAdmin) return;
-            raisedHands.delete(peerId);
-            const c = connections.get(peerId);
-            if (c && c.open) c.send({ type: 'lower_hand' });
-            renderGuestsControlUI();
-            updateVideoLayout();
-        }
-
-        function lowerAllHands() {
-            if (!isAdmin) return;
-            raisedHands.forEach((id) => {
-                const c = connections.get(id);
-                if (c && c.open) c.send({ type: 'lower_hand' });
-            });
-            raisedHands.clear();
-            renderGuestsControlUI();
-            updateVideoLayout();
-        }
-
-        function setActiveDrawer(peerId) {
-            if (!isAdmin) return;
-            activeDrawerId = (activeDrawerId === peerId) ? null : peerId;
-            if (activeDrawerId === peerId && raisedHands.has(peerId)) {
-                raisedHands.delete(peerId);
-                const c = connections.get(peerId);
-                if (c && c.open) c.send({ type: 'lower_hand' });
-            }
-            connections.forEach((c, id) => {
-                if (c && c.open) c.send({ type: 'permission', canDraw: (id === activeDrawerId), activeId: activeDrawerId });
-            });
-            renderGuestsControlUI();
-            updateVideoLayout();
         }
 
         function toggleGuestMic(peerId) {
@@ -2174,111 +1083,9 @@ document.addEventListener('pointerdown', (e) => {
                 raisedHands.delete(peerId);
             }
             const c = connections.get(peerId);
-            if (c && c.open) {
-                c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(peerId) });
-                if (allowedSpeakers.has(peerId)) c.send({ type: 'lower_hand' });
-            }
-            renderGuestsControlUI();
-            updateVideoLayout();
-        }
-
-             function toggleGuestCam(peerId) {
-            if (!isAdmin) return;
-            if (allowedCameras.has(peerId)) allowedCameras.delete(peerId);
-            else allowedCameras.add(peerId);
-
-            const c = connections.get(peerId);
-            if (c && c.open) c.send({ type: 'cam_perm', canCam: allowedCameras.has(peerId) });
+            if (c && c.open) c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(peerId) });
             renderGuestsControlUI();
         }
-
-        function disableAllGuestCameras() {
-            if (!isAdmin) return;
-            allowedCameras.clear();
-            connections.forEach((c) => {
-                if (c && c.open) c.send({ type: 'cam_perm', canCam: false });
-            });
-            renderGuestsControlUI();
-        }
-
-     function enableAllGuestCameras() {
-    if (!isAdmin) return;
-    connections.forEach((c, id) => {
-        allowedCameras.add(id);
-        if (c && c.open) c.send({ type: 'cam_perm', canCam: true });
-    });
-    renderGuestsControlUI();
-}
-
-
-          let screenStream = null;
-        let activeScreenSharerId = null;
-
-        async function toggleScreenShare() {
-            if (screenStream || (isAdmin && activeScreenSharerId)) {
-                stopScreenShare();
-                return;
-            }
-            try {
-                screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-                const btn = document.getElementById('btn-share-screen');
-                btn.innerText = '🛑 Oprește Ecran';
-                btn.style.background = '#dc2626';
-
-                document.getElementById('screen-share-box').style.display = 'flex';
-                document.getElementById('screen-share-title').innerText = '🖥️ Partajezi ecranul live';
-                document.getElementById('screen-share-video').srcObject = screenStream;
-
-                if (isAdmin) {
-                    activeScreenSharerId = 'admin';
-                    connections.forEach((c, guestId) => {
-                        if (c && c.open) peer.call(guestId, screenStream, { metadata: { type: 'screen', sharer: 'Admin' } });
-                    });
-                } else {
-                    const myName = localStorage.getItem('myGuestName') || 'Invitat';
-                    peer.call(roomToJoin, screenStream, { metadata: { type: 'screen', sharer: myName } });
-                }
-
-                screenStream.getVideoTracks().at(0).onended = () => stopScreenShare();
-            } catch (err) {
-                screenStream = null;
-            }
-        }
-
-        function stopScreenShare(isForcedByAdmin = false) {
-            if (isAdmin && activeScreenSharerId && activeScreenSharerId !== 'admin') {
-                const targetConn = connections.get(activeScreenSharerId);
-                if (targetConn && targetConn.open) targetConn.send({ type: 'force_stop_screen' });
-                activeScreenSharerId = null;
-                document.getElementById('screen-share-box').style.display = 'none';
-                document.getElementById('screen-share-video').srcObject = null;
-                return;
-            }
-
-            if (screenStream) {
-                screenStream.getTracks().forEach(t => t.stop());
-                screenStream = null;
-            }
-            activeScreenSharerId = null;
-            const btn = document.getElementById('btn-share-screen');
-            if (btn) {
-                btn.innerText = '🖥️ Partajează Ecran';
-                btn.style.background = '#0284c7';
-            }
-            document.getElementById('screen-share-box').style.display = 'none';
-            document.getElementById('screen-share-video').srcObject = null;
-
-            if (!isForcedByAdmin) {
-                conn.send({ type: 'stop_screen' });
-            }
-        }
-
-
-
-
-
-
-     
 
         function toggleRaiseHand() {
             if (isAdmin) return;
@@ -2289,313 +1096,37 @@ document.addEventListener('pointerdown', (e) => {
             conn.send({ type: 'raise_hand', raised: isHandRaised });
         }
 
-
-
-        let unreadChatCount = 0;
-
-        function openGuestsMenu() {
-            closeMenus();
-            const menuBtn = document.querySelector('.menu-group.admin-only .menu-trigger');
-            if (menuBtn) menuBtn.parentElement.classList.add('open');
+        function toggleChatPanel() {
+            const p = document.getElementById('chat-panel');
+            const isMin = p.classList.toggle('minimized');
+            document.getElementById('chat-toggle-icon').innerText = isMin ? '▴' : '▾';
+            if (!isMin) document.getElementById('chat-unread').style.display = 'none';
         }
 
-        function updateHandsAlertUI() {
-            if (!isAdmin) return;
-            const btn = document.getElementById('hands-alert-btn');
-            if (!btn) return;
-            const count = raisedHands.size;
-            if (count > 0) {
-                btn.style.display = 'inline-block';
-                btn.innerText = '✋ ' + count + (count === 1 ? ' mână ridicată' : ' mâini ridicate');
-            } else {
-                btn.style.display = 'none';
-            }
-        }
-
-        function updateAdminChatTargets() {
-            if (!isAdmin) return;
-            const sel = document.getElementById('chat-target');
-            if (!sel) return;
-            const prevVal = sel.value;
-            sel.innerHTML = '<option value="all">📢 Către Toți (Grup)</option>';
-            connections.forEach((c, id) => {
-                const name = guestNames.get(id) || 'Invitat';
-                const opt = document.createElement('option');
-                opt.value = id;
-                opt.innerText = '🔒 Privat către ' + name;
-                sel.appendChild(opt);
-            });
-            if (Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
-        }
-
-        let activeChatChannel = 'all';
-        const chatThreads = { all: [] };
-        const channelUnread = { all: 0 };
-
-        function getChannelDisplayName(chId) {
-            if (chId === 'all') return '📢 # Grup (Toți participanții)';
-            if (chId === 'admin') return '👑 Admin (Privat)';
-            return '👤 ' + (guestNames.get(chId) || 'Invitat') + ' (Privat)';
-        }
-
-        function renderSlackSidebar() {
-            const dmList = document.getElementById('slack-dm-list');
-            const badgeAll = document.getElementById('slack-badge-all');
-            const btnAll = document.getElementById('slack-btn-all');
-            if (!dmList) return;
-
-            if (btnAll) { btnAll.classList.toggle('active', activeChatChannel === 'all'); btnAll.classList.toggle('has-unread', (channelUnread.all || 0) > 0); }
-            if (badgeAll) {
-                const uAll = channelUnread.all || 0;
-                badgeAll.style.display = uAll > 0 ? 'inline-block' : 'none';
-                badgeAll.innerText = uAll;
-            }
-
-            dmList.innerHTML = '';
-
-            if (!isAdmin) {
-                const btn = document.createElement('button');
-                        btn.className = 'slack-ch-btn' + (activeChatChannel === pid ? ' active' : '') + (u > 0 ? ' has-unread' : '');
-
-                btn.onclick = () => switchChatChannel('admin');
-                const u = channelUnread.admin || 0;
-                btn.innerHTML = `<span class="slack-ch-name">👑 Admin</span>` +
-                    (u > 0 ? `<span class="slack-badge">${u}</span>` : '');
-                dmList.appendChild(btn);
-            } else {
-                const peerIds = new Set([...connections.keys(), ...guestNames.keys()]);
-                if (peerIds.size === 0) {
-                    dmList.innerHTML = `<span style="font-size:10.5px; color:#cbd5e1; opacity:0.7; padding:4px 6px;">Niciun user activ</span>`;
-                } else {
-                    peerIds.forEach((pid) => {
-                        const name = guestNames.get(pid) || 'Invitat';
-                        const btn = document.createElement('button');
-                        btn.className = 'slack-ch-btn' + (activeChatChannel === pid ? ' active' : '');
-                        btn.onclick = () => switchChatChannel(pid);
-                        const u = channelUnread[pid] || 0;
-                        btn.innerHTML = `<span class="slack-ch-name">👤 ${name}</span>` +
-                            (u > 0 ? `<span class="slack-badge">${u}</span>` : '');
-                        dmList.appendChild(btn);
-                    });
-                }
-            }
-        }
-
-        function switchChatChannel(chId) {
-            activeChatChannel = chId;
-            if (!chatThreads[chId]) chatThreads[chId] = [];
-            channelUnread[chId] = 0;
-
-            const topbar = document.getElementById('slack-channel-topbar');
-            const input = document.getElementById('chat-input');
-            if (topbar) topbar.innerText = getChannelDisplayName(chId);
-            if (input) {
-                input.placeholder = chId === 'all'
-                    ? 'Mesaj în # Grup...'
-                    : ('Mesaj privat către ' + (chId === 'admin' ? 'Admin' : (guestNames.get(chId) || 'Invitat')) + '...');
-            }
-
-            renderActiveThreadMessages();
-            renderSlackSidebar();
-            updateChatUnreadBadge();
-        }
-
-        function renderActiveThreadMessages() {
+        function appendChatMessage(sender, text, isPrivate) {
             const box = document.getElementById('chat-messages');
-            if (!box) return;
-            box.innerHTML = '';
-            const list = chatThreads[activeChatChannel] || [];
-            list.forEach((m) => {
-                const div = document.createElement('div');
-                div.className = 'chat-msg' + (m.isPrivate ? ' private' : '');
-                div.innerHTML = `<b>${m.sender}:</b> ${m.text}`;
-                box.appendChild(div);
-            });
+            const div = document.createElement('div');
+            div.className = 'chat-msg' + (isPrivate ? ' private' : '');
+            div.innerHTML = '<b>' + sender + (isPrivate ? ' (Privat Admin)' : '') + ':</b> ' + text;
+            box.appendChild(div);
             box.scrollTop = box.scrollHeight;
-        }
-
-        let chatSoundEnabled = localStorage.getItem('chatSoundEnabled') !== 'false';
-
-        function toggleChatSound() {
-            chatSoundEnabled = !chatSoundEnabled;
-            localStorage.setItem('chatSoundEnabled', chatSoundEnabled);
-            const btn = document.getElementById('chat-sound-btn');
-            if (btn) {
-                btn.innerText = chatSoundEnabled ? '🔔' : '🔕';
-                btn.title = 'Sunet notificări chat: ' + (chatSoundEnabled ? 'PORNIT' : 'OPRIT');
-            }
-        }
-
-        function playChatNotificationSound() {
-            if (!chatSoundEnabled) return;
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                const ctxAudio = new AudioCtx();
-                const osc = ctxAudio.createOscillator();
-                const gain = ctxAudio.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, ctxAudio.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(1174.66, ctxAudio.currentTime + 0.08);
-                gain.gain.setValueAtTime(0.18, ctxAudio.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.25);
-                osc.connect(gain);
-                gain.connect(ctxAudio.destination);
-                osc.start();
-                osc.stop(ctxAudio.currentTime + 0.25);
-            } catch (e) {}
-        }
-
-     
-
-        function pushMessageToThread(chId, sender, text, isPrivate, isIncoming = false) {
-            if (!chatThreads[chId]) chatThreads[chId] = [];
-            chatThreads[chId].push({ sender, text, isPrivate });
-
-            const panel = document.getElementById('chat-panel');
-            const isMin = panel ? panel.classList.contains('minimized') : true;
-
-            if (isIncoming) {
-                playChatNotificationSound();
-                if (isMin || activeChatChannel !== chId) {
-                    channelUnread[chId] = (channelUnread[chId] || 0) + 1;
-                }
-            }
-
-            if (activeChatChannel === chId) {
-                renderActiveThreadMessages();
-            }
-            renderSlackSidebar();
-            updateChatUnreadBadge();
-        }
-
-
-        function appendChatMessage(sender, text, isPrivate = false, isIncoming = true) {
-            if (isPrivate) {
-                let targetId = 'admin';
-                if (isAdmin) {
-                    for (const [pid, name] of guestNames.entries()) {
-                        if (name === sender) { targetId = pid; break; }
-                    }
-                }
-                pushMessageToThread(targetId, sender, text, true, true);
-            } else {
-                pushMessageToThread('all', sender, text, false, true);
-            }
-        }
-
-        function updateChatUnreadBadge() {
-            const badge = document.getElementById('chat-unread');
-            const header = document.getElementById('chat-header');
-            const panel = document.getElementById('chat-panel');
-            if (!badge || !header || !panel) return;
-
-            const totalUnread = Object.values(channelUnread).reduce((a, b) => a + b, 0);
-
-            if (totalUnread > 0) {
-                badge.style.display = 'inline-block';
-                badge.innerText = totalUnread + (totalUnread === 1 ? ' nou' : ' noi');
-                header.classList.add('has-unread');
-                panel.classList.add('has-unread');
-            } else {
-                badge.style.display = 'none';
-                header.classList.remove('has-unread');
-                panel.classList.remove('has-unread');
-            }
-        }
-
-
-
-
-
-        function updateChatUnreadBadge() {
-            const badge = document.getElementById('chat-unread');
-            const header = document.getElementById('chat-header');
-            const panel = document.getElementById('chat-panel');
-            if (!badge || !header || !panel) return;
-
-            const isMin = panel.classList.contains('minimized');
-            const totalUnread = Object.values(channelUnread).reduce((a, b) => a + b, 0);
-
-            if (totalUnread > 0) {
-                badge.style.display = 'inline-block';
-                badge.innerText = totalUnread + (totalUnread === 1 ? ' nou' : ' noi');
-                if (isMin) header.classList.add('has-unread');
-                else header.classList.remove('has-unread');
-            } else {
-                badge.style.display = 'none';
-                header.classList.remove('has-unread');
+            if (document.getElementById('chat-panel').classList.contains('minimized')) {
+                document.getElementById('chat-unread').style.display = 'inline-block';
             }
         }
 
         function sendChatMessage() {
-            const input = document.getElementById('chat-input');
-            if (!input) return;
-            const text = input.value.trim();
+            const inp = document.getElementById('chat-input');
+            const text = inp.value.trim();
             if (!text) return;
+            const target = isAdmin ? 'all' : document.getElementById('chat-target').value;
+            const myName = isAdmin ? (document.getElementById('host-name').value.trim() || 'Admin') : (localStorage.getItem('myGuestName') || 'Invitat');
+            const isPrivate = (target === 'admin');
 
-            const myName = isAdmin
-                ? (document.getElementById('host-name')?.value.trim() || 'Admin')
-                : (localStorage.getItem('myGuestName') || 'Invitat');
-
-            if (activeChatChannel === 'all') {
-                pushMessageToThread('all', myName, text, false, false);
-                const payload = { type: 'chat', sender: myName, text: text, target: 'all' };
-                if (isAdmin) {
-                    connections.forEach(c => { if (c.open) c.send(payload); });
-                } else if (conn && conn.open) {
-                    conn.send(payload);
-                }
-            } else if (!isAdmin && activeChatChannel === 'admin') {
-                pushMessageToThread('admin', myName, text, true, false);
-                if (conn && conn.open) {
-                    conn.send({ type: 'chat', sender: myName, text: text, target: 'admin' });
-                }
-            } else if (isAdmin) {
-                pushMessageToThread(activeChatChannel, myName, text, true, false);
-                const targetConn = connections.get(activeChatChannel);
-                if (targetConn && targetConn.open) {
-                    targetConn.send({ type: 'chat', sender: myName, text: text, target: 'private' });
-                }
-            }
-
-            input.value = '';
+            appendChatMessage('Tu', text, isPrivate);
+            conn.send({ type: 'chat', sender: myName, text: text, target: target });
+            inp.value = '';
         }
-
-     
-
-        function markAllChatRead() {
-            document.querySelectorAll('.chat-msg.unread-msg').forEach(el => {
-                el.classList.remove('unread-msg');
-                const tag = el.querySelector('.new-tag');
-                if (tag) tag.remove();
-            });
-            unreadChatCount = 0;
-            updateChatUnreadBadge();
-        }
-
-               function toggleChatPanel() {
-            const panel = document.getElementById('chat-panel');
-            const icon = document.getElementById('chat-toggle-icon');
-            if (!panel) return;
-            const isMin = panel.classList.toggle('minimized');
-            if (icon) icon.innerText = isMin ? '▸' : '▾';
-            if (!isMin) {
-                if (typeof channelUnread !== 'undefined' && typeof activeChatChannel !== 'undefined') {
-                    channelUnread[activeChatChannel] = 0;
-                }
-                if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
-                if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
-            }
-        }
-
-
-
-
-
-
-
-
 
         function spawnDummyGuests() {
             if (!isAdmin) return;
@@ -2647,13 +1178,6 @@ document.addEventListener('pointerdown', (e) => {
                 lbl.innerText = guestNames.get(id) || ('Invitat ' + (i + 1));
                 box.appendChild(v);
                 box.appendChild(lbl);
-                if (raisedHands.has(id)) {
-                    const hTag = document.createElement('span');
-                    hTag.className = 'video-hand-tag';
-                    hTag.innerText = '✋';
-                    box.appendChild(hTag);
-                }
-
                 otherBox.appendChild(box);
             });
         }
@@ -2672,9 +1196,7 @@ document.addEventListener('pointerdown', (e) => {
             }
             renderGuestsControlUI();
             updateVideoLayout();
-            if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
         }
-
 
         function initPeer() {
             peer = new Peer();
@@ -2697,28 +1219,7 @@ document.addEventListener('pointerdown', (e) => {
                 }
             });
             peer.on('connection', (c) => { setupDataEvents(c); });
-                        peer.on('call', (call) => {
-                if (call.metadata && call.metadata.type === 'screen') {
-                    if (isAdmin) activeScreenSharerId = call.peer;
-                    const sharerName = call.metadata.sharer || 'Participant';
-                    call.answer();
-                    call.on('stream', (stream) => {
-                        document.getElementById('screen-share-box').style.display = 'flex';
-                        document.getElementById('screen-share-title').innerText = '🖥️ ' + sharerName + ' își partajează ecranul';
-                        document.getElementById('screen-share-video').srcObject = stream;
-                    });
-                    call.on('close', () => {
-                        if (isAdmin && activeScreenSharerId === call.peer) activeScreenSharerId = null;
-                        document.getElementById('screen-share-box').style.display = 'none';
-                        document.getElementById('screen-share-video').srcObject = null;
-                    });
-                    return;
-                }
-
-                call.answer(localStream);
-                setupCallEvents(call);
-            });
-
+            peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
         }
 
         function connectToId(peerId) {
@@ -2736,9 +1237,6 @@ document.addEventListener('pointerdown', (e) => {
                 updateConnectionStatusUI();
 
                 if (isAdmin) {
-                    allowedCameras.add(c.peer);
-                    if (screenStream) peer.call(c.peer, screenStream, { metadata: { type: 'screen' } });
-
                     saveCurrentCanvasToSlide();
                     const host = document.getElementById('host-name').value.trim() || 'Admin';
                     c.send({ type: 'hello', name: host });
@@ -2751,7 +1249,6 @@ document.addEventListener('pointerdown', (e) => {
                     c.send({ type: 'hello', name: guestName });
                 }
             });
-
             c.on('data', (data) => {
                 if (data.type === 'hello') {
                     guestNames.set(c.peer, data.name);
@@ -2760,144 +1257,70 @@ document.addEventListener('pointerdown', (e) => {
                 }
                 if (data.type === 'permission') {
                     applyGuestDrawState(data.canDraw);
+
                     activeDrawerId = data.activeId || null;
                     updateVideoLayout();
                     return;
                 }
-                if (data.type === 'stop_screen') {
-                    if (isAdmin && activeScreenSharerId === c.peer) activeScreenSharerId = null;
-                    document.getElementById('screen-share-box').style.display = 'none';
-                    document.getElementById('screen-share-video').srcObject = null;
-                    return;
-                }
-                if (data.type === 'force_stop_screen') {
-                    stopScreenShare(true);
-                    alert('Administratorul a oprit partajarea ecranului tău.');
-                    return;
-                }
-                if (data.type === 'mic_perm') {
-                    canGuestSpeak = data.canSpeak;
-                    isMicOn = data.canSpeak;
-                    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
-                    updateMediaButtons();
-                    return;
-                }
-                if (data.type === 'cam_perm') {
-                    isCamOn = data.canCam;
-                    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
-                    updateMediaButtons();
-                    return;
-                }
-                if (data.type === 'raise_hand') {
-                    if (data.raised) raisedHands.add(c.peer);
-                    else raisedHands.delete(c.peer);
-                    renderGuestsControlUI();
-                    updateVideoLayout();
-                    return;
-                }
-                if (data.type === 'lower_hand') {
-                    isHandRaised = false;
-                    const btn = document.getElementById('btn-raise-hand');
-                    if (btn) {
-                        btn.innerText = '✋ Ridică mâna';
-                        btn.style.background = '#f59e0b';
-                    }
-                    return;
-                }
-                if (data.type === 'kicked' || data.type === 'session_ended') {
-                    const msg = data.type === 'kicked'
-                        ? 'Ai fost eliminat din sesiune de către Administrator.'
-                        : 'Sesiunea a fost încheiată de către Administrator.';
-                    connections.clear();
-                    remoteStreams.clear();
-                    applyGuestDrawState(false);
-                    updateVideoLayout();
-                    document.getElementById('status').innerText = 'Deconectat';
-                    document.getElementById('status').classList.remove('connected');
-                    document.getElementById('hangup-btn').style.display = 'none';
-                    if (peer && !peer.destroyed) peer.destroy();
-                    alert(msg);
-                    return;
-                }
+if (data.type === 'mic_perm') {
+    canGuestSpeak = data.canSpeak;
+    isMicOn = data.canSpeak;
+    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+    updateMediaButtons();
+    return;
+}
+if (data.type === 'raise_hand') {
+    if (data.raised) raisedHands.add(c.peer);
+    else raisedHands.delete(c.peer);
+    renderGuestsControlUI();
+    return;
+}
 if (data.type === 'chat') {
     if (isAdmin) {
-        if (data.target === 'all') {
-            pushMessageToThread('all', data.sender, data.text, false, true);
-            broadcastExcept(c.peer, data);
-        } else {
-            pushMessageToThread(c.peer, data.sender, data.text, true, true);
-        }
+        appendChatMessage(data.sender, data.text, data.target === 'admin');
+        if (data.target === 'all') broadcastExcept(c.peer, data);
     } else {
-        if (data.target === 'all') {
-            pushMessageToThread('all', data.sender, data.text, false, true);
-        } else {
-            pushMessageToThread('admin', data.sender, data.text, true, true);
-        }
+        appendChatMessage(data.sender, data.text, false);
     }
     return;
 }
-
-
-                if (isAdmin) {
-                    if (c.peer !== activeDrawerId) return;
-                    broadcastExcept(c.peer, data);
-                }
-
-                if (data.type === 'draw') {
-                    drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-                } else if (data.type === 'shape') {
-                    drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
-                } else if (data.type === 'push_history') {
-                    pushHistoryState();
-                } else if (data.type === 'undo') {
-                    undoAction(false);
-                } else if (data.type === 'redo') {
-                    redoAction(false);
-                } else if (data.type === 'new_slide') {
-                    saveCurrentCanvasToSlide();
-                    slides.push(makeSlide());
-                    switchSlide(slides.length - 1, false);
-            } else if (data.type === 'delete_slide') {
-                slides.splice(data.index, 1);
-                if (currentSlideIndex >= slides.length) currentSlideIndex = Math.max(0, slides.length - 1);
-                switchSlide(currentSlideIndex, false);
-            } else if (data.type === 'restore_slide') {
-                slides.splice(data.index, 0, data.slide);
-                currentSlideIndex = data.index;
-                switchSlide(currentSlideIndex, false);
-                } else if (data.type === 'switch_slide') {
-                    switchSlide(data.index, false);
-                } else if (data.type === 'sync_all_slides') {
-                    slides = data.slides;
-                    currentSlideIndex = data.currentIndex;
-                    const target = slides.at(currentSlideIndex);
-                    setBackgroundImage(target.bgSrc, false);
-                    restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-                } else if (data.type === 'sync_canvas') {
-                    restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
-                } else if (data.type === 'clear_slide') {
-                    clearCurrentSlide(false);
-                } else if (data.type === 'clear_all') {
-                    clearAllSlides(false);
-                } else if (data.type === 'image') {
-                    setBackgroundImage(data.src, false);
-                    saveCurrentCanvasToSlide();
-                } else if (data.type === 'paper_type') {
-                    setPaperType(data.paper, false);
-                }
-            });
-
-            c.on('close', () => {
-                connections.delete(c.peer);
-                remoteStreams.delete(c.peer);
-                guestNames.delete(c.peer);
-                allowedSpeakers.delete(c.peer);
-                allowedCameras.delete(c.peer);
-                raisedHands.delete(c.peer);
-                if (activeDrawerId === c.peer) activeDrawerId = null;
-                updateConnectionStatusUI();
-            });
-
+                
+if (isAdmin) {
+if (c.peer !== activeDrawerId) return;
+broadcastExcept(c.peer, data);
+}
+if (data.type === 'draw') {
+drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
+} else if (data.type === 'shape') {
+drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+} else if (data.type === 'push_history') { pushHistoryState(); }
+else if (data.type === 'undo') { undoAction(false); }
+else if (data.type === 'redo') { redoAction(false); }
+else if (data.type === 'new_slide') {
+saveCurrentCanvasToSlide();
+slides.push(makeSlide());
+switchSlide(slides.length - 1, false);
+} else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
+else if (data.type === 'sync_all_slides') {
+slides = data.slides;
+currentSlideIndex = data.currentIndex;
+const target = slides.at(currentSlideIndex);
+setBackgroundImage(target.bgSrc, false);
+restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+} else if (data.type === 'sync_canvas') {
+restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
+} else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
+else if (data.type === 'clear_all') { clearAllSlides(false); }
+else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
+});
+c.on('close', () => {
+connections.delete(c.peer);
+remoteStreams.delete(c.peer);
+guestNames.delete(c.peer);
+if (activeDrawerId === c.peer) activeDrawerId = null;
+updateConnectionStatusUI();
+});
 }
 function setupCallEvents(call) {
 call.on('stream', (stream) => {
@@ -2909,53 +1332,14 @@ remoteStreams.delete(call.peer);
 updateVideoLayout();
 });
 }
-         function kickGuest(peerId) {
-            if (!isAdmin) return;
-            const name = guestNames.get(peerId) || 'acest participant';
-            if (!confirm('Sigur vrei să îl scoți din sesiune pe ' + name + '?')) return;
-
-            const c = connections.get(peerId);
-            if (c && c.open) {
-                c.send({ type: 'kicked' });
-            }
-            setTimeout(() => {
-                if (c && c.close) c.close();
-                connections.delete(peerId);
-                remoteStreams.delete(peerId);
-                guestNames.delete(peerId);
-                allowedSpeakers.delete(peerId);
-                allowedCameras.delete(peerId);
-                raisedHands.delete(peerId);
-                if (activeDrawerId === peerId) activeDrawerId = null;
-                updateConnectionStatusUI();
-            }, 150);
-        }
-
-
-        function endCall() {
-            if (isAdmin) {
-                connections.forEach((c) => {
-                    if (c && c.open) c.send({ type: 'session_ended' });
-                });
-            }
-            setTimeout(() => {
-                connections.forEach(c => { if (c && c.close) c.close(); });
-                connections.clear();
-                remoteStreams.clear();
-                guestNames.clear();
-                allowedSpeakers.clear();
-                allowedCameras.clear();
-                raisedHands.clear();
-                activeDrawerId = null;
-                updateConnectionStatusUI();
-                if (!isAdmin) {
-                    applyGuestDrawState(false);
-                    document.getElementById('status').innerText = 'Ai ieșit din sesiune';
-                }
-            }, 150);
-        }
-
-
+function endCall() {
+connections.forEach(c => c.close());
+connections.clear();
+remoteStreams.clear();
+guestNames.clear();
+activeDrawerId = null;
+updateConnectionStatusUI();
+}
 
                     
 
@@ -3001,133 +1385,6 @@ updateVideoLayout();
             });
         }
 
-        /* ==========================================
-           ÎNREGISTRARE SESIUNE (VIDEO + AUDIO / DOAR AUDIO)
-           ========================================== */
-        let mediaRecorder = null;
-        let recordedChunks = [];
-        let recTimerInterval = null;
-        let recSeconds = 0;
-        let recCompositeInterval = null;
-        let recAudioCtx = null;
-
-        function formatRecTime(sec) {
-            const m = String(Math.floor(sec / 60)).padStart(2, '0');
-            const s = String(sec % 60).padStart(2, '0');
-            return m + ':' + s;
-        }
-
-        async function toggleRecording(mode) {
-            if (mediaRecorder && mediaRecorder.state === 'recording') {
-                stopRecording();
-                return;
-            }
-            if (!isAdmin) return;
-
-            await startLocalMedia();
-            recordedChunks = [];
-
-            recAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const destAudio = recAudioCtx.createMediaStreamDestination();
-
-            if (localStream && localStream.getAudioTracks().length > 0) {
-                recAudioCtx.createMediaStreamSource(localStream).connect(destAudio);
-            }
-            remoteStreams.forEach((rStream) => {
-                if (rStream && rStream.getAudioTracks().length > 0) {
-                    recAudioCtx.createMediaStreamSource(rStream).connect(destAudio);
-                }
-            });
-
-            let finalStream = null;
-
-            if (mode === 'video') {
-                const recCanvas = document.createElement('canvas');
-                recCanvas.width = VIRTUAL_WIDTH;
-                recCanvas.height = VIRTUAL_HEIGHT;
-                const rCtx = recCanvas.getContext('2d');
-
-                recCompositeInterval = setInterval(() => {
-                    rCtx.fillStyle = '#ffffff';
-                    rCtx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-
-                    const shareBox = document.getElementById('screen-share-box');
-                    const shareVid = document.getElementById('screen-share-video');
-                    if (shareBox && shareBox.style.display === 'flex' && shareVid.readyState >= 2) {
-                        rCtx.drawImage(shareVid, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-                    } else {
-                        if (bgImage.style.display === 'block' && bgImage.src && bgImage.naturalWidth > 0) {
-                            const ratio = Math.min(VIRTUAL_WIDTH / bgImage.naturalWidth, VIRTUAL_HEIGHT / bgImage.naturalHeight);
-                            const w = bgImage.naturalWidth * ratio;
-                            const h = bgImage.naturalHeight * ratio;
-                            rCtx.drawImage(bgImage, (VIRTUAL_WIDTH - w) / 2, (VIRTUAL_HEIGHT - h) / 2, w, h);
-                        }
-                        rCtx.drawImage(canvas, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-                    }
-                }, 66);
-
-                const videoStream = recCanvas.captureStream(15);
-                finalStream = new MediaStream([
-                    ...videoStream.getVideoTracks(),
-                    ...destAudio.stream.getAudioTracks()
-                ]);
-            } else {
-                finalStream = destAudio.stream;
-            }
-
-            try {
-                mediaRecorder = new MediaRecorder(finalStream);
-            } catch (e) {
-                alert("Browserul tău nu suportă înregistrarea media.");
-                return;
-            }
-
-            mediaRecorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-            };
-
-            mediaRecorder.onstop = () => {
-                clearInterval(recTimerInterval);
-                clearInterval(recCompositeInterval);
-                if (recAudioCtx) { recAudioCtx.close(); recAudioCtx = null; }
-
-                const blob = new Blob(recordedChunks, { type: mode === 'video' ? 'video/webm' : 'audio/webm' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
-                a.href = url;
-                a.download = (mode === 'video' ? 'Lectie-Video-' : 'Lectie-Audio-') + dateStr + '.webm';
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-                document.getElementById('rec-indicator').style.display = 'none';
-                document.getElementById('btn-rec-video').innerText = '🔴 Înregistrează Lecția (Video + Audio)';
-                document.getElementById('btn-rec-audio').innerText = '🎙️ Înregistrează Doar Sunet (Audio)';
-            };
-
-            mediaRecorder.start(1000);
-            recSeconds = 0;
-            const ind = document.getElementById('rec-indicator');
-            ind.style.display = 'inline-block';
-            ind.innerText = (mode === 'video' ? '🔴 REC Video ' : '🎙️ REC Audio ') + '00:00 (Stop)';
-
-            document.getElementById('btn-rec-video').innerText = '⏹️ Oprește Înregistrarea';
-            document.getElementById('btn-rec-audio').innerText = '⏹️ Oprește Înregistrarea';
-
-            recTimerInterval = setInterval(() => {
-                recSeconds++;
-                ind.innerText = (mode === 'video' ? '🔴 REC Video ' : '🎙️ REC Audio ') + formatRecTime(recSeconds) + ' (Stop)';
-            }, 1000);
-        }
-
-        function stopRecording() {
-            if (mediaRecorder && mediaRecorder.state === 'recording') {
-                mediaRecorder.stop();
-            }
-        }
-
-
-     
         function saveCurrentSlidePNG() {
             const exportCanvas = document.createElement('canvas');
             exportCanvas.width = VIRTUAL_WIDTH;
@@ -3194,7 +1451,6 @@ updateVideoLayout();
             pushHistoryState();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             setBackgroundImage('', false);
-            if (slides.at(currentSlideIndex)) slides.at(currentSlideIndex).snapPoints = [];
             saveCurrentCanvasToSlide();
             if (emit && conn && conn.open) conn.send({ type: 'clear_slide' });
         }
@@ -3211,6 +1467,7 @@ updateVideoLayout();
             saveCurrentCanvasToSlide();
             if (emit && conn && conn.open) conn.send({ type: 'clear_all' });
         }
+
 
         function getInviteUrl() {
             const myId = document.getElementById('my-id').innerText;
@@ -3233,6 +1490,7 @@ updateVideoLayout();
             const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg.body);
             window.open(waUrl, '_blank');
         }
+
 
         function sendEmail() {
             const msg = getInviteMessage();
@@ -3262,66 +1520,10 @@ updateVideoLayout();
             };
             document.head.appendChild(s);
         });
-        renderSlackSidebar();
-        if (!chatSoundEnabled) {
-            const soundBtn = document.getElementById('chat-sound-btn');
-            if (soundBtn) {
-                soundBtn.innerText = '🔕';
-                soundBtn.title = 'Sunet notificări chat: OPRIT';
-            }
-        }
 
-    // Restaurează funcționarea normală și curată a meniurilor (Fișier, Editare, Pagină, Vizualizare, Sesiune)
-    function toggleMenu(btn) {
-        if (!btn || !btn.parentElement) return;
-        const group = btn.parentElement;
-        const wasOpen = group.classList.contains('open');
-        document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-        if (!wasOpen) group.classList.add('open');
-    }
-
-    function closeMenus() {
-        document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-    }
-
-    document.addEventListener('click', function(e) {
-        if (e.target.closest('.menu-trigger')) return;
-        if (e.target.closest('.drop-item')) {
-            setTimeout(closeMenus, 10);
-            return;
-        }
-        if (!e.target.closest('.menu-group')) {
-            closeMenus();
-        }
-    });
-
-    // Păstrează notificarea roșie pe # Grup până dai click explicit pe el
-    function toggleChatPanel() {
-        const panel = document.getElementById('chat-panel');
-        const icon = document.getElementById('chat-toggle-icon');
-        if (!panel) return;
-        const isMin = panel.classList.toggle('minimized');
-        if (icon) icon.innerText = isMin ? '▸' : '▾';
-        if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
-        if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
-    }
-
-     
-
-     // Ascunde cercul din centru imediat după ce apeși pe butonul Radierei
-        document.querySelectorAll('.dock-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                setTimeout(() => {
-                    if (typeof eraserCursor !== 'undefined' && eraserCursor) {
-                        eraserCursor.style.display = 'none';
-                    }
-                }, 0);
-            });
-        });
     </script>
 </body>
 </html>
-
 
 
 
