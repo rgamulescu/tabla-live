@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.2</title>
+<title>Tablă Interactivă Live Pro v10.3</title>
+
 
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
@@ -186,6 +187,9 @@
                 <button class="drop-item" onclick="setPaperType('math', true); ">⊞ Matematică (Pătrățele)</button>
                 <button class="drop-item" onclick="setPaperType('lined', true); ">☰ Română / Dictando (Linii)</button>
                 <button class="drop-item" onclick="setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
+                <div class="drop-sep"></div>
+                <button id="btn-snap-toggle" class="drop-item" onclick="toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc: ON</button>
+
             </div>
         </div>
 
@@ -687,12 +691,103 @@ document.addEventListener('pointerdown', (e) => {
             updateCursorStyle();
         }
 
-        function getVirtualCoords(e) {
-            const rect = canvas.getBoundingClientRect();
-            return {
-                x: (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width),
-                y: (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height)
+        let snapEnabled = true;
+        let currentSnapIndicator = null;
+
+        function toggleSnapMode() {
+            snapEnabled = !snapEnabled;
+            const btn = document.getElementById('btn-snap-toggle');
+            if (btn) btn.innerText = '🧲 Auto-Snap Capete/Mijloc: ' + (snapEnabled ? 'ON' : 'OFF');
+        }
+
+        function getSlideSnapPoints() {
+            const s = slides.at(currentSlideIndex);
+            if (!s) return [];
+            if (!s.snapPoints) s.snapPoints = [];
+            return s.snapPoints;
+        }
+
+        function registerShapeSnapPoints(shape, x0, y0, x1, y1) {
+            const pts = getSlideSnapPoints();
+            const addPt = (x, y, type) => {
+                if (!pts.some(p => Math.hypot(p.x - x, p.y - y) < 3)) {
+                    pts.push({ x, y, type });
+                }
             };
+
+            if (shape === 'line' || shape === 'arrow') {
+                addPt(x0, y0, 'end');
+                addPt(x1, y1, 'end');
+                addPt((x0 + x1) / 2, (y0 + y1) / 2, 'mid');
+            } else if (shape === 'rect') {
+                addPt(x0, y0, 'end');
+                addPt(x1, y0, 'end');
+                addPt(x1, y1, 'end');
+                addPt(x0, y1, 'end');
+                addPt((x0 + x1) / 2, y0, 'mid');
+                addPt(x1, (y0 + y1) / 2, 'mid');
+                addPt((x0 + x1) / 2, y1, 'mid');
+                addPt(x0, (y0 + y1) / 2, 'mid');
+            } else if (shape === 'triangle') {
+                const midX = (x0 + x1) / 2;
+                addPt(midX, y0, 'end');
+                addPt(x1, y1, 'end');
+                addPt(x0, y1, 'end');
+                addPt((midX + x1) / 2, (y0 + y1) / 2, 'mid');
+                addPt((x0 + x1) / 2, y1, 'mid');
+                addPt((midX + x0) / 2, (y0 + y1) / 2, 'mid');
+            } else if (shape === 'circle') {
+                const r = Math.hypot(x1 - x0, y1 - y0);
+                addPt(x0, y0, 'end');
+                addPt(x0 + r, y0, 'mid');
+                addPt(x0 - r, y0, 'mid');
+                addPt(x0, y0 + r, 'mid');
+                addPt(x0, y0 - r, 'mid');
+            }
+        }
+
+        function drawSnapMarker(pt) {
+            if (!pt) return;
+            ctx.save();
+            ctx.strokeStyle = '#16a34a';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([]);
+            if (pt.type === 'mid') {
+                ctx.beginPath();
+                ctx.moveTo(pt.x, pt.y - 9);
+                ctx.lineTo(pt.x + 8, pt.y + 7);
+                ctx.lineTo(pt.x - 8, pt.y + 7);
+                ctx.closePath();
+                ctx.stroke();
+            } else {
+                ctx.strokeRect(pt.x - 7, pt.y - 7, 14, 14);
+            }
+            ctx.restore();
+        }
+
+        function getVirtualCoords(e, useSnap = false) {
+            const rect = canvas.getBoundingClientRect();
+            const rawX = (e.clientX - rect.left) * (VIRTUAL_WIDTH / rect.width);
+            const rawY = (e.clientY - rect.top) * (VIRTUAL_HEIGHT / rect.height);
+            currentSnapIndicator = null;
+
+            if (useSnap && snapEnabled) {
+                const pts = getSlideSnapPoints();
+                let best = null;
+                let minDist = 24;
+                for (let i = 0; i < pts.length; i++) {
+                    const d = Math.hypot(pts.at(i).x - rawX, pts.at(i).y - rawY);
+                    if (d < minDist) {
+                        minDist = d;
+                        best = pts.at(i);
+                    }
+                }
+                if (best) {
+                    currentSnapIndicator = best;
+                    return { x: best.x, y: best.y };
+                }
+            }
+            return { x: rawX, y: rawY };
         }
 
         function positionSelBar() {
@@ -799,7 +894,9 @@ document.addEventListener('pointerdown', (e) => {
         canvas.addEventListener('pointerdown', (e) => {
             if (!isAdmin && !canGuestDraw) return;
             setTopBarVisibility(false);
-            const coords = getVirtualCoords(e);
+            const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
+            const coords = getVirtualCoords(e, isShapeTool);
+
 
             if (currentTool === 'select') {
                 if (selBox && coords.x >= selBox.x && coords.x <= selBox.x + selBox.w && coords.y >= selBox.y && coords.y <= selBox.y + selBox.h) {
@@ -834,7 +931,9 @@ document.addEventListener('pointerdown', (e) => {
                 eraserCursor.style.top = e.clientY + 'px';
             }
             if (!isAdmin && !canGuestDraw) return;
-            const coords = getVirtualCoords(e);
+           const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
+            const coords = getVirtualCoords(e, isShapeTool);
+
 
             if (currentTool === 'select') {
                 if (isDraggingSel && selBox) {
@@ -868,6 +967,8 @@ document.addEventListener('pointerdown', (e) => {
             } else {
                 ctx.putImageData(snapshotBeforeShape, 0, 0);
                 drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
+                drawSnapMarker(currentSnapIndicator);
+
                 lastX = coords.x;
                 lastY = coords.y;
             }
@@ -903,6 +1004,11 @@ document.addEventListener('pointerdown', (e) => {
 
             if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle') {
                 const sliderVal = parseInt(document.getElementById('size-slider').value);
+                if (snapshotBeforeShape) {
+                    ctx.putImageData(snapshotBeforeShape, 0, 0);
+                    drawShape(currentTool, startX, startY, lastX, lastY, currentColor, sliderVal * 1.5, false);
+                }
+                registerShapeSnapPoints(currentTool, startX, startY, lastX, lastY);
                 if (conn && conn.open) {
                     conn.send({ type: 'shape', shape: currentTool, x0: startX, y0: startY, x1: lastX, y1: lastY, color: currentColor, size: sliderVal * 1.5 });
                 }
@@ -910,6 +1016,7 @@ document.addEventListener('pointerdown', (e) => {
             }
             saveCurrentCanvasToSlide();
         }
+
         canvas.addEventListener('pointerup', finishStroke);
 
         function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
@@ -2018,9 +2125,11 @@ updateVideoLayout();
             pushHistoryState();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             setBackgroundImage('', false);
+            if (slides.at(currentSlideIndex)) slides.at(currentSlideIndex).snapPoints = [];
             saveCurrentCanvasToSlide();
             if (emit && conn && conn.open) conn.send({ type: 'clear_slide' });
         }
+
 
         function clearAllSlides(emit) {
             if (emit) {
