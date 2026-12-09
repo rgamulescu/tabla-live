@@ -3,9 +3,7 @@
 <head>
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v11.1</title>
-
-
+<title>Tablă Interactivă Live Pro v11.2</title>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -166,7 +164,36 @@
         body.slides-collapsed #top-bar,
         body.slides-collapsed #left-dock,
         body.slides-collapsed #show-dock-btn { left: 68px !important; }
-        #chat-box, #chat-panel { left: auto !important; right: 14px !important; bottom: 14px !important; z-index: 45 !important; }
+     #chat-box, #chat-panel {
+         left: auto !important;
+         right: 14px !important;
+         top: 52px !important;
+         bottom: auto !important;
+         width: 310px !important;
+         max-height: calc(100vh - 225px) !important;
+         display: flex !important;
+         flex-direction: column !important;
+         z-index: 45 !important;
+         transition: all 0.15s ease;
+     }
+     #chat-messages {
+         flex: 1 !important;
+         min-height: 240px !important;
+         max-height: calc(100vh - 335px) !important;
+         overflow-y: auto !important;
+     }
+     #chat-box.minimized, #chat-panel.minimized,
+     #chat-box.collapsed, #chat-panel.collapsed {
+         width: auto !important;
+         max-height: none !important;
+     }
+     #chat-box.minimized > *:not(#chat-header),
+     #chat-panel.minimized > *:not(#chat-header),
+     #chat-box.collapsed > *:not(#chat-header),
+     #chat-panel.collapsed > *:not(#chat-header) {
+         display: none !important;
+     }
+        
         .slide-item { position: relative !important; }
 
         
@@ -360,12 +387,13 @@
     </div>
 </div>
 
-    <!-- PANOU CHAT GRUP & PRIVAT ADMIN -->
-<div id="chat-panel">
+<!-- PANOU CHAT GRUP & PRIVAT ADMIN -->
+<div id="chat-panel" class="minimized">
     <div id="chat-header" onclick="toggleChatPanel()">
         <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
-        <span id="chat-toggle-icon">▾</span>
+        <span id="chat-toggle-icon">▸</span>
     </div>
+
     <div id="chat-messages"></div>
     <div id="chat-input-box">
         <div id="chat-target-row" style="display:flex; gap:4px;">
@@ -2054,11 +2082,16 @@ document.addEventListener('pointerdown', (e) => {
         }
 
         function toggleChatPanel() {
-            const p = document.getElementById('chat-panel');
-            const isMin = p.classList.toggle('minimized');
-            document.getElementById('chat-toggle-icon').innerText = isMin ? '▴' : '▾';
-            updateChatUnreadBadge();
+            const panel = document.getElementById('chat-panel');
+            const icon = document.getElementById('chat-toggle-icon');
+            if (!panel) return;
+            const isMin = panel.classList.toggle('minimized');
+            if (icon) icon.innerText = isMin ? '▸' : '▾';
+            if (!isMin && typeof updateChatUnreadBadge === 'function') {
+                updateChatUnreadBadge();
+            }
         }
+
 
         function appendChatMessage(sender, text, isPrivate, isNewIncoming = false) {
             const box = document.getElementById('chat-messages');
