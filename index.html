@@ -161,13 +161,13 @@
 .menu-group.open > .dropdown-content { display: flex !important; }
         #slides-panel { left: 10px !important; top: 52px !important; width: 128px !important; z-index: 42 !important; }
         #slides-panel.hidden { display: none !important; }
-        #left-dock, #show-dock-btn { left: 146px !important; top: 52px !important; z-index: 42 !important; transition: left 0.15s ease; }
-        #left-dock.hidden { display: none !important; }
+        #top-bar, #left-dock, #show-dock-btn { left: 146px !important; top: 52px !important; z-index: 42 !important; transition: left 0.15s ease; }
+        #top-bar.hidden, #left-dock.hidden { display: none !important; }
+        body.slides-collapsed #top-bar,
         body.slides-collapsed #left-dock,
         body.slides-collapsed #show-dock-btn { left: 68px !important; }
         #chat-box, #chat-panel { left: auto !important; right: 14px !important; bottom: 14px !important; z-index: 45 !important; }
-
-.slide-item { position: relative !important; }
+        .slide-item { position: relative !important; }
 
         
     </style>
@@ -227,7 +227,7 @@
                                 <button class="drop-item" onclick="resetZoom(); ">🎯 Reset Zoom (100%)</button>
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="toggleSlidesPanel(); ">📑 Arată / Ascunde Slide-uri</button>
-                <button class="drop-item" onclick="toggleLeftDock(); ">🧰 Arată / Ascunde Trusă unelte</button>
+                <button class="drop-item" onclick="); ">🧰 Arată / Ascunde Trusă unelte</button>
             </div>
         </div>
 
@@ -266,11 +266,11 @@
     <input type="file" id="img-upload" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
 
     <!-- TRUSA VERTICALĂ DIN STÂNGA -->
-    <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
+    <button id="show-dock-btn" onclick=")">🧰 ▶</button>
     <div id="left-dock">
         <button class="dock-btn" id="tool-move" onclick="setTool('move')" title="Mută / Redimensionează">✥</button>
 
-        <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
+        <button class="tool-icon" title="Ascunde trusa" onclick=")" style="height: 26px; font-size: 12px;">◀</button>
         <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
         <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
         <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
@@ -421,14 +421,19 @@ document.addEventListener('pointerdown', (e) => {
 
 
 
-        function toggleLeftDock() {
+         function toggleLeftDock() {
+            const topB = document.getElementById('top-bar');
             const dock = document.getElementById('left-dock');
             const showBtn = document.getElementById('show-dock-btn');
-            const slidesPanel = document.getElementById('slides-panel');
-            const collapsed = dock.classList.toggle('collapsed');
-            showBtn.style.display = collapsed ? 'block' : 'none';
-            slidesPanel.style.left = collapsed ? '56px' : '78px';
+            const target = topB || dock;
+            if (!target) return;
+
+            const willHide = !target.classList.contains('hidden');
+            if (topB) topB.classList.toggle('hidden', willHide);
+            if (dock) dock.classList.toggle('hidden', willHide);
+            if (showBtn) showBtn.style.display = willHide ? 'block' : 'none';
         }
+
 
         function toggleSlidesPanel() {
             const panel = document.getElementById('slides-panel');
