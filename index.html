@@ -130,10 +130,10 @@
 #chat-panel { position: fixed; left: 10px; bottom: 14px; width: 270px; height: 230px; background: white; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.18); display: flex; flex-direction: column; z-index: 32; overflow: hidden; border: 1px solid #cbd5e1; transition: height 0.2s; }
 #chat-panel.minimized { height: 34px; }
         
-<div id="chat-header" onclick="toggleChatPanel()">
+<div id="chat-header" toggleChatPanel()">
     <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#1e293b; color:#facc15; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">0 noi</span></span>
     <div style="display:flex; align-items:center; gap:6px;">
-        <button onclick="event.stopPropagation(); markAllChatRead()" title="Marchează toate mesajele ca citite" style="background:#334155; color:#f8fafc; border:none; padding:2px 6px; border-radius:4px; font-size:10px; cursor:pointer;">✓ Citit</button>
+        <button event.stopPropagation(); markAllChatRead()" title="Marchează toate mesajele ca citite" style="background:#334155; color:#f8fafc; border:none; padding:2px 6px; border-radius:4px; font-size:10px; cursor:pointer;">✓ Citit</button>
         <span id="chat-toggle-icon">▾</span>
     </div>
 </div>
@@ -179,40 +179,40 @@
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
          <div class="menu-group">
-            <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
+            <button class="menu-trigger" toggleMenu(this)">📁 Fișier ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
-                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
+                <button class="drop-item admin-only" createNewSlide(); closeMenus()">➕ Slide nou</button>
+                <button class="drop-item admin-only" document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
-                <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
+                <button class="drop-item" saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
+                <button class="drop-item" saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
                 <div class="drop-sep admin-only"></div>
-                <button id="btn-rec-video" class="drop-item admin-only" onclick="toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
-                <button id="btn-rec-audio" class="drop-item admin-only" onclick="toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
+                <button id="btn-rec-video" class="drop-item admin-only" toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
+                <button id="btn-rec-audio" class="drop-item admin-only" toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
             </div>
         </div>
 
         <div class="menu-group">
-            <button class="menu-trigger" onclick="toggleMenu(this)">✏️ Editare ▾</button>
+            <button class="menu-trigger" toggleMenu(this)">✏️ Editare ▾</button>
 
             <div class="dropdown-content">
-                <button class="drop-item" onclick="undoAction(true); ">↩️ Undo (Anulează)</button>
-                <button class="drop-item" onclick="redoAction(true); ">↪️ Redo (Refă)</button>
+                <button class="drop-item" undoAction(true); ">↩️ Undo (Anulează)</button>
+                <button class="drop-item" redoAction(true); ">↪️ Redo (Refă)</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item admin-only" onclick="clearCurrentSlide(true); ">🧹 Șterge slide curent</button>
-                <button class="drop-item danger-text admin-only" onclick="clearAllSlides(true); ">🗑️ Șterge toate slide-urile</button>
+                <button class="drop-item admin-only" clearCurrentSlide(true); ">🧹 Șterge slide curent</button>
+                <button class="drop-item danger-text admin-only" clearAllSlides(true); ">🗑️ Șterge toate slide-urile</button>
             </div>
         </div>
 
         <div class="menu-group admin-only">
-            <button class="menu-trigger" onclick="toggleMenu(this)">📐 Pagină ▾</button>
+            <button class="menu-trigger" toggleMenu(this)">📐 Pagină ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item" onclick="setPaperType('blank', true); ">⬜ Alb simplu</button>
-                <button class="drop-item" onclick="setPaperType('math', true); ">⊞ Matematică (Pătrățele)</button>
-                <button class="drop-item" onclick="setPaperType('lined', true); ">☰ Română / Dictando (Linii)</button>
-                <button class="drop-item" onclick="setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
+                <button class="drop-item" setPaperType('blank', true); ">⬜ Alb simplu</button>
+                <button class="drop-item" setPaperType('math', true); ">⊞ Matematică (Pătrățele)</button>
+                <button class="drop-item" setPaperType('lined', true); ">☰ Română / Dictando (Linii)</button>
+                <button class="drop-item" setPaperType('dots', true); ">⠿ Punctat (Grid)</button>
                 <div class="drop-sep"></div>
-                <button id="btn-snap-toggle" class="drop-item" onclick="toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc: ON</button>
+                <button id="btn-snap-toggle" class="drop-item" toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc: ON</button>
                 <button id="btn-otrack-toggle" class="drop-item" onclick="toggleOTrackMode(); closeMenus()">📐 Snap Guides / OTrack (F11): ON</button>
 
                 
@@ -267,11 +267,13 @@
     <input type="file" id="img-upload" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
 
     <!-- TRUSA VERTICALĂ DIN STÂNGA -->
-    <button id="show-dock-btn" onclick=")">🧰 ▶</button>
+    <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
+
     <div id="left-dock">
         <button class="dock-btn" id="tool-move" onclick="setTool('move')" title="Mută / Redimensionează">✥</button>
 
-        <button class="tool-icon" title="Ascunde trusa" onclick=")" style="height: 26px; font-size: 12px;">◀</button>
+        <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()" style="height: 26px; font-size: 12px;">◀</button>
+
         <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
         <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
         <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
