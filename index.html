@@ -2095,7 +2095,6 @@ document.addEventListener('pointerdown', (e) => {
                     allowedCameras.add(c.peer);
                     if (screenStream) peer.call(c.peer, screenStream, { metadata: { type: 'screen' } });
 
-
                     saveCurrentCanvasToSlide();
                     const host = document.getElementById('host-name').value.trim() || 'Admin';
                     c.send({ type: 'hello', name: host });
@@ -2108,6 +2107,7 @@ document.addEventListener('pointerdown', (e) => {
                     c.send({ type: 'hello', name: guestName });
                 }
             });
+
             c.on('data', (data) => {
                 if (data.type === 'hello') {
                     guestNames.set(c.peer, data.name);
@@ -2116,7 +2116,6 @@ document.addEventListener('pointerdown', (e) => {
                 }
                 if (data.type === 'permission') {
                     applyGuestDrawState(data.canDraw);
-
                     activeDrawerId = data.activeId || null;
                     updateVideoLayout();
                     return;
@@ -2132,22 +2131,19 @@ document.addEventListener('pointerdown', (e) => {
                     alert('Administratorul a oprit partajarea ecranului tău.');
                     return;
                 }
-
-
-if (data.type === 'mic_perm') {
-    canGuestSpeak = data.canSpeak;
-    isMicOn = data.canSpeak;
-    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
-    updateMediaButtons();
-    return;
-}
+                if (data.type === 'mic_perm') {
+                    canGuestSpeak = data.canSpeak;
+                    isMicOn = data.canSpeak;
+                    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+                    updateMediaButtons();
+                    return;
+                }
                 if (data.type === 'cam_perm') {
-    isCamOn = data.canCam;
-    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
-    updateMediaButtons();
-    return;
-}
-
+                    isCamOn = data.canCam;
+                    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+                    updateMediaButtons();
+                    return;
+                }
                 if (data.type === 'raise_hand') {
                     if (data.raised) raisedHands.add(c.peer);
                     else raisedHands.delete(c.peer);
@@ -2156,15 +2152,15 @@ if (data.type === 'mic_perm') {
                     return;
                 }
                 if (data.type === 'lower_hand') {
-                 isHandRaised = false;
-                 const btn = document.getElementById('btn-raise-hand');
-                 if (btn) {
-                     btn.innerText = '✋ Ridică mâna';
-                     btn.style.background = '#f59e0b';
-                 }
-                 return;
-             }
-                                if (data.type === 'kicked' || data.type === 'session_ended') {
+                    isHandRaised = false;
+                    const btn = document.getElementById('btn-raise-hand');
+                    if (btn) {
+                        btn.innerText = '✋ Ridică mâna';
+                        btn.style.background = '#f59e0b';
+                    }
+                    return;
+                }
+                if (data.type === 'kicked' || data.type === 'session_ended') {
                     const msg = data.type === 'kicked'
                         ? 'Ai fost eliminat din sesiune de către Administrator.'
                         : 'Sesiunea a fost încheiată de către Administrator.';
@@ -2179,8 +2175,6 @@ if (data.type === 'mic_perm') {
                     alert(msg);
                     return;
                 }
-
-
                 if (data.type === 'chat') {
                     if (isAdmin) {
                         appendChatMessage(data.sender, data.text, data.target === 'admin', true);
@@ -2191,47 +2185,57 @@ if (data.type === 'mic_perm') {
                     return;
                 }
 
-                
-if (isAdmin) {
-if (c.peer !== activeDrawerId) return;
-broadcastExcept(c.peer, data);
-}
-if (data.type === 'draw') {
-drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-} else if (data.type === 'shape') {
-drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
-} else if (data.type === 'push_history') { pushHistoryState(); }
-else if (data.type === 'undo') { undoAction(false); }
-else if (data.type === 'redo') { redoAction(false); }
-            } else if (data.type === 'new_slide') {
-                saveCurrentCanvasToSlide();
-                slides.push(makeSlide());
-                switchSlide(slides.length - 1, false);
-            } else if (data.type === 'delete_slide') {
-                slides.splice(data.index, 1);
-                if (currentSlideIndex >= slides.length) currentSlideIndex = Math.max(0, slides.length - 1);
-                loadSlide(currentSlideIndex, false);
-                renderSlidesUI();
-            } else if (data.type === 'restore_slide') {
-                slides.splice(data.index, 0, data.slide);
-                currentSlideIndex = data.index;
-                loadSlide(currentSlideIndex, false);
-                renderSlidesUI();
-            }
-else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
-else if (data.type === 'sync_all_slides') {
-slides = data.slides;
-currentSlideIndex = data.currentIndex;
-const target = slides.at(currentSlideIndex);
-setBackgroundImage(target.bgSrc, false);
-restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-} else if (data.type === 'sync_canvas') {
-restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
-} else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
-else if (data.type === 'clear_all') { clearAllSlides(false); }
-else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
-else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
-});
+                if (isAdmin) {
+                    if (c.peer !== activeDrawerId) return;
+                    broadcastExcept(c.peer, data);
+                }
+
+                if (data.type === 'draw') {
+                    drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
+                } else if (data.type === 'shape') {
+                    drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+                } else if (data.type === 'push_history') {
+                    pushHistoryState();
+                } else if (data.type === 'undo') {
+                    undoAction(false);
+                } else if (data.type === 'redo') {
+                    redoAction(false);
+                } else if (data.type === 'new_slide') {
+                    saveCurrentCanvasToSlide();
+                    slides.push(makeSlide());
+                    switchSlide(slides.length - 1, false);
+                } else if (data.type === 'delete_slide') {
+                    slides.splice(data.index, 1);
+                    if (currentSlideIndex >= slides.length) currentSlideIndex = Math.max(0, slides.length - 1);
+                    loadSlide(currentSlideIndex, false);
+                    renderSlidesUI();
+                } else if (data.type === 'restore_slide') {
+                    slides.splice(data.index, 0, data.slide);
+                    currentSlideIndex = data.index;
+                    loadSlide(currentSlideIndex, false);
+                    renderSlidesUI();
+                } else if (data.type === 'switch_slide') {
+                    switchSlide(data.index, false);
+                } else if (data.type === 'sync_all_slides') {
+                    slides = data.slides;
+                    currentSlideIndex = data.currentIndex;
+                    const target = slides.at(currentSlideIndex);
+                    setBackgroundImage(target.bgSrc, false);
+                    restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+                } else if (data.type === 'sync_canvas') {
+                    restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
+                } else if (data.type === 'clear_slide') {
+                    clearCurrentSlide(false);
+                } else if (data.type === 'clear_all') {
+                    clearAllSlides(false);
+                } else if (data.type === 'image') {
+                    setBackgroundImage(data.src, false);
+                    saveCurrentCanvasToSlide();
+                } else if (data.type === 'paper_type') {
+                    setPaperType(data.paper, false);
+                }
+            });
+
             c.on('close', () => {
                 connections.delete(c.peer);
                 remoteStreams.delete(c.peer);
