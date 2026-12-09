@@ -193,6 +193,55 @@
      #chat-panel.collapsed > *:not(#chat-header) {
          display: none !important;
      }
+
+                #chat-box, #chat-panel {
+            left: auto !important;
+            right: 14px !important;
+            top: 52px !important;
+            bottom: auto !important;
+            width: 310px !important;
+            height: calc(100vh - 235px) !important;
+            max-height: 520px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            z-index: 45 !important;
+            overflow: hidden !important;
+        }
+        #chat-messages {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow-y: auto !important;
+        }
+        #chat-panel:not(.minimized) #chat-input-box {
+            flex: 0 0 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 6px !important;
+            padding: 8px !important;
+            background: #f8fafc !important;
+            border-top: 1px solid #cbd5e1 !important;
+        }
+        #chat-panel:not(.minimized) #chat-target-row,
+        #chat-panel:not(.minimized) #chat-target,
+        #chat-panel:not(.minimized) #chat-input {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        #chat-box.minimized, #chat-panel.minimized,
+        #chat-box.collapsed, #chat-panel.collapsed {
+            width: auto !important;
+            height: auto !important;
+            max-height: none !important;
+        }
+        #chat-box.minimized > *:not(#chat-header),
+        #chat-panel.minimized > *:not(#chat-header),
+        #chat-box.collapsed > *:not(#chat-header),
+        #chat-panel.collapsed > *:not(#chat-header) {
+            display: none !important;
+        }
+
         
         .slide-item { position: relative !important; }
 
