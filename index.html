@@ -725,7 +725,7 @@ document.addEventListener('pointerdown', (e) => {
                 item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
                 item.onclick = () => switchSlide(idx, true);
 
-                if (isAdmin && slides.length > 1) {
+                if (typeof isAdmin !== 'undefined' && isAdmin && slides.length > 1) {
                     const delBtn = document.createElement('button');
                     delBtn.className = 'slide-del-btn';
                     delBtn.innerText = '✕';
@@ -736,6 +736,7 @@ document.addEventListener('pointerdown', (e) => {
                     };
                     item.appendChild(delBtn);
                 }
+
 
                 const thumb = document.createElement('img');
                 thumb.className = 'slide-thumb';
