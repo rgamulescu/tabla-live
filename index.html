@@ -355,7 +355,74 @@
             animation: chatPulseRed 0.85s infinite !important;
         }
 
-        
+                /* Blochează saltul ecranului la schimbarea uneltei / Radierei */
+        html, body {
+            overflow: hidden !important;
+            height: 100vh !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* Butonul X roșu fixat strict în colțul fiecărui slide (nu se mai suprapun!) */
+        #slides-list {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+        }
+        .slide-item {
+            position: relative !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+        }
+        .slide-del-btn {
+            position: absolute !important;
+            top: 4px !important;
+            right: 4px !important;
+            left: auto !important;
+            width: 20px !important;
+            height: 20px !important;
+            line-height: 18px !important;
+            padding: 0 !important;
+            background: #dc2626 !important;
+            color: #ffffff !important;
+            border: 1px solid #ffffff !important;
+            border-radius: 50% !important;
+            font-size: 11px !important;
+            font-weight: 800 !important;
+            cursor: pointer !important;
+            z-index: 30 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Deblochează meniurile Fișier, Editare, Pagină */
+        #menubar {
+            position: fixed !important;
+            top: 0 !important; left: 0 !important; right: 0 !important;
+            height: 42px !important;
+            display: flex !important;
+            align-items: center !important;
+            overflow: visible !important;
+            z-index: 99999 !important;
+        }
+        .menu-group {
+            position: relative !important;
+            z-index: 99999 !important;
+        }
+        .menu-trigger {
+            position: relative !important;
+            z-index: 99999 !important;
+            pointer-events: auto !important;
+        }
+        .menu-group.open > .dropdown-content {
+            display: flex !important;
+            flex-direction: column !important;
+            position: absolute !important;
+            top: 36px !important;
+            left: 0 !important;
+            z-index: 999999 !important;
+        }
+
         
     </style>
 </head>
@@ -597,17 +664,14 @@
         const guestLockBanner = document.getElementById('guest-lock-banner');
 
              /* MENIURI DERULANTE, TRUSĂ STÂNGA & ZOOM */
- function toggleMenu(btn) {
-    const group = btn.parentElement;
-    const wasOpen = group.classList.contains('open');
-     
-    closeMenus();
-    if (!wasOpen) {
-        group.classList.add('open');
-        const drop = group.querySelector('.dropdown-content');
-        if (drop) drop.style.display = 'flex';
-    }
-}
+// 1. Repară deschiderea meniurilor Fișier, Editare, Pagină
+        function toggleMenu(btn) {
+            if (!btn || !btn.parentElement) return;
+            const group = btn.parentElement;
+            const wasOpen = group.classList.contains('open');
+            document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+            if (!wasOpen) group.classList.add('open');
+        }
      
 function closeMenus() {
     document.querySelectorAll('.menu-group').forEach(g => {
@@ -838,29 +902,28 @@ document.addEventListener('pointerdown', (e) => {
     
         let redoStack = [];
 
-     function deleteSlideAt(idx) {
-         const index = Number(idx);
-         if (!isAdmin || Number.isNaN(index) || index < 0 || index >= slides.length || slides.length <= 1) return;
 
-         if (index !== currentSlideIndex) {
-             saveCurrentCanvasToSlide();
-         } else {
-             slides[index].drawing = canvas.toDataURL();
-         }
+// 2. Varianta simplă și sigură pentru ștergerea oricărui slide (inclusiv primul)
+        function deleteSlideAt(idx) {
+            const index = Number(idx);
+            if (!isAdmin || Number.isNaN(index) || index < 0 || index >= slides.length || slides.length <= 1) return;
 
-         const removedSlide = slides[index];
-         deletedSlidesUndo.push({ index: index, slide: removedSlide });
-         deletedSlidesRedo = [];
+            const removedSlide = slides[index];
+            deletedSlidesUndo.push({ index: index, slide: removedSlide });
+            deletedSlidesRedo = [];
 
-         slides.splice(index, 1);
-         if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
-         else if (currentSlideIndex > index) currentSlideIndex--;
+            slides.splice(index, 1);
+            if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
+            else if (currentSlideIndex > index) currentSlideIndex--;
 
-         switchSlide(currentSlideIndex, false);
-         if (conn && conn.open) conn.send({ type: 'delete_slide', index: index });
-     }
+            switchSlide(currentSlideIndex, false);
+            if (conn && conn.open) conn.send({ type: 'delete_slide', index: index });
+        }
 
-
+        // 3. Oprește saltul paginii/cursorului la apăsarea pe Radieră
+        document.querySelectorAll('.dock-btn, .tool-icon').forEach(btn => {
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
+        });
 
 
         function undoAction(emit) {
