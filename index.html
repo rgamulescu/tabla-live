@@ -1177,6 +1177,7 @@ document.addEventListener('pointerdown', (e) => {
                 eraserCursor.style.display = 'none';
             } else if (currentTool === 'eraser') {
                 canvas.style.cursor = 'none';
+                eraserCursor.style.display = 'none';
             } else if (currentTool === 'select') {
                 canvas.style.cursor = selBox ? 'move' : 'crosshair';
                 eraserCursor.style.display = 'none';
@@ -1185,6 +1186,7 @@ document.addEventListener('pointerdown', (e) => {
                 eraserCursor.style.display = 'none';
             }
         }
+
 
         function updateEraserVisualSize() {
             if (currentTool !== 'eraser') return;
@@ -3197,7 +3199,6 @@ updateVideoLayout();
             if (emit && conn && conn.open) conn.send({ type: 'clear_slide' });
         }
 
-
         function clearAllSlides(emit) {
             if (emit) {
                 if (!isAdmin) return;
@@ -3210,7 +3211,6 @@ updateVideoLayout();
             saveCurrentCanvasToSlide();
             if (emit && conn && conn.open) conn.send({ type: 'clear_all' });
         }
-
 
         function getInviteUrl() {
             const myId = document.getElementById('my-id').innerText;
@@ -3233,7 +3233,6 @@ updateVideoLayout();
             const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg.body);
             window.open(waUrl, '_blank');
         }
-
 
         function sendEmail() {
             const msg = getInviteMessage();
@@ -3334,7 +3333,6 @@ updateVideoLayout();
             if (ec) ec.classList.remove('active-on-canvas');
         });
 
-
         // 3. Păstrează notificarea roșie pe # Grup până dai click explicit pe el
         function toggleChatPanel() {
             const panel = document.getElementById('chat-panel');
@@ -3345,8 +3343,7 @@ updateVideoLayout();
             if (typeof renderSlackSidebar === 'function') renderSlackSidebar();
             if (typeof updateChatUnreadBadge === 'function') updateChatUnreadBadge();
         }
-
-    
+   
     </script>
 </body>
 </html>
