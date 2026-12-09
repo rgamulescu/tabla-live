@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v9.4</title> în <title>Tablă Interactivă Live Pro v12.0</title>
+<title>Tablă Interactivă Live Pro v12.1</title>
+
 
 
 
@@ -161,6 +162,27 @@
         #chat-input-box { display: flex; gap: 4px; padding: 7px; background: white; border-top: 1px solid #e2e8f0; flex-shrink: 0; }
         .hand-badge { background: #f59e0b; color: white; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700; }
         #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
+         #screen-share-box {
+         position: fixed; top: 52px; left: 200px; right: 175px; bottom: 20px;
+         background: #0f172a; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+         display: none; flex-direction: column; overflow: hidden; z-index: 28;
+         border: 2px solid #2563eb;
+     }
+     #screen-share-banner {
+         background: #2563eb; color: white; padding: 6px 12px; font-size: 12px;
+         font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+     }
+     #screen-share-stage { position: relative; flex: 1; background: #000; overflow: hidden; }
+     #screen-share-video { width: 100%; height: 100%; object-fit: contain; display: block; }
+     #screen-annotate-canvas {
+         position: absolute; inset: 0; width: 100%; height: 100%;
+         cursor: crosshair; z-index: 2; touch-action: none;
+     }
+
+    
+    
+    
+    
     </style>
 
 </head>
@@ -236,6 +258,8 @@
 
         <button id="hands-alert-btn" class="admin-only" onclick="openGuestsMenu()">✋ 0 mâini ridicate</button>
         <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
+        <button id="btn-share-screen" onclick="toggleScreenShare()" style="background:#0284c7; color:white; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">🖥️ Partajează Ecran</button>
+
         <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
         <button class="danger" id="hangup-btn" style="display:none; padding: 4px 8px; font-size: 11px; border: none; border-radius: 5px; cursor: pointer;" onclick="endCall()">Închide</button>
         <span id="status">Se pregătește...</span>
@@ -296,6 +320,22 @@
             <canvas id="board"></canvas>
         </div>
     </div>
+ <!-- FEREASTRĂ PARTAJARE ECRAN + ADNOTARE LIVE -->
+ <div id="screen-share-box">
+     <div id="screen-share-banner">
+         <span id="screen-share-title">🖥️ Ecran partajat (Poți desena direct peste el!)</span>
+         <div style="display:flex; gap:6px;">
+             <button onclick="clearScreenAnnotations()" style="background:#334155; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">🧹 Șterge desenul</button>
+             <button id="btn-stop-share" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">⏹ Oprește partajarea</button>
+         </div>
+     </div>
+     <div id="screen-share-stage">
+         <video id="screen-share-video" autoplay playsinline></video>
+         <canvas id="screen-annotate-canvas" width="1600" height="900"></canvas>
+     </div>
+ </div>
+
+    
 
     <!-- VIDEO PANEL -->
 <!-- BANDA PARTICIPANȚI SECUNDARI (SUS DREAPTA) -->
@@ -1268,6 +1308,19 @@
                     updateVideoLayout();
                     return;
                 }
+
+                if (data.type === 'screen_draw') { 
+                    drawScreenAnnLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+                    return; 
+                } 
+                if (data.type === 'screen_clear') { 
+                    clearScreenAnnotations(false); 
+                    return; 
+                } 
+                if (data.type === 'screen_state') { 
+                    screenBox.style.display = data.active ? 'flex' : 'none'; 
+                    return; 
+                }
 if (data.type === 'mic_perm') {
     canGuestSpeak = data.canSpeak;
     isMicOn = data.canSpeak;
@@ -1727,7 +1780,90 @@ updateConnectionStatusUI();
 
              renderSlackSidebar();
         if (!chatSoundEnabled && document.getElementById('chat-sound-btn')) document.getElementById('chat-sound-btn').innerText = '🔕';
+        let screenStream = null;
+        const screenBox = document.getElementById('screen-share-box');
+        const screenVid = document.getElementById('screen-share-video');
+        const annCanvas = document.getElementById('screen-annotate-canvas');
+        const annCtx = annCanvas ? annCanvas.getContext('2d') : null;
+        let isAnnDrawing = false, annLastX = 0, annLastY = 0;
 
+        if (annCanvas && annCtx) {
+            annCtx.lineCap = 'round';
+            annCtx.lineJoin = 'round';
+            annCanvas.addEventListener('pointerdown', (e) => {
+                if (!isAdmin && !canGuestDraw) return;
+                isAnnDrawing = true;
+                const r = annCanvas.getBoundingClientRect();
+                annLastX = (e.clientX - r.left) * (1600 / r.width);
+                annLastY = (e.clientY - r.top) * (900 / r.height);
+            });
+            annCanvas.addEventListener('pointermove', (e) => {
+                if (!isAnnDrawing) return;
+                const r = annCanvas.getBoundingClientRect();
+                const x = (e.clientX - r.left) * (1600 / r.width);
+                const y = (e.clientY - r.top) * (900 / r.height);
+                const sz = parseInt(document.getElementById('size-slider').value) * 1.5;
+                drawScreenAnnLine(annLastX, annLastY, x, y, currentColor, sz, true);
+                annLastX = x; annLastY = y;
+            });
+            annCanvas.addEventListener('pointerup', () => { isAnnDrawing = false; });
+            annCanvas.addEventListener('pointerleave', () => { isAnnDrawing = false; });
+        }
+
+        function drawScreenAnnLine(x0, y0, x1, y1, color, size, emit) {
+            if (!annCtx) return;
+            annCtx.strokeStyle = color;
+            annCtx.lineWidth = size;
+            annCtx.beginPath();
+            annCtx.moveTo(x0, y0);
+            annCtx.lineTo(x1, y1);
+            annCtx.stroke();
+            if (emit && conn && conn.open) conn.send({ type: 'screen_draw', x0, y0, x1, y1, color, size });
+        }
+
+        function clearScreenAnnotations(emit = true) {
+            if (annCtx) annCtx.clearRect(0, 0, 1600, 900);
+            if (emit && conn && conn.open) conn.send({ type: 'screen_clear' });
+        }
+
+        async function toggleScreenShare() {
+            if (screenStream) { stopScreenShare(); return; }
+            try {
+                screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                screenVid.srcObject = screenStream;
+                screenVid.muted = true;
+                screenBox.style.display = 'flex';
+                clearScreenAnnotations(false);
+                document.getElementById('btn-share-screen').innerText = '⏹ Oprește Ecran';
+                document.getElementById('btn-share-screen').style.background = '#dc2626';
+
+                const track = screenStream.getVideoTracks()[0];
+                if (track) track.onended = () => stopScreenShare();
+
+                if (peer) {
+                    connections.forEach((c, pid) => {
+                        peer.call(pid, screenStream, { metadata: { screen: true } });
+                    });
+                }
+                conn.send({ type: 'screen_state', active: true });
+            } catch (err) { console.log('Partajare anulată:', err); }
+        }
+
+        function stopScreenShare() {
+            if (screenStream) {
+                screenStream.getTracks().forEach(t => t.stop());
+                screenStream = null;
+            }
+            screenVid.srcObject = null;
+            screenBox.style.display = 'none';
+            const btn = document.getElementById('btn-share-screen');
+            if (btn) { btn.innerText = '🖥️ Partajează Ecran'; btn.style.background = '#0284c7'; }
+            conn.send({ type: 'screen_state', active: false });
+        }
+
+
+
+     
     </script>
 </body>
 </html>
