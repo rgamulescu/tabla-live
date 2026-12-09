@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v11.5</title>
+<title>Tablă Interactivă Live Pro v11.6</title>
+
 
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
@@ -155,63 +156,84 @@
 #screen-share-box { position: absolute; inset: 12px; background: #0f172a; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); display: none; flex-direction: column; overflow: hidden; z-index: 28; border: 2px solid #2563eb; }
 #screen-share-banner { background: #2563eb; color: white; padding: 6px 12px; font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
 #screen-share-video { width: 100%; flex: 1; object-fit: contain; background: #000; }
-.menu-group { position: relative !important; }
-.menu-group > .dropdown-content { display: none; position: absolute; top: 36px; left: 0; z-index: 9999 !important; }
-.menu-group.open > .dropdown-content { display: flex !important; }
+        /* 1. Deblochează meniurile Fișier, Editare, Pagină */
+        #menubar {
+            position: fixed !important;
+            top: 0 !important; left: 0 !important; right: 0 !important;
+            overflow: visible !important;
+            overflow-x: visible !important;
+            overflow-y: visible !important;
+            z-index: 99999 !important;
+        }
+        .menu-group { position: relative !important; }
+        .menu-group > .dropdown-content { display: none; position: absolute; top: 36px; left: 0; z-index: 999999 !important; }
+        .menu-group.open > .dropdown-content {
+            display: flex !important;
+            z-index: 999999 !important;
+        }
+
+        /* 2. Panou Slide-uri & Buton X roșu pe fiecare slide (inclusiv Slide 1) */
         #slides-panel { left: 10px !important; top: 52px !important; width: 128px !important; z-index: 42 !important; }
         #slides-panel.hidden { display: none !important; }
-        #top-bar, #left-dock, #show-dock-btn { left: 146px !important; top: 52px !important; z-index: 42 !important; transition: left 0.15s ease; }
+        .slide-item { position: relative !important; }
+        .slide-del-btn { z-index: 25 !important; pointer-events: auto !important; }
+
+        /* 3. Trusa de unelte (fără !important pe left/top ca să o poți muta cu ✥) */
+        #top-bar, #left-dock, #show-dock-btn { left: 146px; top: 52px; z-index: 42 !important; }
         #top-bar.hidden, #left-dock.hidden { display: none !important; }
         body.slides-collapsed #top-bar,
         body.slides-collapsed #left-dock,
-        body.slides-collapsed #show-dock-btn { left: 68px !important; }
-     #chat-box, #chat-panel {
-         left: auto !important;
-         right: 14px !important;
-         top: 52px !important;
-         bottom: auto !important;
-         width: 310px !important;
-         max-height: calc(100vh - 225px) !important;
-         display: flex !important;
-         flex-direction: column !important;
-         z-index: 45 !important;
-         transition: all 0.15s ease;
-     }
-     #chat-messages {
-         flex: 1 !important;
-         min-height: 240px !important;
-         max-height: calc(100vh - 335px) !important;
-         overflow-y: auto !important;
-     }
-     #chat-box.minimized, #chat-panel.minimized,
-     #chat-box.collapsed, #chat-panel.collapsed {
-         width: auto !important;
-         max-height: none !important;
-     }
-     #chat-box.minimized > *:not(#chat-header),
-     #chat-panel.minimized > *:not(#chat-header),
-     #chat-box.collapsed > *:not(#chat-header),
-     #chat-panel.collapsed > *:not(#chat-header) {
-         display: none !important;
-     }
+        body.slides-collapsed #show-dock-btn { left: 68px; }
 
-      #chat-box, #chat-panel {
-         left: auto !important;
-         right: 14px !important;
-         top: 52px !important;
-         bottom: auto !important;
-         width: 375px !important;
-         height: calc(100vh - 235px) !important;
-         max-height: 520px !important;
-         display: flex !important;
-         flex-direction: column !important;
-         background: white !important;
-         border: 1px solid #cbd5e1 !important;
-         border-radius: 10px !important;
-         box-shadow: 0 10px 28px rgba(0,0,0,0.18) !important;
-         z-index: 45 !important;
-         overflow: hidden !important;
-     }
+        /* 4. Chat stil Slack (2 coloane) & Flash Roșu-Galben */
+        #chat-box, #chat-panel {
+            left: auto !important;
+            right: 14px !important;
+            top: 52px !important;
+            bottom: auto !important;
+            width: 375px !important;
+            height: calc(100vh - 235px) !important;
+            max-height: 520px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background: white !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 10px !important;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.18) !important;
+            z-index: 45 !important;
+            overflow: hidden !important;
+        }
+        #chat-header {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            white-space: nowrap !important;
+            padding: 8px 12px !important;
+            cursor: pointer !important;
+        }
+        @keyframes chatFlashRedYellow {
+            0%, 100% { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 0 14px rgba(220,38,38,0.85); }
+            50% { background: #facc15 !important; color: #1e293b !important; box-shadow: 0 0 14px rgba(250,204,21,0.9); }
+        }
+        #chat-header.has-unread,
+        #chat-panel.has-unread #chat-header,
+        .slack-ch-btn.has-unread {
+            animation: chatFlashRedYellow 0.85s infinite !important;
+            font-weight: 800 !important;
+        }
+        .slack-dot-alert {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #facc15;
+            box-shadow: 0 0 6px #facc15;
+            margin-right: 5px;
+            flex-shrink: 0;
+        }
+
      #slack-layout {
          display: flex;
          flex: 1 1 auto;
@@ -813,8 +835,8 @@ document.addEventListener('pointerdown', (e) => {
         let redoStack = [];
 
 
-        function deleteSlideAt(idx) {
-            if (!isAdmin || slides.length <= 1) return;
+         function deleteSlideAt(idx) {
+            if (!isAdmin || idx === undefined || idx === null || idx < 0 || slides.length <= 1) return;
             saveCurrentCanvasToSlide();
 
             const removedSlide = slides.at(idx);
@@ -828,6 +850,7 @@ document.addEventListener('pointerdown', (e) => {
             switchSlide(currentSlideIndex, false);
             if (conn && conn.open) conn.send({ type: 'delete_slide', index: idx });
         }
+
 
         function undoAction(emit) {
             if (emit && !isAdmin && !canGuestDraw) return;
@@ -2382,9 +2405,6 @@ document.addEventListener('pointerdown', (e) => {
 
 
 
-     function appendChatMessage(sender, text, isPrivate = false, isIncoming = false) {
-        pushMessageToThread('all', sender, text, isPrivate, isIncoming);
-    }
 
 
         function updateChatUnreadBadge() {
