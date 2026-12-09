@@ -664,13 +664,30 @@
         const guestLockBanner = document.getElementById('guest-lock-banner');
 
              /* MENIURI DERULANTE, TRUSĂ STÂNGA & ZOOM */
-// 1. Repară deschiderea meniurilor Fișier, Editare, Pagină
-        function toggleMenu(btn) {
-            if (!btn || !btn.parentElement) return;
-            const group = btn.parentElement;
-            const wasOpen = group.classList.contains('open');
-            document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-            if (!wasOpen) group.classList.add('open');
+  // 1. Repară definitiv meniurile Fișier, Editare, Pagină (oprește închiderea instantanee la click)
+        document.querySelectorAll('.menu-trigger').forEach(btn => {
+            btn.onclick = function(e) {
+                e.stopPropagation();
+                const group = this.parentElement;
+                const wasOpen = group.classList.contains('open');
+                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+                if (!wasOpen) group.classList.add('open');
+            };
+        });
+
+     // 2. Previne saltul în centrul ecranului la selectarea Radierei
+        const origSetTool = typeof setTool === 'function' ? setTool : null;
+        if (origSetTool) {
+            window.setTool = function(t) {
+                const prevX = lastX, prevY = lastY;
+                origSetTool(t);
+                lastX = prevX;
+                lastY = prevY;
+                const ec = document.getElementById('eraser-cursor');
+                if (ec && t === 'eraser') {
+                    ec.style.display = 'none';
+                }
+            };
         }
      
 function closeMenus() {
@@ -904,7 +921,7 @@ document.addEventListener('pointerdown', (e) => {
 
 
 // 2. Varianta simplă și sigură pentru ștergerea oricărui slide (inclusiv primul)
-        function deleteSlideAt(idx) {
+    function deleteSlideAt(idx) {
             const index = Number(idx);
             if (!isAdmin || Number.isNaN(index) || index < 0 || index >= slides.length || slides.length <= 1) return;
 
@@ -919,12 +936,7 @@ document.addEventListener('pointerdown', (e) => {
             switchSlide(currentSlideIndex, false);
             if (conn && conn.open) conn.send({ type: 'delete_slide', index: index });
         }
-
-        // 3. Oprește saltul paginii/cursorului la apăsarea pe Radieră
-        document.querySelectorAll('.dock-btn, .tool-icon').forEach(btn => {
-            btn.addEventListener('mousedown', (e) => e.preventDefault());
-        });
-
+        renderSlidesUI();
 
         function undoAction(emit) {
             if (emit && !isAdmin && !canGuestDraw) return;
@@ -1039,19 +1051,28 @@ document.addEventListener('pointerdown', (e) => {
             if (emit && conn && conn.open) conn.send({ type: 'switch_slide', index: index });
         }
 
-           function renderSlidesUI() {
+
+// 3. Șterge exact slide-ul pe care dai click (fără decalare de index)
+        function renderSlidesUI() {
             const list = document.getElementById('slides-list');
+            if (!list) return;
             list.innerHTML = '';
             slides.forEach((s, idx) => {
                 const item = document.createElement('div');
                 item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
-                item.onclick = () => switchSlide(idx, true);
+                item.onclick = (e) => {
+                    if (e.target && e.target.closest('.slide-del-btn')) return;
+                    switchSlide(idx, true);
+                };
 
                 if (typeof isAdmin !== 'undefined' && isAdmin && slides.length > 1) {
                     const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
                     delBtn.className = 'slide-del-btn';
                     delBtn.innerText = '✕';
-                    delBtn.title = 'Șterge acest slide';
+                    delBtn.title = 'Șterge Slide ' + (idx + 1);
+                    delBtn.onpointerdown = (e) => { e.stopPropagation(); };
+                    delBtn.onmousedown = (e) => { e.stopPropagation(); };
                     delBtn.onclick = (e) => {
                         e.stopPropagation();
                         deleteSlideAt(idx);
@@ -1059,17 +1080,18 @@ document.addEventListener('pointerdown', (e) => {
                     item.appendChild(delBtn);
                 }
 
-
                 const thumb = document.createElement('img');
                 thumb.className = 'slide-thumb';
                 if (s.drawing) thumb.src = s.drawing;
                 item.appendChild(thumb);
+
                 const label = document.createElement('span');
                 label.innerText = 'Slide ' + (idx + 1);
                 item.appendChild(label);
                 list.appendChild(item);
             });
         }
+     
 
         renderSlidesUI();
 
