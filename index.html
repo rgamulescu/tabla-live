@@ -150,19 +150,19 @@
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
-    <div class="menu-group admin-only">
-    <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
-
-
+         <div class="menu-group">
+            <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
             <div class="dropdown-content">
-                <button class="drop-item admin-only" onclick="createNewSlide(); ">➕ Slide nou</button>
-                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); ">🖼️ Încarcă imagine pe tablă</button>
+                <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
+                <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="saveCurrentSlidePNG(); ">💾 Salvează PNG (Slide curent)</button>
-                <button class="drop-item" onclick="saveAllSlidesPNG(); ">📚 Salvează PNG (Toate slide-urile)</button>
+                <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
+                <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
                 <div class="drop-sep admin-only"></div>
-<button id="btn-rec-video" class="drop-item admin-only" onclick="toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
-<button id="btn-rec-audio" class="drop-item admin-only" onclick="toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
+                <button id="btn-rec-video" class="drop-item admin-only" onclick="toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
+                <button id="btn-rec-audio" class="drop-item admin-only" onclick="toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
+            </div>
+        </div>
 
             </div>
         </div>
@@ -193,10 +193,10 @@
             <div class="dropdown-content">
                 <button class="drop-item" onclick="changeZoom(0.15)">➕ Zoom In (+)</button>
                 <button class="drop-item" onclick="changeZoom(-0.15)">➖ Zoom Out (-)</button>
-                                <button class="drop-item" onclick="resetZoom(); closeMenus()">🎯 Reset Zoom (100%)</button>
+                                <button class="drop-item" onclick="resetZoom(); ">🎯 Reset Zoom (100%)</button>
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="toggleSlidesPanel(); closeMenus()">📑 Arată / Ascunde Slide-uri</button>
-                <button class="drop-item" onclick="toggleLeftDock(); closeMenus()">🧰 Arată / Ascunde Trusă unelte</button>
+                <button class="drop-item" onclick="toggleSlidesPanel(); ">📑 Arată / Ascunde Slide-uri</button>
+                <button class="drop-item" onclick="toggleLeftDock(); ">🧰 Arată / Ascunde Trusă unelte</button>
             </div>
         </div>
 
@@ -211,11 +211,11 @@
                 </div>
 
                 <div class="drop-sep"></div>
-                <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
-                <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
-                <button class="drop-item" onclick="sendSMS(); closeMenus()">📱 Trimite prin SMS</button>
-                <button class="drop-item" onclick="copyInviteLink(); closeMenus()">📋 Copiază Link Invitație</button>
-                <button class="drop-item" onclick="spawnDummyGuests(); closeMenus()">🤖 Simulează 3 Dummy (Test UI)</button>
+                <button class="drop-item" onclick="sendWhatsApp(); ">💬 Trimite pe WhatsApp</button>
+                <button class="drop-item" onclick="sendEmail(); ">✉️ Trimite pe Email</button>
+                <button class="drop-item" onclick="sendSMS(); ">📱 Trimite prin SMS</button>
+                <button class="drop-item" onclick="copyInviteLink(); ">📋 Copiază Link Invitație</button>
+                <button class="drop-item" onclick="spawnDummyGuests(); ">🤖 Simulează 3 Dummy (Test UI)</button>
             </div>
         </div>
 
@@ -354,14 +354,16 @@
             closeMenus();
             if (!wasOpen) group.classList.add('open');
         }
-        function closeMenus() {
+        
+     function closeMenus() {
             document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
         }
-         document.addEventListener('click', (e) => {
+        document.addEventListener('click', (e) => {
             if (!e.target.isConnected) return;
             if (e.target.closest('#guests-control-list')) return;
             if (!e.target.closest('.menu-group')) closeMenus();
         });
+
 
 
 
