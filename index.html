@@ -140,6 +140,9 @@
 #screen-share-box { position: absolute; inset: 12px; background: #0f172a; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); display: none; flex-direction: column; overflow: hidden; z-index: 28; border: 2px solid #2563eb; }
 #screen-share-banner { background: #2563eb; color: white; padding: 6px 12px; font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
 #screen-share-video { width: 100%; flex: 1; object-fit: contain; background: #000; }
+.menu-group { position: relative !important; }
+.menu-group > .dropdown-content { display: none; position: absolute; top: 36px; left: 0; z-index: 9999 !important; }
+.menu-group.open > .dropdown-content { display: flex !important; }
 
         
     </style>
@@ -346,21 +349,23 @@
         const guestLockBanner = document.getElementById('guest-lock-banner');
 
              /* MENIURI DERULANTE, TRUSĂ STÂNGA & ZOOM */
-        function toggleMenu(btn) {
-            const group = btn.parentElement;
-            const wasOpen = group.classList.contains('open');
-            closeMenus();
-            if (!wasOpen) group.classList.add('open');
-        }
-        
-     function closeMenus() {
-            document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
-        }
-        document.addEventListener('click', (e) => {
-            if (!e.target.isConnected) return;
-            if (e.target.closest('#guests-control-list')) return;
-            if (!e.target.closest('.menu-group')) closeMenus();
-        });
+ function toggleMenu(btn) {
+    const group = btn.parentElement;
+    const wasOpen = group.classList.contains('open');
+    closeMenus();
+    if (!wasOpen) {
+        group.classList.add('open');
+        const drop = group.querySelector('.dropdown-content');
+        if (drop) drop.style.display = 'flex';
+    }
+}
+function closeMenus() {
+    document.querySelectorAll('.menu-group').forEach(g => {
+        g.classList.remove('open');
+        const drop = g.querySelector('.dropdown-content');
+        if (drop) drop.style.display = '';
+    });
+}
 
 
 
