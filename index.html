@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v11.4</title>
+<title>Tablă Interactivă Live Pro v11.5</title>
+
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -322,9 +323,15 @@
      #chat-header.has-unread {
          animation: chatPulseRed 0.9s infinite !important;
      }
-
         .slide-item { position: relative !important; }
 
+        #chat-header.has-unread,
+        #chat-panel.has-unread #chat-header,
+        .slack-ch-btn.has-unread {
+            animation: chatPulseRed 0.85s infinite !important;
+        }
+
+        
         
     </style>
 </head>
@@ -518,10 +525,14 @@
 
 <!-- PANOU CHAT STIL SLACK (GRUP + MESAJE DIRECTE) -->
 <div id="chat-panel" class="minimized">
-    <div id="chat-header" onclick="toggleChatPanel()">
-        <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
-        <span id="chat-toggle-icon">▸</span>
-    </div>
+ <div id="chat-header" onclick="toggleChatPanel()">
+     <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#ef4444; padding:1px 6px; border-radius:10px; font-size:10px;">Nou</span></span>
+     <span style="display:flex; align-items:center; gap:8px;">
+         <button id="chat-sound-btn" onclick="event.stopPropagation(); toggleChatSound()" title="Sunet notificări chat: PORNIT" style="background:transparent; border:none; color:inherit; font-size:13px; cursor:pointer; padding:0;">🔔</button>
+         <span id="chat-toggle-icon">▸</span>
+     </span>
+ </div>
+
     <div id="slack-layout">
         <div id="slack-sidebar">
             <div class="slack-section-title">Canale</div>
@@ -2209,7 +2220,7 @@ document.addEventListener('pointerdown', (e) => {
             const btnAll = document.getElementById('slack-btn-all');
             if (!dmList) return;
 
-            if (btnAll) btnAll.classList.toggle('active', activeChatChannel === 'all');
+            if (btnAll) { btnAll.classList.toggle('active', activeChatChannel === 'all'); btnAll.classList.toggle('has-unread', (channelUnread.all || 0) > 0); }
             if (badgeAll) {
                 const uAll = channelUnread.all || 0;
                 badgeAll.style.display = uAll > 0 ? 'inline-block' : 'none';
@@ -2220,7 +2231,8 @@ document.addEventListener('pointerdown', (e) => {
 
             if (!isAdmin) {
                 const btn = document.createElement('button');
-                btn.className = 'slack-ch-btn' + (activeChatChannel === 'admin' ? ' active' : '');
+                        btn.className = 'slack-ch-btn' + (activeChatChannel === pid ? ' active' : '') + (u > 0 ? ' has-unread' : '');
+
                 btn.onclick = () => switchChatChannel('admin');
                 const u = channelUnread.admin || 0;
                 btn.innerHTML = `<span class="slack-ch-name">👑 Admin</span>` +
@@ -2278,7 +2290,20 @@ document.addEventListener('pointerdown', (e) => {
             box.scrollTop = box.scrollHeight;
         }
 
+        let chatSoundEnabled = localStorage.getItem('chatSoundEnabled') !== 'false';
+
+        function toggleChatSound() {
+            chatSoundEnabled = !chatSoundEnabled;
+            localStorage.setItem('chatSoundEnabled', chatSoundEnabled);
+            const btn = document.getElementById('chat-sound-btn');
+            if (btn) {
+                btn.innerText = chatSoundEnabled ? '🔔' : '🔕';
+                btn.title = 'Sunet notificări chat: ' + (chatSoundEnabled ? 'PORNIT' : 'OPRIT');
+            }
+        }
+
         function playChatNotificationSound() {
+            if (!chatSoundEnabled) return;
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
@@ -2296,6 +2321,8 @@ document.addEventListener('pointerdown', (e) => {
                 osc.stop(ctxAudio.currentTime + 0.25);
             } catch (e) {}
         }
+
+     
 
         function pushMessageToThread(chId, sender, text, isPrivate, isIncoming = false) {
             if (!chatThreads[chId]) chatThreads[chId] = [];
@@ -2319,7 +2346,7 @@ document.addEventListener('pointerdown', (e) => {
         }
 
 
-             function appendChatMessage(sender, text, isPrivate = false, isIncoming = true) {
+        function appendChatMessage(sender, text, isPrivate = false, isIncoming = true) {
             if (isPrivate) {
                 let targetId = 'admin';
                 if (isAdmin) {
@@ -2327,11 +2354,32 @@ document.addEventListener('pointerdown', (e) => {
                         if (name === sender) { targetId = pid; break; }
                     }
                 }
-                pushMessageToThread(targetId, sender, text, true, isIncoming);
+                pushMessageToThread(targetId, sender, text, true, true);
             } else {
-                pushMessageToThread('all', sender, text, false, isIncoming);
+                pushMessageToThread('all', sender, text, false, true);
             }
         }
+
+        function updateChatUnreadBadge() {
+            const badge = document.getElementById('chat-unread');
+            const header = document.getElementById('chat-header');
+            const panel = document.getElementById('chat-panel');
+            if (!badge || !header || !panel) return;
+
+            const totalUnread = Object.values(channelUnread).reduce((a, b) => a + b, 0);
+
+            if (totalUnread > 0) {
+                badge.style.display = 'inline-block';
+                badge.innerText = totalUnread + (totalUnread === 1 ? ' nou' : ' noi');
+                header.classList.add('has-unread');
+                panel.classList.add('has-unread');
+            } else {
+                badge.style.display = 'none';
+                header.classList.remove('has-unread');
+                panel.classList.remove('has-unread');
+            }
+        }
+
 
 
      function appendChatMessage(sender, text, isPrivate = false, isIncoming = false) {
@@ -3096,10 +3144,18 @@ updateVideoLayout();
             };
             document.head.appendChild(s);
         });
-
+        renderSlackSidebar();
+        if (!chatSoundEnabled) {
+            const soundBtn = document.getElementById('chat-sound-btn');
+            if (soundBtn) {
+                soundBtn.innerText = '🔕';
+                soundBtn.title = 'Sunet notificări chat: OPRIT';
+            }
+        }
     </script>
 </body>
 </html>
+
 
 
 
