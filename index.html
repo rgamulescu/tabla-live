@@ -838,22 +838,28 @@ document.addEventListener('pointerdown', (e) => {
     
         let redoStack = [];
 
+     function deleteSlideAt(idx) {
+         const index = Number(idx);
+         if (!isAdmin || Number.isNaN(index) || index < 0 || index >= slides.length || slides.length <= 1) return;
 
-         function deleteSlideAt(idx) {
-            if (!isAdmin || idx === undefined || idx === null || idx < 0 || slides.length <= 1) return;
-            saveCurrentCanvasToSlide();
+         if (index !== currentSlideIndex) {
+             saveCurrentCanvasToSlide();
+         } else {
+             slides[index].drawing = canvas.toDataURL();
+         }
 
-            const removedSlide = slides.at(idx);
-            deletedSlidesUndo.push({ index: idx, slide: removedSlide });
-            deletedSlidesRedo = [];
+         const removedSlide = slides[index];
+         deletedSlidesUndo.push({ index: index, slide: removedSlide });
+         deletedSlidesRedo = [];
 
-            slides.splice(idx, 1);
-            if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
-            else if (currentSlideIndex > idx) currentSlideIndex--;
+         slides.splice(index, 1);
+         if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
+         else if (currentSlideIndex > index) currentSlideIndex--;
 
-            switchSlide(currentSlideIndex, false);
-            if (conn && conn.open) conn.send({ type: 'delete_slide', index: idx });
-        }
+         switchSlide(currentSlideIndex, false);
+         if (conn && conn.open) conn.send({ type: 'delete_slide', index: index });
+     }
+
 
 
         function undoAction(emit) {
