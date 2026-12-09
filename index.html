@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.1</title>
+<title>Tablă Interactivă Live Pro v10.2</title>
+
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -29,7 +30,7 @@
             box-shadow: 0 10px 25px rgba(0,0,0,0.2); border: 1px solid #cbd5e1;
             padding: 6px; z-index: 60; flex-direction: column; gap: 3px;
         }
-        .menu-group.open .dropdown-content { display: flex; }
+        ..open .dropdown-content { display: flex; }
         .drop-item {
             background: transparent; color: #1e293b; border: none; text-align: left;
             padding: 7px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;
@@ -150,7 +151,8 @@
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
     <div class="menu-group admin-only">
-    <button class="menu-trigger" onclick="toggleMenu(this)">👥 Sesiune & Invitații ▾</button>
+    <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
+
 
             <div class="dropdown-content">
                 <button class="drop-item admin-only" onclick="createNewSlide(); ">➕ Slide nou</button>
@@ -1060,32 +1062,70 @@
             }
         }
 
+        function toggleAllHands(checked) {
+            if (!isAdmin) return;
+            if (!checked) lowerAllHands();
+        }
+
+        function toggleAllMics(checked) {
+            if (!isAdmin) return;
+            connections.forEach((c, id) => {
+                if (checked) {
+                    allowedSpeakers.add(id);
+                    raisedHands.delete(id);
+                } else {
+                    allowedSpeakers.delete(id);
+                }
+                if (c && c.open) {
+                    c.send({ type: 'mic_perm', canSpeak: checked });
+                    if (checked) c.send({ type: 'lower_hand' });
+                }
+            });
+            renderGuestsControlUI();
+            updateVideoLayout();
+        }
+
+        function toggleAllCameras(checked) {
+            if (!isAdmin) return;
+            if (checked) enableAllGuestCameras();
+            else disableAllGuestCameras();
+        }
+
         function renderGuestsControlUI() {
             if (!isAdmin) return;
             const list = document.getElementById('guests-control-list');
             if (!list) return;
             if (connections.size === 0) {
                 list.innerHTML = '<span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>';
+                updateHandsAlertUI();
+                updateAdminChatTargets();
                 return;
             }
+
             list.innerHTML = '';
-if (connections.size > 0) {
-    const camRow = document.createElement('div');
-    camRow.style.cssText = 'display:flex; gap:4px; margin-bottom:4px;';
-    camRow.innerHTML =
-        '<button onclick="enableAllGuestCameras()" style="flex:1; padding:4px; background:#16a34a; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">📷 Pornește toate</button>' +
-        '<button onclick="disableAllGuestCameras()" style="flex:1; padding:4px; background:#475569; color:white; border:none; border-radius:5px; font-size:11px; font-weight:600; cursor:pointer;">🚫 Oprește toate</button>';
-    list.appendChild(camRow);
-}
 
+            const allHandsUp = raisedHands.size > 0;
+            const allMicsOn = connections.size > 0 && allowedSpeakers.size === connections.size;
+            const allCamsOn = connections.size > 0 && allowedCameras.size === connections.size;
 
-            if (raisedHands.size > 1) {
-    const clearAllBtn = document.createElement('button');
-    clearAllBtn.innerText = '✋ Coboară toate mâinile (' + raisedHands.size + ')';
-    clearAllBtn.style.cssText = 'width:100%; padding:4px; margin-bottom:4px; background:#f59e0b; color:#1e293b; border:none; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;';
-    clearAllBtn.onclick = lowerAllHands;
-    list.appendChild(clearAllBtn);
-}
+            const headerRow = document.createElement('div');
+            headerRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:4px 8px; background:#e2e8f0; border-radius:6px; font-size:11px; font-weight:700; color:#334155; margin-bottom:2px;';
+            headerRow.innerHTML =
+                '<span style="display:flex; align-items:center; gap:5px;">' +
+                    '<input type="checkbox" ' + (allHandsUp ? 'checked' : '') + ' onchange="toggleAllHands(this.checked)" title="Debifează pentru a coborî toate mâinile" style="cursor:pointer;"> ✋ Participant' +
+                '</span>' +
+                '<div style="display:flex; align-items:center; gap:6px;">' +
+                    '<span style="width:24px; text-align:center;" title="Redenumește">🏷️</span>' +
+                    '<label style="width:26px; display:flex; flex-direction:column; align-items:center; cursor:pointer; font-size:10px;" title="Bifează/Debifează toate microfoanele">' +
+                        '<input type="checkbox" ' + (allMicsOn ? 'checked' : '') + ' onchange="toggleAllMics(this.checked)" style="cursor:pointer;">🎤' +
+                    '</label>' +
+                    '<label style="width:26px; display:flex; flex-direction:column; align-items:center; cursor:pointer; font-size:10px;" title="Bifează/Debifează toate camerele">' +
+                        '<input type="checkbox" ' + (allCamsOn ? 'checked' : '') + ' onchange="toggleAllCameras(this.checked)" style="cursor:pointer;">📷' +
+                    '</label>' +
+                    '<span style="width:26px; text-align:center;" title="Creion">✏️</span>' +
+                    '<span style="width:26px; text-align:center;" title="Scoate">🚪</span>' +
+                '</div>';
+            list.appendChild(headerRow);
 
             let idx = 1;
             connections.forEach((c, id) => {
@@ -1097,24 +1137,24 @@ if (connections.size > 0) {
                 const camAllowed = allowedCameras.has(id);
                 const hasHand = raisedHands.has(id);
 
-                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge" onclick="lowerGuestHand(\'' + id + '\')" title="Click pentru a coborî mâna" style="cursor:pointer;">✋ ✕</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
-
-                    '<div style="display:flex; gap:3px;">' +
-                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
-                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
-                    '<button onclick="toggleGuestCam(\'' + id + '\')" title="Permite/Oprește camera" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (camAllowed ? '#16a34a' : '#64748b') + '; color:white;">' + (camAllowed ? '📷' : '🚫') + '</button>' +
-
-                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
-                    '<button onclick="kickGuest(\'' + id + '\')" title="Scoate din sesiune" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
-
+                row.innerHTML = '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px;">' +
+                    (hasHand ? '<span class="hand-badge" onclick="lowerGuestHand(\'' + id + '\')" title="Click pentru a coborî mâna" style="cursor:pointer;">✋ ✕</span> ' : '👤 ') +
+                    '<b>' + name + '</b></span>' +
+                    '<div style="display:flex; gap:4px; align-items:center;">' +
+                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="width:24px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
+                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
+                    '<button onclick="toggleGuestCam(\'' + id + '\')" title="Permite/Oprește camera" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (camAllowed ? '#16a34a' : '#64748b') + '; color:white;">' + (camAllowed ? '📷' : '🚫') + '</button>' +
+                    '<button onclick="setActiveDrawer(\'' + id + '\')" title="Acordă creionul" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️' : '✏️') + '</button>' +
+                    '<button onclick="kickGuest(\'' + id + '\')" title="Scoate din sesiune" style="width:26px; padding:3px 0; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
                     '</div>';
                 list.appendChild(row);
                 idx++;
             });
+
             updateHandsAlertUI();
             updateAdminChatTargets();
-
         }
+
 
         function lowerGuestHand(peerId) {
             if (!isAdmin) return;
