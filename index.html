@@ -3,11 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Tablă Interactivă Live Pro v10.0</title>
-
-
-
-
+<title>Tablă Interactivă Live Pro v10.1</title>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -162,6 +158,10 @@
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="saveCurrentSlidePNG(); ">💾 Salvează PNG (Slide curent)</button>
                 <button class="drop-item" onclick="saveAllSlidesPNG(); ">📚 Salvează PNG (Toate slide-urile)</button>
+                <div class="drop-sep admin-only"></div>
+<button id="btn-rec-video" class="drop-item admin-only" onclick="toggleRecording('video'); closeMenus()">🔴 Înregistrează Lecția (Video + Audio)</button>
+<button id="btn-rec-audio" class="drop-item admin-only" onclick="toggleRecording('audio'); closeMenus()">🎙️ Înregistrează Doar Sunet (Audio)</button>
+
             </div>
         </div>
 
@@ -222,6 +222,8 @@
 
         <button id="hands-alert-btn" class="admin-only" onclick="openGuestsMenu()">✋ 0 mâini ridicate</button>
         <button id="btn-raise-hand" onclick="toggleRaiseHand()" style="display:none; background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer;">✋ Ridică mâna</button>
+        <button id="rec-indicator" onclick="stopRecording()" style="display:none; background:#dc2626; color:white; border:none; padding:4px 9px; border-radius:5px; font-size:11px; font-weight:800; cursor:pointer; animation: pulse 1s infinite;">🔴 REC 00:00 (Stop)</button>
+
         <span id="zoom-badge" style="font-size: 11px; background: #334155; padding: 3px 7px; border-radius: 4px; color: #cbd5e1;">100%</span>
         <button class="danger" id="hangup-btn" style="display:none; padding: 4px 8px; font-size: 11px; border: none; border-radius: 5px; cursor: pointer;" onclick="endCall()">Închide</button>
         <span id="status">Se pregătește...</span>
@@ -1770,6 +1772,133 @@ updateVideoLayout();
             });
         }
 
+        /* ==========================================
+           ÎNREGISTRARE SESIUNE (VIDEO + AUDIO / DOAR AUDIO)
+           ========================================== */
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let recTimerInterval = null;
+        let recSeconds = 0;
+        let recCompositeInterval = null;
+        let recAudioCtx = null;
+
+        function formatRecTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return m + ':' + s;
+        }
+
+        async function toggleRecording(mode) {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                stopRecording();
+                return;
+            }
+            if (!isAdmin) return;
+
+            await startLocalMedia();
+            recordedChunks = [];
+
+            recAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const destAudio = recAudioCtx.createMediaStreamDestination();
+
+            if (localStream && localStream.getAudioTracks().length > 0) {
+                recAudioCtx.createMediaStreamSource(localStream).connect(destAudio);
+            }
+            remoteStreams.forEach((rStream) => {
+                if (rStream && rStream.getAudioTracks().length > 0) {
+                    recAudioCtx.createMediaStreamSource(rStream).connect(destAudio);
+                }
+            });
+
+            let finalStream = null;
+
+            if (mode === 'video') {
+                const recCanvas = document.createElement('canvas');
+                recCanvas.width = VIRTUAL_WIDTH;
+                recCanvas.height = VIRTUAL_HEIGHT;
+                const rCtx = recCanvas.getContext('2d');
+
+                recCompositeInterval = setInterval(() => {
+                    rCtx.fillStyle = '#ffffff';
+                    rCtx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+                    const shareBox = document.getElementById('screen-share-box');
+                    const shareVid = document.getElementById('screen-share-video');
+                    if (shareBox && shareBox.style.display === 'flex' && shareVid.readyState >= 2) {
+                        rCtx.drawImage(shareVid, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+                    } else {
+                        if (bgImage.style.display === 'block' && bgImage.src && bgImage.naturalWidth > 0) {
+                            const ratio = Math.min(VIRTUAL_WIDTH / bgImage.naturalWidth, VIRTUAL_HEIGHT / bgImage.naturalHeight);
+                            const w = bgImage.naturalWidth * ratio;
+                            const h = bgImage.naturalHeight * ratio;
+                            rCtx.drawImage(bgImage, (VIRTUAL_WIDTH - w) / 2, (VIRTUAL_HEIGHT - h) / 2, w, h);
+                        }
+                        rCtx.drawImage(canvas, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+                    }
+                }, 66);
+
+                const videoStream = recCanvas.captureStream(15);
+                finalStream = new MediaStream([
+                    ...videoStream.getVideoTracks(),
+                    ...destAudio.stream.getAudioTracks()
+                ]);
+            } else {
+                finalStream = destAudio.stream;
+            }
+
+            try {
+                mediaRecorder = new MediaRecorder(finalStream);
+            } catch (e) {
+                alert("Browserul tău nu suportă înregistrarea media.");
+                return;
+            }
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = () => {
+                clearInterval(recTimerInterval);
+                clearInterval(recCompositeInterval);
+                if (recAudioCtx) { recAudioCtx.close(); recAudioCtx = null; }
+
+                const blob = new Blob(recordedChunks, { type: mode === 'video' ? 'video/webm' : 'audio/webm' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+                a.href = url;
+                a.download = (mode === 'video' ? 'Lectie-Video-' : 'Lectie-Audio-') + dateStr + '.webm';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+                document.getElementById('rec-indicator').style.display = 'none';
+                document.getElementById('btn-rec-video').innerText = '🔴 Înregistrează Lecția (Video + Audio)';
+                document.getElementById('btn-rec-audio').innerText = '🎙️ Înregistrează Doar Sunet (Audio)';
+            };
+
+            mediaRecorder.start(1000);
+            recSeconds = 0;
+            const ind = document.getElementById('rec-indicator');
+            ind.style.display = 'inline-block';
+            ind.innerText = (mode === 'video' ? '🔴 REC Video ' : '🎙️ REC Audio ') + '00:00 (Stop)';
+
+            document.getElementById('btn-rec-video').innerText = '⏹️ Oprește Înregistrarea';
+            document.getElementById('btn-rec-audio').innerText = '⏹️ Oprește Înregistrarea';
+
+            recTimerInterval = setInterval(() => {
+                recSeconds++;
+                ind.innerText = (mode === 'video' ? '🔴 REC Video ' : '🎙️ REC Audio ') + formatRecTime(recSeconds) + ' (Stop)';
+            }, 1000);
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            }
+        }
+
+
+     
         function saveCurrentSlidePNG() {
             const exportCanvas = document.createElement('canvas');
             exportCanvas.width = VIRTUAL_WIDTH;
