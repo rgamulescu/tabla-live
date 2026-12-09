@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.3</title>
+<title>Tablă Interactivă Live Pro v10.4</title>
+
 
 
 
@@ -289,7 +290,9 @@
         <div id="board-container">
             <img id="bg-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Fundal">
             <canvas id="board"></canvas>
+            <canvas id="snap-overlay" width="1600" height="900" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5;"></canvas>
         </div>
+
              <div id="screen-share-box">
          <div id="screen-share-banner">
              <span id="screen-share-title">🖥️ Partajare Ecran Live</span>
@@ -746,23 +749,60 @@ document.addEventListener('pointerdown', (e) => {
             }
         }
 
-        function drawSnapMarker(pt) {
-            if (!pt) return;
-            ctx.save();
-            ctx.strokeStyle = '#16a34a';
-            ctx.lineWidth = 2.5;
-            ctx.setLineDash([]);
-            if (pt.type === 'mid') {
-                ctx.beginPath();
-                ctx.moveTo(pt.x, pt.y - 9);
-                ctx.lineTo(pt.x + 8, pt.y + 7);
-                ctx.lineTo(pt.x - 8, pt.y + 7);
-                ctx.closePath();
-                ctx.stroke();
-            } else {
-                ctx.strokeRect(pt.x - 7, pt.y - 7, 14, 14);
+        const snapOverlay = document.getElementById('snap-overlay');
+        const snapCtx = snapOverlay ? snapOverlay.getContext('2d') : null;
+
+        function clearSnapOverlay() {
+            if (snapCtx) snapCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+        }
+
+        function drawSnapMarker(pt, orthoAngleDeg = null) {
+            clearSnapOverlay();
+            if (!snapCtx) return;
+
+            if (pt) {
+                snapCtx.save();
+                snapCtx.strokeStyle = '#16a34a';
+                snapCtx.lineWidth = 3;
+                if (pt.type === 'mid') {
+                    snapCtx.beginPath();
+                    snapCtx.moveTo(pt.x, pt.y - 10);
+                    snapCtx.lineTo(pt.x + 9, pt.y + 8);
+                    snapCtx.lineTo(pt.x - 9, pt.y + 8);
+                    snapCtx.closePath();
+                    snapCtx.stroke();
+                } else {
+                    snapCtx.strokeRect(pt.x - 8, pt.y - 8, 16, 16);
+                }
+                snapCtx.restore();
             }
-            ctx.restore();
+
+            if (orthoAngleDeg !== null) {
+                snapCtx.save();
+                snapCtx.fillStyle = '#0284c7';
+                snapCtx.font = 'bold 14px sans-serif';
+                snapCtx.fillText('📐 Ortho ' + orthoAngleDeg + '°', lastX + 14, lastY - 12);
+                snapCtx.restore();
+            }
+        }
+
+        function applyOrthoConstraint(x0, y0, x1, y1) {
+            const dx = x1 - x0;
+            const dy = y1 - y0;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 1) return { x: x1, y: y1, deg: 0 };
+
+            const rawAngle = Math.atan2(dy, dx);
+            const step = Math.PI / 4; // 45 grade
+            const snappedAngle = Math.round(rawAngle / step) * step;
+            let deg = Math.round((snappedAngle * 180) / Math.PI);
+            if (deg < 0) deg += 360;
+
+            return {
+                x: x0 + dist * Math.cos(snappedAngle),
+                y: y0 + dist * Math.sin(snappedAngle),
+                deg: deg
+            };
         }
 
         function getVirtualCoords(e, useSnap = false) {
@@ -789,6 +829,9 @@ document.addEventListener('pointerdown', (e) => {
             }
             return { x: rawX, y: rawY };
         }
+
+
+  
 
         function positionSelBar() {
             if (!selBox) { selBar.style.display = 'none'; return; }
@@ -933,6 +976,19 @@ document.addEventListener('pointerdown', (e) => {
             if (!isAdmin && !canGuestDraw) return;
            const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
             const coords = getVirtualCoords(e, isShapeTool);
+if (!isDrawing && !isDraggingSel) {
+    if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
+    else clearSnapOverlay();
+    return;
+}
+
+let activeOrthoDeg = null;
+if (isDrawing && e.shiftKey && (currentTool === 'line' || currentTool === 'arrow')) {
+    const ortho = applyOrthoConstraint(startX, startY, coords.x, coords.y);
+    coords.x = ortho.x;
+    coords.y = ortho.y;
+    activeOrthoDeg = ortho.deg;
+}
 
 
             if (currentTool === 'select') {
@@ -967,14 +1023,16 @@ document.addEventListener('pointerdown', (e) => {
             } else {
                 ctx.putImageData(snapshotBeforeShape, 0, 0);
                 drawShape(currentTool, startX, startY, coords.x, coords.y, currentColor, sliderVal * 1.5, false);
-                drawSnapMarker(currentSnapIndicator);
+               drawSnapMarker(currentSnapIndicator, activeOrthoDeg);
+
 
                 lastX = coords.x;
                 lastY = coords.y;
             }
         });
-
+        canvas.addEventListener('pointerleave', () => clearSnapOverlay());
         function finishStroke() {
+            clearSnapOverlay();
             if (isDraggingSel) { isDraggingSel = false; return; }
             if (!isDrawing) return;
             isDrawing = false;
