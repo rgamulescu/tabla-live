@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v11.3</title>
-
+<title>Tablă Interactivă Live Pro v11.4</title>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
     <style>
@@ -308,7 +307,21 @@
      }
 
 
-                #menubar { position: relative !important; z-index: 9999 !important; }
+                   #menubar {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            z-index: 99999 !important;
+        }
+
+     @keyframes chatPulseRed {
+         0%, 100% { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 0 12px rgba(220,38,38,0.7); }
+         50% { background: #991b1b !important; color: #ffffff !important; box-shadow: 0 0 4px rgba(220,38,38,0.3); }
+     }
+     #chat-header.has-unread {
+         animation: chatPulseRed 0.9s infinite !important;
+     }
 
         .slide-item { position: relative !important; }
 
@@ -2265,6 +2278,25 @@ document.addEventListener('pointerdown', (e) => {
             box.scrollTop = box.scrollHeight;
         }
 
+        function playChatNotificationSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctxAudio = new AudioCtx();
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctxAudio.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1174.66, ctxAudio.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.18, ctxAudio.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.start();
+                osc.stop(ctxAudio.currentTime + 0.25);
+            } catch (e) {}
+        }
+
         function pushMessageToThread(chId, sender, text, isPrivate, isIncoming = false) {
             if (!chatThreads[chId]) chatThreads[chId] = [];
             chatThreads[chId].push({ sender, text, isPrivate });
@@ -2272,8 +2304,11 @@ document.addEventListener('pointerdown', (e) => {
             const panel = document.getElementById('chat-panel');
             const isMin = panel ? panel.classList.contains('minimized') : true;
 
-            if (isIncoming && (isMin || activeChatChannel !== chId)) {
-                channelUnread[chId] = (channelUnread[chId] || 0) + 1;
+            if (isIncoming) {
+                playChatNotificationSound();
+                if (isMin || activeChatChannel !== chId) {
+                    channelUnread[chId] = (channelUnread[chId] || 0) + 1;
+                }
             }
 
             if (activeChatChannel === chId) {
@@ -2282,6 +2317,7 @@ document.addEventListener('pointerdown', (e) => {
             renderSlackSidebar();
             updateChatUnreadBadge();
         }
+
 
              function appendChatMessage(sender, text, isPrivate = false, isIncoming = true) {
             if (isPrivate) {
