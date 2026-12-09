@@ -363,6 +363,9 @@
 </div>
 
  <script>
+             const urlParams = new URLSearchParams(window.location.search);
+        const roomToJoin = urlParams.get('join');
+        const isAdmin = !roomToJoin;
         const boardContainer = document.getElementById('board-container');
         const canvas = document.getElementById('board');
         const ctx = canvas.getContext('2d');
@@ -751,9 +754,7 @@ document.addEventListener('pointerdown', (e) => {
 
         renderSlidesUI();
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const roomToJoin = urlParams.get('join');
-        const isAdmin = !roomToJoin;
+
         let canGuestDraw = false;
 
         if (isAdmin) {
