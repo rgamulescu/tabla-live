@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v10.6</title>
+<title>Tablă Interactivă Live Pro v10.7</title>
 
 
 
@@ -922,7 +922,8 @@ document.addEventListener('pointerdown', (e) => {
                 const rect = canvas.getBoundingClientRect();
                 const scaleX = rect.width / VIRTUAL_WIDTH;
                 const scaleY = rect.height / VIRTUAL_HEIGHT;
-                const tb = document.getElementById('sel-toolbar');
+                const tb = document.getElementById('sel-bar');
+
                 if (tb) {
                     tb.style.display = 'flex';
                     tb.style.left = Math.max(60, rect.left + selBox.x * scaleX) + 'px';
@@ -967,7 +968,7 @@ document.addEventListener('pointerdown', (e) => {
             selImgCanvas = null;
             selBaseSnapshot = null;
             selRotation = 0;
-            const tb = document.getElementById('sel-toolbar');
+           const tb = document.getElementById('sel-bar');
             if (tb) tb.style.display = 'none';
             saveCurrentCanvasToSlide();
         }
@@ -1078,75 +1079,41 @@ document.addEventListener('pointerdown', (e) => {
 
 
         canvas.addEventListener('pointermove', (e) => {
-            if (currentTool === 'eraser' && (isAdmin || canGuestDraw)) {
-                updateEraserVisualSize();
-                eraserCursor.style.display = 'block';
-                eraserCursor.style.left = e.clientX + 'px';
-                eraserCursor.style.top = e.clientY + 'px';
+            const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
+            let coords = getVirtualCoords(e, isShapeTool);
+
+            if (resizeCorner && selBox) {
+                if (resizeCorner === 'se') {
+                    selBox.w = Math.max(20, coords.x - selBox.x);
+                    selBox.h = Math.max(20, coords.y - selBox.y);
+                } else if (resizeCorner === 'nw') {
+                    const right = selBox.x + selBox.w;
+                    const bottom = selBox.y + selBox.h;
+                    selBox.x = Math.min(right - 20, coords.x);
+                    selBox.y = Math.min(bottom - 20, coords.y);
+                    selBox.w = right - selBox.x;
+                    selBox.h = bottom - selBox.y;
+                } else if (resizeCorner === 'ne') {
+                    const bottom = selBox.y + selBox.h;
+                    selBox.w = Math.max(20, coords.x - selBox.x);
+                    selBox.y = Math.min(bottom - 20, coords.y);
+                    selBox.h = bottom - selBox.y;
+                } else if (resizeCorner === 'sw') {
+                    const right = selBox.x + selBox.w;
+                    selBox.x = Math.min(right - 20, coords.x);
+                    selBox.w = right - selBox.x;
+                    selBox.h = Math.max(20, coords.y - selBox.y);
+                }
+                renderActiveSelection(true);
+                return;
             }
-            if (!isAdmin && !canGuestDraw) return;
-           const isShapeTool = (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'circle' || currentTool === 'triangle');
-            const coords = getVirtualCoords(e, isShapeTool);
-if (!isDrawing && !isDraggingSel) {
-    if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
-    else clearSnapOverlay();
-    return;
-}
 
-     let activeOrthoDeg = null;
-     if (isDrawing && e.shiftKey) {
-         if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'circle') {
-             const ortho = applyOrthoConstraint(startX, startY, coords.x, coords.y);
-             coords.x = ortho.x;
-             coords.y = ortho.y;
-             activeOrthoDeg = ortho.deg;
-         } else if (currentTool === 'rect') {
-             const dx = coords.x - startX;
-             const dy = coords.y - startY;
-             const side = Math.max(Math.abs(dx), Math.abs(dy));
-             coords.x = startX + (dx >= 0 ? side : -side);
-             coords.y = startY + (dy >= 0 ? side : -side);
-             activeOrthoDeg = 'Pătrat 1:1';
-         } else if (currentTool === 'triangle') {
-             const dx = coords.x - startX;
-             const dy = coords.y - startY;
-             const side = Math.max(Math.abs(dx), Math.abs(dy) / (Math.sqrt(3) / 2));
-             const h = side * (Math.sqrt(3) / 2);
-             coords.x = startX + (dx >= 0 ? side : -side);
-             coords.y = startY + (dy >= 0 ? h : -h);
-             activeOrthoDeg = 'Echilateral';
-         }
-     }
+            if (!isDrawing && !isDraggingSel) {
+                if (isShapeTool && snapEnabled) drawSnapMarker(currentSnapIndicator);
+                else clearSnapOverlay();
+                return;
+            }
 
-
-
-
-            if (currentTool === 'select') {
-                if (resizeCorner && selBox) {
-    if (resizeCorner === 'se') {
-        selBox.w = Math.max(20, coords.x - selBox.x);
-        selBox.h = Math.max(20, coords.y - selBox.y);
-    } else if (resizeCorner === 'nw') {
-        const right = selBox.x + selBox.w;
-        const bottom = selBox.y + selBox.h;
-        selBox.x = Math.min(right - 20, coords.x);
-        selBox.y = Math.min(bottom - 20, coords.y);
-        selBox.w = right - selBox.x;
-        selBox.h = bottom - selBox.y;
-    } else if (resizeCorner === 'ne') {
-        const bottom = selBox.y + selBox.h;
-        selBox.w = Math.max(20, coords.x - selBox.x);
-        selBox.y = Math.min(bottom - 20, coords.y);
-        selBox.h = bottom - selBox.y;
-    } else if (resizeCorner === 'sw') {
-        const right = selBox.x + selBox.w;
-        selBox.x = Math.min(right - 20, coords.x);
-        selBox.w = right - selBox.x;
-        selBox.h = Math.max(20, coords.y - selBox.y);
-    }
-    renderActiveSelection(true);
-    return;
-}
 
                 if (isDraggingSel && selBox) {
                     selBox.x = coords.x - dragOffsetX;
