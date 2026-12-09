@@ -3268,6 +3268,50 @@ updateVideoLayout();
                 soundBtn.title = 'Sunet notificări chat: OPRIT';
             }
         }
+
+             // 1. Execută garantat acțiunea la click pe orice opțiune din meniurile Fișier, Editare, Pagină
+        document.querySelectorAll('.dropdown-content').forEach(menu => {
+            menu.addEventListener('pointerdown', e => e.stopPropagation());
+            menu.addEventListener('mousedown', e => e.stopPropagation());
+        });
+        document.querySelectorAll('.drop-item').forEach(item => {
+            const rawHandler = item.getAttribute('onclick');
+            if (rawHandler) {
+                item.removeAttribute('onclick');
+                item.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    try { (new Function(rawHandler)).call(this, e); } catch (err) { console.error(err); }
+                    document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+                });
+            }
+        });
+
+        // 2. Fixează cercul Radierei exact sub cursorul mouse-ului (nu mai sare în centrul ecranului)
+        let lastMouseClientX = null, lastMouseClientY = null;
+        document.addEventListener('pointermove', (e) => {
+            lastMouseClientX = e.clientX;
+            lastMouseClientY = e.clientY;
+        }, true);
+
+        const prevSetToolFn = window.setTool;
+        if (typeof prevSetToolFn === 'function') {
+            window.setTool = function(t) {
+                prevSetToolFn(t);
+                if (t === 'eraser' && lastMouseClientX !== null) {
+                    const ec = document.getElementById('eraser-cursor');
+                    if (ec) {
+                        ec.style.left = lastMouseClientX + 'px';
+                        ec.style.top = lastMouseClientY + 'px';
+                    }
+                    canvas.dispatchEvent(new PointerEvent('pointermove', {
+                        clientX: lastMouseClientX,
+                        clientY: lastMouseClientY,
+                        bubbles: true
+                    }));
+                }
+            };
+        }
+
     </script>
 </body>
 </html>
