@@ -3271,39 +3271,57 @@ updateVideoLayout();
                 soundBtn.title = 'Sunet notificări chat: OPRIT';
             }
         }
-        // 1. Execută opțiunile din meniuri instantaneu pe pointerdown (înainte să se închidă meniul)
+          // 1. Interceptează în faza de capturare (true) orice click pe un element din meniu, înainte ca altceva să îl blocheze
+        const savedMenuHandlers = new Map();
         document.querySelectorAll('.drop-item').forEach(item => {
-            const rawHandler = item.getAttribute('onclick');
-            if (rawHandler) {
+            const code = item.getAttribute('onclick');
+            if (code) {
+                savedMenuHandlers.set(item, code);
                 item.removeAttribute('onclick');
-                item.addEventListener('pointerdown', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    try { (new Function(rawHandler)).call(this, e); } catch (err) { console.error(err); }
-                    document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-                });
             }
         });
 
-        // 2. Ascunde cercul Radierei cât timp cursorul e pe trusă și arată-l doar pe tablă
-        const prevSetToolFn2 = window.setTool;
-        if (typeof prevSetToolFn2 === 'function') {
+        document.addEventListener('pointerdown', function(e) {
+            const dropItem = e.target.closest('.drop-item');
+            if (dropItem) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const code = savedMenuHandlers.get(dropItem);
+                if (code) {
+                    try { (new Function(code)).call(dropItem, e); } catch (err) { console.error('Eroare meniu:', err); }
+                }
+                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+                return;
+            }
+            if (!e.target.closest('.menu-group')) {
+                document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+            }
+        }, true);
+
+        // 2. Ascunde complet cercul Radierei în centrul tablei; îl arată DOAR când miști mouse-ul pe canvas
+        const styleEraserFix = document.createElement('style');
+        styleEraserFix.textContent = `
+            #eraser-cursor { pointer-events: none !important; transition: none !important; }
+            #eraser-cursor.waiting-move { opacity: 0 !important; visibility: hidden !important; }
+            .dropdown-content, .drop-item { pointer-events: auto !important; z-index: 999999 !important; }
+        `;
+        document.head.appendChild(styleEraserFix);
+
+        const prevSetToolClean = window.setTool;
+        if (typeof prevSetToolClean === 'function') {
             window.setTool = function(t) {
-                prevSetToolFn2(t);
+                prevSetToolClean(t);
                 const ec = document.getElementById('eraser-cursor');
-                if (ec) ec.style.display = 'none';
+                if (ec) ec.classList.add('waiting-move');
             };
         }
-        canvas.addEventListener('pointerenter', () => {
+        canvas.addEventListener('pointermove', () => {
             const ec = document.getElementById('eraser-cursor');
-            if (ec && typeof currentTool !== 'undefined' && currentTool === 'eraser') {
-                ec.style.display = 'block';
+            if (ec && ec.classList.contains('waiting-move')) {
+                ec.classList.remove('waiting-move');
             }
         });
-        canvas.addEventListener('pointerleave', () => {
-            const ec = document.getElementById('eraser-cursor');
-            if (ec) ec.style.display = 'none';
-        });
+
 
         // 3. Păstrează notificarea roșie pe # Grup până dai click explicit pe el
         function toggleChatPanel() {
