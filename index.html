@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<title>Tablă Interactivă Live Pro v16.3</title>
+<title>Tablă Interactivă Live Pro v16.4</title>
 
 
 
@@ -657,7 +657,7 @@
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
 
-<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.3</span>
+<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.4</span>
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
 
@@ -3288,75 +3288,12 @@ updateConnectionStatusUI();
             });
         }
 
-        function buildCurrentRoster() {
-            const roster = [];
-            const adminName = (typeof myName !== 'undefined' && myName) ? myName : 'Admin';
-            roster.push({ id: 'admin', name: adminName, role: 'admin' });
-
-            getAllDataConnections().forEach(dc => {
-                if (dc.open && dc.peer) {
-                    const pName = (typeof peerNames !== 'undefined' && peerNames.get(dc.peer)) || 'Participant';
-                    if (!roster.some(r => r.name === pName)) {
-                        roster.push({ id: dc.peer, name: pName, role: 'guest' });
-                    }
-                }
-            });
-
-            document.querySelectorAll('#slack-dm-list .slack-ch-name, #other-guests .video-box .video-label').forEach(el => {
-                const txt = el.innerText.replace(/^[👤👑📢\s]+/, '').trim();
-if (txt && txt !== 'Admin' && txt !== 'Tu' && txt !== adminName && !roster.some(r => r.name === txt)) {
-roster.push({ id: 'dummy_' + txt, name: txt, role: 'guest' });
-}
-});
-return roster;
-}
-function renderRosterEverywhere(roster) {
-const panelBox = document.getElementById('guests-panel-box');
-const otherGuestsDiv = document.getElementById('other-guests');
-if (!panelBox || !otherGuestsDiv || !Array.isArray(roster)) return;
-let rosterBox = document.getElementById('roster-names-box');
-if (!rosterBox) {
-rosterBox = document.createElement('div');
-rosterBox.id = 'roster-names-box';
-rosterBox.style.cssText = 'display:flex; flex-direction:column; gap:4px; padding:7px; background:#ffffff; border-bottom:1px solid #e2e8f0;';
-panelBox.insertBefore(rosterBox, otherGuestsDiv);
-}
-rosterBox.style.display = panelBox.classList.contains('minimized') ? 'none' : 'flex';
-const myCurrentName = (typeof myName !== 'undefined' && myName)
-|| (typeof userName !== 'undefined' && userName)
-|| localStorage.getItem('tabla_user_name')
-|| '';
-
-            rosterBox.innerHTML = roster.map(p => {
-                const isMe = myCurrentName && p.name === myCurrentName;
-                const badge = p.role === 'admin' ? '👑' : '👤';
-                const suffix = isMe ? ' <span style="color:#2563eb; font-weight:700;">(Tu)</span>' : '';
-                return '<div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">' +
-                    '<span>' + badge + '</span>' +
-                    '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + p.name + suffix + '</span>' +
-                '</div>';
-            }).join('');
-
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            const dmList = document.getElementById('slack-dm-list');
-            if (isGuestUrl && dmList) {
-                roster.forEach(p => {
-                    if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
-                    const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
-                    if (!document.getElementById(btnId)) {
-                        const btn = document.createElement('button');
-                        btn.id = btnId;
-                        btn.className = 'slack-ch-btn';
-                        btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
-                        btn.innerHTML = '<span class="slack-ch-name">👤 ' + p.name + '</span>';
-                        dmList.appendChild(btn);
-                    }
-                });
-            }
 
 
 
-}
+
+
+
 function applyRoleUIState() {
 attachGlobalPeerHooks();
 const isGuestUrl = new URLSearchParams(window.location.search).has('join');
@@ -3388,7 +3325,94 @@ try { dc.send({ type: 'roster_sync', roster: roster }); } catch (e) {}
 setInterval(applyRoleUIState, 600);
 applyRoleUIState();
    
-      
+     
+        // V16.4: ELIMINARE DUBLURI GENERICE ("Participant"/"Invitat") + PANOU CURAT LA USER
+        function buildCurrentRoster() {
+            const roster = [];
+            const adminName = (typeof myName !== 'undefined' && myName) ? myName : 'Admin';
+            roster.push({ id: 'admin', name: adminName, role: 'admin' });
+
+            const seenPeers = new Set();
+
+            // 1. Invitații reali conectați (doar cei cu nume real, fără dubluri pe același peer)
+            getAllDataConnections().forEach(dc => {
+                if (dc.open && dc.peer && !seenPeers.has(dc.peer)) {
+                    seenPeers.add(dc.peer);
+                    const rawName = (typeof peerNames !== 'undefined' && peerNames.get(dc.peer)) || '';
+                    const cleanName = rawName.trim();
+                    if (cleanName && cleanName !== 'Participant' && cleanName !== 'Invitat' && !roster.some(r => r.name === cleanName)) {
+                        roster.push({ id: dc.peer, name: cleanName, role: 'guest' });
+                    }
+                }
+            });
+
+            // 2. Participanții din Chat Slack / Dummy (ignorăm etichetele generice "Invitat" / "Participant")
+            document.querySelectorAll('#slack-dm-list .slack-ch-name, #other-guests .video-box .video-label').forEach(el => {
+                const txt = el.innerText.replace(/^[👤👑📢\s]+/, '').trim();
+                const isGeneric = (txt === 'Admin' || txt === 'Tu' || txt === 'Invitat' || txt === 'Participant' || txt === adminName);
+                if (txt && !isGeneric && !roster.some(r => r.name === txt)) {
+                    roster.push({ id: 'dummy_' + txt, name: txt, role: 'guest' });
+                }
+            });
+
+            return roster;
+        }
+
+        function renderRosterEverywhere(roster) {
+            const panelBox = document.getElementById('guests-panel-box');
+            const otherGuestsDiv = document.getElementById('other-guests');
+            if (!panelBox || !otherGuestsDiv || !Array.isArray(roster)) return;
+
+            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+
+            let rosterBox = document.getElementById('roster-names-box');
+            if (!rosterBox) {
+                rosterBox = document.createElement('div');
+                rosterBox.id = 'roster-names-box';
+                rosterBox.style.cssText = 'display:flex; flex-direction:column; gap:4px; padding:7px; background:#ffffff;';
+                panelBox.insertBefore(rosterBox, otherGuestsDiv);
+            }
+
+            const isMinimized = panelBox.classList.contains('minimized');
+            rosterBox.style.display = isMinimized ? 'none' : 'flex';
+
+            // La User (sau când #other-guests nu are cutii video), ascundem #other-guests ca să nu lase spațiu alb gol!
+            const hasVideoBoxes = otherGuestsDiv.querySelectorAll('.video-box').length > 0;
+            otherGuestsDiv.style.display = (!isMinimized && !isGuestUrl && hasVideoBoxes) ? 'block' : 'none';
+            rosterBox.style.borderBottom = (!isGuestUrl && hasVideoBoxes) ? '1px solid #e2e8f0' : 'none';
+
+            const myCurrentName = (typeof myName !== 'undefined' && myName)
+                || (typeof userName !== 'undefined' && userName)
+                || localStorage.getItem('tabla_user_name')
+                || '';
+
+            rosterBox.innerHTML = roster.map(p => {
+                const isMe = myCurrentName && p.name === myCurrentName;
+                const badge = p.role === 'admin' ? '👑' : '👤';
+                const suffix = isMe ? ' <span style="color:#2563eb; font-weight:700;">(Tu)</span>' : '';
+                return '<div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">' +
+                    '<span>' + badge + '</span>' +
+                    '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + p.name + suffix + '</span>' +
+                '</div>';
+            }).join('');
+
+            const dmList = document.getElementById('slack-dm-list');
+            if (isGuestUrl && dmList) {
+                roster.forEach(p => {
+                    if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
+                    const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+                    if (!document.getElementById(btnId)) {
+                        const btn = document.createElement('button');
+                        btn.id = btnId;
+                        btn.className = 'slack-ch-btn';
+                        btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
+                        btn.innerHTML = '<span class="slack-ch-name">👤 ' + p.name + '</span>';
+                        dmList.appendChild(btn);
+                    }
+                });
+            }
+        }
+
      
     </script>
 </body>
