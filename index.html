@@ -321,6 +321,23 @@
          user-select: none;
      }
      .right-box-header:hover { background: #334155; }
+     #left-dock .tool-icon {
+         width: 32px !important;
+         height: 32px !important;
+         font-size: 15px !important;
+     }
+     #left-dock #tool-pointer {
+         width: 40px !important;
+         height: 40px !important;
+         font-size: 21px !important;
+         font-weight: 800 !important;
+     }
+     #left-dock #tool-pointer.active-tool,
+     #left-dock #tool-pointer.active {
+         background: #dbeafe !important;
+         border: 2px solid #2563eb !important;
+         color: #1d4ed8 !important;
+     }
 
 
     
@@ -414,15 +431,13 @@
 
     <!-- TRUSA VERTICALĂ DIN STÂNGA -->
     <button id="show-dock-btn" onclick="toggleLeftDock()">🧰 ▶</button>
-    <div id="left-dock">
-       <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()">◀</button>
-        <button class="dock-btn" id="tool-pointer" onclick="setTool('pointer')" title="Pointer (Ieși din modul desen)">↖</button>
-        <button class="dock-btn active" id="tool-pen" onclick="setTool('pen')" title="Creion">✏️</button>
-     
-        <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
-        <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
-        <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
-        <button id="tool-select" class="tool-icon" title="Selectează, Mută, Rotește, Copy/Paste" onclick="setTool('select')">⬚</button>
+ <div id="left-dock">
+     <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()">◀</button>
+     <button id="tool-pointer" class="tool-icon" title="Pointer / Cursor (Esc - Ieși din modul desen)" onclick="setTool('pointer')">↖</button>
+     <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
+     <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
+     <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
+     <button id="tool-select" class="tool-icon" title="Selectează, Mută, Rotește, Copy/Paste" onclick="setTool('select')">⬚</button>
 
         <button id="tool-rect" class="tool-icon" title="Dreptunghi" onclick="setTool('rect')">⬜</button>
         <button id="tool-circle" class="tool-icon" title="Cerc" onclick="setTool('circle')">⭕</button>
