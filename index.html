@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v13.6</title>
+<title>Tablă Interactivă Live Pro v13.7</title>
 
 
 
@@ -406,7 +406,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.6</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.7</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -2380,18 +2380,31 @@ updateConnectionStatusUI();
         const prevToggleShare = toggleScreenShare;
         toggleScreenShare = async function() {
             const pdfFrame = document.getElementById('pdf-doc-frame');
-            if (pdfFrame) { pdfFrame.style.display = 'none'; pdfFrame.src = 'about:blank'; }
+            if (pdfFrame) { pdfFrame.style.display = 'none'; pdfFrame.src = 'about:blank'; } 
             screenVid.style.display = 'block';
             const titleEl = document.getElementById('screen-share-title');
             if (titleEl) titleEl.innerText = '🖥️ Ecran partajat (Live)';
             await prevToggleShare(); 
         };
 
-             // V13.6: LOGICA PENTRU MÂNĂ (PAN STÂNGA-DREAPTA-SUS-JOS) & ZOOM PE ECRANUL PARTAJAT
+             
+        // V13.7: MÂNĂ (PAN) FUNCȚIONALĂ PE PDF + ZOOM 100%-400% FĂRĂ ZONE GOALE
         let leftZoom = 1, leftPanX = 0, leftPanY = 0;
         let isLeftPanning = false, panStartX = 0, panStartY = 0;
 
+        function clampLeftPan() {
+            const stg = document.getElementById('screen-share-stage');
+            if (!stg || leftZoom <= 1) { leftPanX = 0; leftPanY = 0; return; }
+            const maxX = 0;
+            const minX = stg.clientWidth * (1 - leftZoom);
+            const maxY = 0;
+            const minY = stg.clientHeight * (1 - leftZoom);
+            leftPanX = Math.min(maxX, Math.max(minX, leftPanX));
+            leftPanY = Math.min(maxY, Math.max(minY, leftPanY));
+        }
+
         function applyLeftPanZoom() {
+            clampLeftPan();
             const layer = document.getElementById('screen-pan-zoom-layer');
             const lbl = document.getElementById('left-zoom-label');
             if (layer) {
@@ -2403,8 +2416,7 @@ updateConnectionStatusUI();
         }
 
         function zoomLeftPane(delta) {
-            leftZoom = Math.min(4, Math.max(0.5, +(leftZoom + delta).toFixed(2)));
-            if (leftZoom === 1) { leftPanX = 0; leftPanY = 0; }
+            leftZoom = Math.min(4, Math.max(1, +(leftZoom + delta).toFixed(2)));
             applyLeftPanZoom();
         }
 
@@ -2419,6 +2431,7 @@ updateConnectionStatusUI();
         if (stageEl) {
             stageEl.addEventListener('pointerdown', (e) => {
                 if (currentTool !== 'hand') return;
+                e.preventDefault();
                 isLeftPanning = true;
                 panStartX = e.clientX - leftPanX;
                 panStartY = e.clientY - leftPanY;
@@ -2440,11 +2453,10 @@ updateConnectionStatusUI();
                 }
             });
 
-            // Zoom rapid cu Ctrl + Rotița mouse-ului peste ecranul partajat
             stageEl.addEventListener('wheel', (e) => {
                 if (e.ctrlKey || currentTool === 'hand') {
                     e.preventDefault();
-                    zoomLeftPane(e.deltaY < 0 ? 0.15 : -0.15);
+                    zoomLeftPane(e.deltaY < 0 ? 0.2 : -0.2);
                 }
             }, { passive: false });
         }
@@ -2453,6 +2465,8 @@ updateConnectionStatusUI();
         setTool = function(tool) {
             setToolBeforeHand(tool);
             const ann = document.getElementById('screen-annotate-canvas');
+            const pdfFrame = document.getElementById('pdf-doc-frame');
+            const richViewer = document.getElementById('rich-doc-viewer');
             const stg = document.getElementById('screen-share-stage');
             const handBtn = document.getElementById('btn-pan-hand');
 
@@ -2461,6 +2475,10 @@ updateConnectionStatusUI();
                 ann.style.setProperty('pointer-events', blockAnn ? 'none' : 'auto', 'important');
                 ann.style.cursor = (tool === 'hand') ? 'grab' : ((tool === 'pointer') ? 'default' : 'crosshair');
             }
+            // Când e activă Mâna (hand), lăsăm click-ul să treacă de PDF/Document direct la stageEl!
+            if (pdfFrame) pdfFrame.style.pointerEvents = (tool === 'hand') ? 'none' : 'auto';
+            if (richViewer) richViewer.style.pointerEvents = (tool === 'hand') ? 'none' : 'auto';
+
             if (stg) {
                 stg.style.cursor = (tool === 'hand') ? 'grab' : 'default';
             }
