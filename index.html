@@ -163,72 +163,51 @@
         .hand-badge { background: #f59e0b; color: white; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700; }
         #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
          
-     /* MOD SPLIT-SCREEN VERTICAL LA PARTAJARE ECRAN */
-       :root { --split-ratio: 50%; }
+        /* REPARAȚIE FINALĂ SPLIT-SCREEN, VIDEO & DESEN PESTE ECRAN */
+        #video-panel { z-index: 40 !important; }
+        #other-guests { z-index: 39 !important; }
+        #chat-panel { z-index: 45 !important; }
 
-     /* MOD SPLIT-SCREEN REGLABIL (STÂNGA: SCREEN SHARE | DREAPTA: TABLĂ) */
-     #screen-share-box {
-         position: fixed !important;
-         top: 52px !important;
-         left: 198px !important;
-         width: calc((100vw - 384px) * var(--split-ratio) / 100) !important;
-         right: auto !important;
-         bottom: 16px !important;
-         background: #0f172a;
-         border-radius: 10px;
-         box-shadow: 0 8px 24px rgba(0,0,0,0.25);
-         display: none;
-         flex-direction: column;
-         overflow: hidden;
-         z-index: 28;
-         border: 2px solid #2563eb;
-     }
-     #split-resizer {
-         position: fixed;
-         top: 52px;
-         bottom: 16px;
-         left: calc(198px + ((100vw - 384px) * var(--split-ratio) / 100) + 2px);
-         width: 10px;
-         background: #cbd5e1;
-         border-radius: 6px;
-         cursor: col-resize;
-         z-index: 35;
-         display: none;
-         align-items: center;
-         justify-content: center;
-         color: #334155;
-         font-size: 12px;
-         font-weight: 800;
-         user-select: none;
-         transition: background 0.15s;
-     }
-     #split-resizer:hover, #split-resizer.dragging {
-         background: #2563eb;
-         color: #ffffff;
-     }
-     body.split-screen-active #split-resizer {
-         display: flex;
-     }
-     body.split-screen-active #workspace {
-         left: calc(198px + ((100vw - 384px) * var(--split-ratio) / 100) + 14px) !important;
-         right: 170px !important;
-         width: auto !important;
-     }
-     body.split-screen-active #slides-panel.hidden ~ #screen-share-box {
-         left: 76px !important;
-         width: calc((100vw - 262px) * var(--split-ratio) / 100) !important;
-     }
-     body.split-screen-active #slides-panel.hidden ~ #split-resizer {
-         left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 2px) !important;
-     }
-     body.split-screen-active #slides-panel.hidden ~ #workspace {
-         left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 14px) !important;
-     }
-
-           body.split-screen-active:has(#slides-panel.hidden) #workspace {
-            left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 14px) !important;
+        #screen-share-video { pointer-events: none !important; }
+        #screen-annotate-canvas {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            pointer-events: auto !important;
+            cursor: crosshair !important;
+            z-index: 10 !important;
         }
- 
+
+        body.split-screen-active #screen-share-box {
+            position: fixed !important;
+            top: 52px !important;
+            bottom: 16px !important;
+            left: 198px !important;
+            right: auto !important;
+            width: calc((100vw - 384px) * var(--split-ratio, 50) / 100) !important;
+            max-width: none !important;
+            z-index: 28 !important;
+        }
+        body.split-screen-active #split-resizer {
+            position: fixed !important;
+            top: 52px !important;
+            bottom: 16px !important;
+            left: calc(198px + ((100vw - 384px) * var(--split-ratio, 50) / 100) + 2px) !important;
+            width: 10px !important;
+            display: flex !important;
+            z-index: 35 !important;
+        }
+        body.split-screen-active #workspace {
+            position: fixed !important;
+            top: 42px !important;
+            bottom: 0 !important;
+            left: calc(198px + ((100vw - 384px) * var(--split-ratio, 50) / 100) + 14px) !important;
+            right: 170px !important;
+            width: auto !important;
+            z-index: 20 !important;
+        }
+
     
     
     
