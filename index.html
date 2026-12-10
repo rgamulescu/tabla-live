@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v15.3</title>
+<title>Tablă Interactivă Live Pro v15.4</title>
 
 
 
@@ -656,7 +656,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.3</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.4</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -3084,40 +3084,7 @@ updateConnectionStatusUI();
         const approvedGuests = new Set();
         let guestJoinSent = false;
 
-        // 1. La Invitat: afișează Sala de Așteptare ABIA DUPĂ ce a introdus numele (nu acoperă fereastra de nume!)
-        function handleGuestWaitingRoom() {
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (!isGuestUrl) return;
-
-            // Verifică dacă fereastra/prompt-ul de nume este încă deschis(ă)
-            const nameModal = document.getElementById('name-modal') || document.getElementById('login-modal');
-            const isNameModalOpen = nameModal && window.getComputedStyle(nameModal).display !== 'none';
-            const savedName = (document.getElementById('user-name-input')?.value || localStorage.getItem('tabla_user_name') || '').trim();
-
-            if (isNameModalOpen || !savedName) return; // Așteaptă întâi să introducă numele!
-
-            const overlay = document.getElementById('waiting-room-overlay');
-            if (overlay && !overlay.dataset.approved) {
-                overlay.style.display = 'flex';
-            }
-
-            if (typeof conn !== 'undefined' && conn && conn.open && !guestJoinSent) {
-                guestJoinSent = true;
-                conn.send({ type: 'join_request', name: savedName });
-
-                conn.on('data', (data) => {
-                    if (!data || !data.type) return;
-                    if (data.type === 'join_approved' && overlay) {
-                        overlay.dataset.approved = '1';
-                        overlay.style.display = 'none';
-                    } else if (data.type === 'join_rejected') {
-                        const msg = document.getElementById('waiting-room-msg');
-                        if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
-                        setTimeout(() => { conn.close(); }, 1500);
-                    }
-                });
-            }
-        }
+ 
 
         // 2. La Admin: afișează notificarea Acceptă / Respinge pentru orice conexiune nouă din `connections`
         function showAdmitRequestToast(peerId, guestName, connection) {
@@ -3151,31 +3118,7 @@ updateConnectionStatusUI();
             };
         }
 
-        function checkAdminPendingGuests() {
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
-
-            connections.forEach((c, pid) => {
-                if (!approvedGuests.has(pid) && c && c.open) {
-                    const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid)) || 'Invitat';
-                    showAdmitRequestToast(pid, gName, c);
-
-                    // Dacă invitatul retrimite cererea după ce a introdus numele, actualizează numele din toast
-                    if (!c._admitHooked) {
-                        c._admitHooked = true;
-                        c.on('data', (data) => {
-                            if (data && data.type === 'join_request' && data.name) {
-                                const span = document.querySelector(`#admit-${pid} span`);
-                                if (span) span.innerHTML = `🔔 <b>${data.name}</b> dorește să intre în sesiune`;
-                                if (approvedGuests.has(pid) && c.open) {
-                                    c.send({ type: 'join_approved' });
-                                }
-                            }
-                        });
-                    }
-                }
-            });
-        }
+ 
 
         // 3. Sincronizează rolul și verifică starea la fiecare 400ms
         function applyRoleUIState() {
@@ -3203,7 +3146,84 @@ updateConnectionStatusUI();
         setInterval(applyRoleUIState, 400);
         applyRoleUIState();
 
- 
+         // V15.4: WAITING ROOM DUPĂ NUME + NUME REAL ÎN NOTIFICAREA ADMINULUI
+        function handleGuestWaitingRoom() {
+            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+            if (!isGuestUrl) return;
+
+            // Verifică doar dacă există un modal HTML vizibil pe ecran
+            const modals = Array.from(document.querySelectorAll('[id*="modal"], .modal'));
+            const anyModalOpen = modals.some(m => m.id !== 'waiting-room-overlay' && window.getComputedStyle(m).display !== 'none');
+            if (anyModalOpen) return;
+
+            const overlay = document.getElementById('waiting-room-overlay');
+            if (overlay && !overlay.dataset.approved) {
+                overlay.style.display = 'flex';
+            }
+
+            if (typeof conn !== 'undefined' && conn && conn.open) {
+                const realName = (typeof myName !== 'undefined' && myName)
+                    || (typeof userName !== 'undefined' && userName)
+                    || document.getElementById('user-name-input')?.value
+                    || localStorage.getItem('tabla_user_name')
+                    || 'Invitat';
+
+                if (!guestJoinSent || (realName !== 'Invitat' && guestJoinSent !== realName)) {
+                    guestJoinSent = realName;
+                    conn.send({ type: 'join_request', name: realName });
+                }
+
+                if (!conn._waitHooked) {
+                    conn._waitHooked = true;
+                    conn.on('data', (data) => {
+                        if (!data || !data.type) return;
+                        if (data.type === 'join_approved' && overlay) {
+                            overlay.dataset.approved = '1';
+                            overlay.style.display = 'none';
+                        } else if (data.type === 'join_rejected') {
+                            const msg = document.getElementById('waiting-room-msg');
+                            if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
+                            setTimeout(() => { conn.close(); }, 1500);
+                        }
+                    });
+                }
+            }
+        }
+
+        function checkAdminPendingGuests() {
+            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+            if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
+
+            connections.forEach((c, pid) => {
+                if (!approvedGuests.has(pid) && c && c.open) {
+                    const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
+                    const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid))
+                        || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
+
+                    showAdmitRequestToast(pid, gName, c);
+
+                    // Actualizează automat numele din notificare imediat ce sosește numele real ("Test User")
+                    const span = document.querySelector(`#admit-${pid} span`);
+                    if (span && gName !== 'Invitat' && span.innerText.includes('Invitat')) {
+                        span.innerHTML = `🔔 <b>${gName}</b> dorește să intre în sesiune`;
+                    }
+
+                    if (!c._admitHooked) {
+                        c._admitHooked = true;
+                        c.on('data', (data) => {
+                            if (data && data.type === 'join_request' && data.name) {
+                                const s = document.querySelector(`#admit-${pid} span`);
+                                if (s) s.innerHTML = `🔔 <b>${data.name}</b> dorește să intre în sesiune`;
+                                if (approvedGuests.has(pid) && c.open) {
+                                    c.send({ type: 'join_approved' });
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        }
+
 
 
 
