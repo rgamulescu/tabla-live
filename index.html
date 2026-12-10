@@ -3326,28 +3326,36 @@ const myCurrentName = (typeof myName !== 'undefined' && myName)
 || (typeof userName !== 'undefined' && userName)
 || localStorage.getItem('tabla_user_name')
 || '';
-rosterBox.innerHTML = roster.map(p => {
-const isMe = myCurrentName && p.name === myCurrentName;
-const badge = p.role === 'admin' ? '👑' : '👤';
-const suffix = isMe ? ' (Tu)' : '';
-return <div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;"> <span>${badge}</span> <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.name}${suffix}</span> </div>;
-}).join('');
-const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-const dmList = document.getElementById('slack-dm-list');
-if (isGuestUrl && dmList) {
-roster.forEach(p => {
-if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
-const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
-if (!document.getElementById(btnId)) {
-const btn = document.createElement('button');
-btn.id = btnId;
-btn.className = 'slack-ch-btn';
-btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
-btn.innerHTML = <span class="slack-ch-name">👤 ${p.name}</span>;
-dmList.appendChild(btn);
-}
-});
-}
+
+            rosterBox.innerHTML = roster.map(p => {
+                const isMe = myCurrentName && p.name === myCurrentName;
+                const badge = p.role === 'admin' ? '👑' : '👤';
+                const suffix = isMe ? ' <span style="color:#2563eb; font-weight:700;">(Tu)</span>' : '';
+                return '<div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">' +
+                    '<span>' + badge + '</span>' +
+                    '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + p.name + suffix + '</span>' +
+                '</div>';
+            }).join('');
+
+            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+            const dmList = document.getElementById('slack-dm-list');
+            if (isGuestUrl && dmList) {
+                roster.forEach(p => {
+                    if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
+                    const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+                    if (!document.getElementById(btnId)) {
+                        const btn = document.createElement('button');
+                        btn.id = btnId;
+                        btn.className = 'slack-ch-btn';
+                        btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
+                        btn.innerHTML = '<span class="slack-ch-name">👤 ' + p.name + '</span>';
+                        dmList.appendChild(btn);
+                    }
+                });
+            }
+
+
+
 }
 function applyRoleUIState() {
 attachGlobalPeerHooks();
