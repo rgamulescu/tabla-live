@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<title>Tablă Interactivă Live Pro v16.1</title>
+<title>Tablă Interactivă Live Pro v16.3</title>
 
 
 
@@ -657,7 +657,7 @@
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
 
-<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.1</span>
+<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.3</span>
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
 
@@ -3096,14 +3096,52 @@ updateConnectionStatusUI();
       
 
 
-         // V15.8: SALĂ DE AȘTEPTARE + ACCEPTARE ADMIN (ZERO VIBRAȚII & LIVRARE GARANTATĂ)
+ 
+
+        // V16.3: EXTRACTOR SIGUR PENTRU DATACONNECTION + WAITING ROOM + ROSTER SYNC
         const approvedGuests = new Set();
 
-        // 1. Interceptează la nivel global orice mesaj PeerJS primit (funcționează 100% indiferent de variabilă)
+        function unwrapDataConn(item) {
+            if (!item || typeof item !== 'object') return null;
+            if (typeof item.on === 'function' && typeof item.send === 'function') return item;
+            const nested = item.conn || item.dataConn || item.dc || item.connection;
+            if (nested && typeof nested.on === 'function' && typeof nested.send === 'function') return nested;
+            return null;
+        }
+
+        function getAllDataConnections() {
+            const list = [];
+            const addUnique = (raw) => {
+                const dc = unwrapDataConn(raw);
+                if (dc && !list.includes(dc)) list.push(dc);
+            };
+
+            if (typeof conn !== 'undefined' && conn) addUnique(conn);
+
+            if (typeof connections !== 'undefined' && connections) {
+                if (typeof connections.forEach === 'function') {
+                    connections.forEach(v => addUnique(v));
+                } else if (typeof connections === 'object') {
+                    Object.values(connections).forEach(v => addUnique(v));
+                }
+            }
+
+            if (typeof peer !== 'undefined' && peer && peer.connections) {
+                const groups = (peer.connections instanceof Map)
+                    ? Array.from(peer.connections.values())
+                    : Object.values(peer.connections);
+                groups.forEach(arr => {
+                    if (Array.isArray(arr)) arr.forEach(item => addUnique(item));
+                    else addUnique(arr);
+                });
+            }
+            return list;
+        }
+
         function handleGlobalPeerSignal(data, senderConn) {
             if (!data || typeof data !== 'object' || !data.type) return;
 
-            // La Invitat: primește aprobarea sau respingerea de la Admin
+            // 1. La Invitat: aprobare / respingere Sala de Așteptare
             if (data.type === 'join_approved') {
                 const overlay = document.getElementById('waiting-room-overlay');
                 if (overlay) {
@@ -3118,7 +3156,13 @@ updateConnectionStatusUI();
                 }
             }
 
-            // La Admin: primește cererea de intrare cu numele real al invitatului
+            // 2. La Invitat: sincronizare listă participanți (Admin + Useri + Dummy)
+            if (data.type === 'roster_sync' && Array.isArray(data.roster)) {
+                window._latestGuestRoster = data.roster;
+                renderRosterEverywhere(data.roster);
+            }
+
+            // 3. La Admin: cerere de intrare în sesiune
             if (data.type === 'join_request' && senderConn && senderConn.peer) {
                 const pid = senderConn.peer;
                 if (approvedGuests.has(pid)) {
@@ -3129,37 +3173,25 @@ updateConnectionStatusUI();
             }
         }
 
-        // Leagă interceptorul pe toate conexiunile existente și viitoare din `peer` și `connections`
         function attachGlobalPeerHooks() {
-            const hookConn = (c) => {
-                if (!c || c._globalSignalHooked) return;
-                c._globalSignalHooked = true;
-                c.on('data', (d) => handleGlobalPeerSignal(d, c));
-            };
+            getAllDataConnections().forEach(dc => {
+                if (dc._v163Hooked) return;
+                dc._v163Hooked = true;
+                dc.on('data', (d) => handleGlobalPeerSignal(d, dc));
+            });
 
-            if (typeof connections !== 'undefined' && connections && typeof connections.forEach === 'function') {
-                connections.forEach(c => hookConn(c));
-            }
-            if (typeof conn !== 'undefined' && conn) {
-                hookConn(conn);
-            }
-            if (typeof peer !== 'undefined' && peer) {
-                if (!peer._globalConnHooked && typeof peer.on === 'function') {
-                    peer._globalConnHooked = true;
-                    peer.on('connection', (c) => hookConn(c));
-                }
-                if (peer.connections) {
-                    const values = (peer.connections instanceof Map)
-                        ? Array.from(peer.connections.values())
-                        : Object.values(peer.connections);
-                    values.forEach(list => {
-                        if (Array.isArray(list)) list.forEach(c => hookConn(c));
-                    });
-                }
+            if (typeof peer !== 'undefined' && peer && !peer._v163PeerHooked && typeof peer.on === 'function') {
+                peer._v163PeerHooked = true;
+                peer.on('connection', (rawC) => {
+                    const dc = unwrapDataConn(rawC);
+                    if (dc && !dc._v163Hooked) {
+                        dc._v163Hooked = true;
+                        dc.on('data', (d) => handleGlobalPeerSignal(d, dc));
+                    }
+                });
             }
         }
 
-        // 2. La Invitat: arată Sala de Așteptare după introducerea numelui și trimite cererea
         function handleGuestWaitingRoom() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             if (!isGuestUrl) return;
@@ -3182,20 +3214,13 @@ updateConnectionStatusUI();
                 || localStorage.getItem('tabla_user_name')
                 || 'Invitat';
 
-            // Trimite cererea pe toate conexiunile deschise ale invitatului
-            const sendReq = (c) => {
-                if (c && c.open) c.send({ type: 'join_request', name: realName });
-            };
-            if (typeof conn !== 'undefined') sendReq(conn);
-            if (typeof peer !== 'undefined' && peer && peer.connections) {
-                const values = (peer.connections instanceof Map)
-                    ? Array.from(peer.connections.values())
-                    : Object.values(peer.connections);
-                values.forEach(list => { if (Array.isArray(list)) list.forEach(sendReq); });
-            }
+            getAllDataConnections().forEach(dc => {
+                if (dc.open) {
+                    try { dc.send({ type: 'join_request', name: realName }); } catch (e) {}
+                }
+            });
         }
 
-        // 3. La Admin: afișează notificarea stabilă (fără vibrații) Acceptă / Respinge
         function showAdmitRequestToast(peerId, guestName, connection) {
             const container = document.getElementById('admit-toast-container');
             if (!container) return;
@@ -3229,176 +3254,133 @@ updateConnectionStatusUI();
                 card.remove();
                 let tries = 0;
                 const sendConfirm = setInterval(() => {
-                    const liveConn = (typeof connections !== 'undefined' && connections.get(peerId)) || connection;
-                    if (liveConn && liveConn.open) liveConn.send({ type: 'join_approved' });
+                    getAllDataConnections().forEach(dc => {
+                        if (dc.open && dc.peer === peerId) {
+                            try { dc.send({ type: 'join_approved' }); } catch (e) {}
+                        }
+                    });
                     if (++tries >= 8) clearInterval(sendConfirm);
                 }, 350);
             };
             document.getElementById('rej-' + peerId).onclick = () => {
                 approvedGuests.add(peerId);
                 card.remove();
-                const liveConn = (typeof connections !== 'undefined' && connections.get(peerId)) || connection;
-                if (liveConn && liveConn.open) {
-                    liveConn.send({ type: 'join_rejected' });
-                    setTimeout(() => liveConn.close(), 300);
-                }
+                getAllDataConnections().forEach(dc => {
+                    if (dc.open && dc.peer === peerId) {
+                        try { dc.send({ type: 'join_rejected' }); } catch (e) {}
+                        setTimeout(() => { try { dc.close(); } catch (e) {} }, 300);
+                    }
+                });
             };
         }
 
         function checkAdminPendingGuests() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
+            if (isGuestUrl) return;
 
-            connections.forEach((c, pid) => {
-                if (!c || !c.open || approvedGuests.has(pid)) return;
+            getAllDataConnections().forEach(dc => {
+                const pid = dc.peer;
+                if (!dc.open || !pid || approvedGuests.has(pid)) return;
                 const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
                 const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid))
                     || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
-                showAdmitRequestToast(pid, gName, c);
+                showAdmitRequestToast(pid, gName, dc);
             });
         }
 
-        function applyRoleUIState() {
-            attachGlobalPeerHooks();
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            const amIAdmin = !isGuestUrl && ((typeof isAdmin !== 'undefined') ? isAdmin : true);
-            document.body.classList.toggle('guest-mode', !amIAdmin);
-
-            const dockHandBtn = document.getElementById('guest-hand-dock-btn');
-            if (dockHandBtn) {
-                dockHandBtn.style.display = amIAdmin ? 'none' : 'flex';
-            }
-
-            if (!amIAdmin) {
-                handleGuestWaitingRoom();
-                document.querySelectorAll('#menubar button').forEach(b => {
-                    if (b.innerText.includes('mâini ridicate') || b.innerText.includes('Ridică mâna')) {
-                        b.style.display = 'none';
-                    }
-                });
-            } else {
-                checkAdminPendingGuests();
-            }
-        }
-
-        setInterval(applyRoleUIState, 400);
-        applyRoleUIState();
-   
-          // V16.1: LISTĂ PARTICIPANȚI GARANTATĂ (ADMIN + USERI + DUMMY) LA ADMIN ȘI LA USER
         function buildCurrentRoster() {
             const roster = [];
             const adminName = (typeof myName !== 'undefined' && myName) ? myName : 'Admin';
             roster.push({ id: 'admin', name: adminName, role: 'admin' });
 
-            // 1. Adaugă invitații reali conectați
-            if (typeof connections !== 'undefined' && connections) {
-                connections.forEach((c, pid) => {
-                    if (c && c.open) {
-                        const pName = (typeof peerNames !== 'undefined' && peerNames.get(pid)) || 'Participant';
-                        if (!roster.some(r => r.name === pName)) {
-                            roster.push({ id: pid, name: pName, role: 'guest' });
-                        }
+            getAllDataConnections().forEach(dc => {
+                if (dc.open && dc.peer) {
+                    const pName = (typeof peerNames !== 'undefined' && peerNames.get(dc.peer)) || 'Participant';
+                    if (!roster.some(r => r.name === pName)) {
+                        roster.push({ id: dc.peer, name: pName, role: 'guest' });
                     }
-                });
-            }
-
-            // 2. Adaugă participanții Dummy (din cutiile video sau din lista Slack a Adminului)
-            document.querySelectorAll('#other-guests .video-box .video-label, #slack-dm-list .slack-ch-name').forEach(el => {
-                const txt = el.innerText.replace(/^[👤👑📢\s]+/, '').trim();
-                if (txt && txt !== 'Admin' && txt !== 'Tu' && txt !== adminName && !roster.some(r => r.name === txt)) {
-                    roster.push({ id: 'dummy_' + txt, name: txt, role: 'guest' });
                 }
             });
 
-            return roster;
-        }
-
-        function renderRosterEverywhere(roster) {
-            const panelBox = document.getElementById('guests-panel-box');
-            const otherGuestsDiv = document.getElementById('other-guests');
-            if (!panelBox || !otherGuestsDiv || !Array.isArray(roster)) return;
-
-            let rosterBox = document.getElementById('roster-names-box');
-            if (!rosterBox) {
-                rosterBox = document.createElement('div');
-                rosterBox.id = 'roster-names-box';
-                rosterBox.style.cssText = 'display:flex; flex-direction:column; gap:4px; padding:7px 7px 2px 7px; background:#ffffff;';
-                panelBox.insertBefore(rosterBox, otherGuestsDiv);
-            }
-
-            // Ascunde lista dacă panoul Participanți este pliat (.minimized)
-            rosterBox.style.display = panelBox.classList.contains('minimized') ? 'none' : 'flex';
-
-            const myCurrentName = (typeof myName !== 'undefined' && myName)
-                || (typeof userName !== 'undefined' && userName)
-                || localStorage.getItem('tabla_user_name')
-                || '';
-
-            rosterBox.innerHTML = roster.map(p => {
-                const isMe = myCurrentName && p.name === myCurrentName;
-                const badge = p.role === 'admin' ? '👑' : '👤';
-                const suffix = isMe ? ' <span style="color:#2563eb; font-weight:700;">(Tu)</span>' : '';
-                return `<div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">
-                    <span>${badge}</span>
-                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.name}${suffix}</span>
-                </div>`;
-            }).join('');
-
-            // La User: adaugă colegii și în lista de Mesaje Directe din Chat (dacă nu sunt deja acolo)
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            const dmList = document.getElementById('slack-dm-list');
-            if (isGuestUrl && dmList) {
-                roster.forEach(p => {
-                    if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
-                    const btnId = 'slack-btn-' + p.id;
-                    if (!document.getElementById(btnId)) {
-                        const btn = document.createElement('button');
-                        btn.id = btnId;
-                        btn.className = 'slack-ch-btn';
-                        btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
-                        btn.innerHTML = `<span class="slack-ch-name">👤 ${p.name}</span>`;
-                        dmList.appendChild(btn);
-                    }
-                });
-            }
-        }
-
-        function broadcastRosterToGuests() {
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (isGuestUrl) return;
-
-            const roster = buildCurrentRoster();
-            renderRosterEverywhere(roster);
-
-            if (typeof connections !== 'undefined' && connections) {
-                connections.forEach((c) => {
-                    if (c && c.open) {
-                        c.send({ type: 'roster_sync', roster: roster });
-                    }
-                });
-            }
-        }
-
-        // Leagă recepția `roster_sync` atât în interceptorul global, cât și direct pe conexiunea invitatului
-        const prevGlobalSignalV16 = handleGlobalPeerSignal;
-        handleGlobalPeerSignal = function(data, senderConn) {
-            prevGlobalSignalV16(data, senderConn);
-            if (data && data.type === 'roster_sync' && Array.isArray(data.roster)) {
-                window._latestGuestRoster = data.roster;
-                renderRosterEverywhere(data.roster);
-            }
-        };
-
-        setInterval(() => {
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (!isGuestUrl) {
-                broadcastRosterToGuests();
-            } else if (window._latestGuestRoster) {
-                renderRosterEverywhere(window._latestGuestRoster);
-            }
-        }, 800);
-
-
+            document.querySelectorAll('#slack-dm-list .slack-ch-name, #other-guests .video-box .video-label').forEach(el => {
+                const txt = el.innerText.replace(/^[👤👑📢\s]+/, '').trim();
+if (txt && txt !== 'Admin' && txt !== 'Tu' && txt !== adminName && !roster.some(r => r.name === txt)) {
+roster.push({ id: 'dummy_' + txt, name: txt, role: 'guest' });
+}
+});
+return roster;
+}
+function renderRosterEverywhere(roster) {
+const panelBox = document.getElementById('guests-panel-box');
+const otherGuestsDiv = document.getElementById('other-guests');
+if (!panelBox || !otherGuestsDiv || !Array.isArray(roster)) return;
+let rosterBox = document.getElementById('roster-names-box');
+if (!rosterBox) {
+rosterBox = document.createElement('div');
+rosterBox.id = 'roster-names-box';
+rosterBox.style.cssText = 'display:flex; flex-direction:column; gap:4px; padding:7px; background:#ffffff; border-bottom:1px solid #e2e8f0;';
+panelBox.insertBefore(rosterBox, otherGuestsDiv);
+}
+rosterBox.style.display = panelBox.classList.contains('minimized') ? 'none' : 'flex';
+const myCurrentName = (typeof myName !== 'undefined' && myName)
+|| (typeof userName !== 'undefined' && userName)
+|| localStorage.getItem('tabla_user_name')
+|| '';
+rosterBox.innerHTML = roster.map(p => {
+const isMe = myCurrentName && p.name === myCurrentName;
+const badge = p.role === 'admin' ? '👑' : '👤';
+const suffix = isMe ? ' (Tu)' : '';
+return <div style="display:flex; align-items:center; gap:6px; padding:5px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;"> <span>${badge}</span> <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.name}${suffix}</span> </div>;
+}).join('');
+const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+const dmList = document.getElementById('slack-dm-list');
+if (isGuestUrl && dmList) {
+roster.forEach(p => {
+if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
+const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+if (!document.getElementById(btnId)) {
+const btn = document.createElement('button');
+btn.id = btnId;
+btn.className = 'slack-ch-btn';
+btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
+btn.innerHTML = <span class="slack-ch-name">👤 ${p.name}</span>;
+dmList.appendChild(btn);
+}
+});
+}
+}
+function applyRoleUIState() {
+attachGlobalPeerHooks();
+const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+const amIAdmin = !isGuestUrl && ((typeof isAdmin !== 'undefined') ? isAdmin : true);
+document.body.classList.toggle('guest-mode', !amIAdmin);
+const dockHandBtn = document.getElementById('guest-hand-dock-btn');
+if (dockHandBtn) {
+dockHandBtn.style.display = amIAdmin ? 'none' : 'flex';
+}
+if (!amIAdmin) {
+handleGuestWaitingRoom();
+if (window._latestGuestRoster) renderRosterEverywhere(window._latestGuestRoster);
+document.querySelectorAll('#menubar button').forEach(b => {
+if (b.innerText.includes('mâini ridicate') || b.innerText.includes('Ridică mâna')) {
+b.style.display = 'none';
+}
+});
+} else {
+checkAdminPendingGuests();
+const roster = buildCurrentRoster();
+renderRosterEverywhere(roster);
+getAllDataConnections().forEach(dc => {
+if (dc.open) {
+try { dc.send({ type: 'roster_sync', roster: roster }); } catch (e) {}
+}
+});
+}
+}
+setInterval(applyRoleUIState, 600);
+applyRoleUIState();
+   
+      
      
     </script>
 </body>
