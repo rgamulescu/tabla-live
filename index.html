@@ -3167,6 +3167,21 @@ updateConnectionStatusUI();
 
 
 
+         // V15.6: EXTRAGERE CONEXIUNE DIRECT DIN PEER.CONNECTIONS (100% GARANTAT)
+        function getGuestActiveConn() {
+            if (typeof conn !== 'undefined' && conn && conn.open) return conn;
+            if (typeof peer !== 'undefined' && peer && peer.connections) {
+                for (const pid of Object.keys(peer.connections)) {
+                    const list = peer.connections[pid];
+                    if (Array.isArray(list)) {
+                        const openC = list.find(c => c && c.open);
+                        if (openC) return openC;
+                    }
+                }
+            }
+            return null;
+        }
+
         function handleGuestWaitingRoom() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             if (!isGuestUrl) return;
