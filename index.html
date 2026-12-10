@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<title>Tablă Interactivă Live Pro v16.4</title>
+<title>Tablă Interactivă Live Pro v16.5</title>
 
 
 
@@ -657,7 +657,7 @@
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
 
 
-<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.4</span>
+<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v16.5</span>
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
 
@@ -3376,11 +3376,11 @@ applyRoleUIState();
             const isMinimized = panelBox.classList.contains('minimized');
             rosterBox.style.display = isMinimized ? 'none' : 'flex';
 
-            // La User (sau când #other-guests nu are cutii video), ascundem #other-guests ca să nu lase spațiu alb gol!
-            const hasVideoBoxes = otherGuestsDiv.querySelectorAll('.video-box').length > 0;
-            otherGuestsDiv.style.display = (!isMinimized && !isGuestUrl && hasVideoBoxes) ? 'block' : 'none';
-            rosterBox.style.borderBottom = (!isGuestUrl && hasVideoBoxes) ? '1px solid #e2e8f0' : 'none';
-
+            // La Admin: afișează #other-guests ori de câte ori are camere sau participanți dummy înăuntru!
+            const hasGuestCards = otherGuestsDiv.children.length > 0;
+            otherGuestsDiv.style.display = (!isMinimized && !isGuestUrl && hasGuestCards) ? 'block' : 'none';
+            rosterBox.style.borderBottom = (!isGuestUrl && hasGuestCards) ? '1px solid #e2e8f0' : 'none';
+            
             const myCurrentName = (typeof myName !== 'undefined' && myName)
                 || (typeof userName !== 'undefined' && userName)
                 || localStorage.getItem('tabla_user_name')
