@@ -3096,40 +3096,70 @@ updateConnectionStatusUI();
       
 
 
-         // V15.6: EXTRAGERE CONEXIUNE DIRECT DIN PEER.CONNECTIONS (100% GARANTAT)
-        function getGuestActiveConn() {
-            if (typeof conn !== 'undefined' && conn && conn.open) return conn;
-            if (typeof peer !== 'undefined' && peer && peer.connections) {
-                for (const pid of Object.keys(peer.connections)) {
-                    const list = peer.connections[pid];
-                    if (Array.isArray(list)) {
-                        const openC = list.find(c => c && c.open);
-                        if (openC) return openC;
-                    }
-                }
-            }
-            return null;
-        }
-
-
-        // V15.6: SALĂ DE AȘTEPTARE + NOTIFICARE ACCEPTARE ADMIN + ROLURI
+         // V15.8: SALĂ DE AȘTEPTARE + ACCEPTARE ADMIN (ZERO VIBRAȚII & LIVRARE GARANTATĂ)
         const approvedGuests = new Set();
-        let lastHookedConn = null;
 
-        function getGuestActiveConn() {
-            if (typeof conn !== 'undefined' && conn && conn.open) return conn;
-            if (typeof peer !== 'undefined' && peer && peer.connections) {
-                for (const pid of Object.keys(peer.connections)) {
-                    const list = peer.connections[pid];
-                    if (Array.isArray(list)) {
-                        const openC = list.find(c => c && c.open);
-                        if (openC) return openC;
-                    }
+        // 1. Interceptează la nivel global orice mesaj PeerJS primit (funcționează 100% indiferent de variabilă)
+        function handleGlobalPeerSignal(data, senderConn) {
+            if (!data || typeof data !== 'object' || !data.type) return;
+
+            // La Invitat: primește aprobarea sau respingerea de la Admin
+            if (data.type === 'join_approved') {
+                const overlay = document.getElementById('waiting-room-overlay');
+                if (overlay) {
+                    overlay.dataset.approved = '1';
+                    overlay.style.display = 'none';
+                }
+            } else if (data.type === 'join_rejected') {
+                const msg = document.getElementById('waiting-room-msg');
+                if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
+                if (senderConn && typeof senderConn.close === 'function') {
+                    setTimeout(() => senderConn.close(), 1500);
                 }
             }
-            return null;
+
+            // La Admin: primește cererea de intrare cu numele real al invitatului
+            if (data.type === 'join_request' && senderConn && senderConn.peer) {
+                const pid = senderConn.peer;
+                if (approvedGuests.has(pid)) {
+                    if (senderConn.open) senderConn.send({ type: 'join_approved' });
+                } else {
+                    showAdmitRequestToast(pid, data.name || 'Invitat', senderConn);
+                }
+            }
         }
 
+        // Leagă interceptorul pe toate conexiunile existente și viitoare din `peer` și `connections`
+        function attachGlobalPeerHooks() {
+            const hookConn = (c) => {
+                if (!c || c._globalSignalHooked) return;
+                c._globalSignalHooked = true;
+                c.on('data', (d) => handleGlobalPeerSignal(d, c));
+            };
+
+            if (typeof connections !== 'undefined' && connections && typeof connections.forEach === 'function') {
+                connections.forEach(c => hookConn(c));
+            }
+            if (typeof conn !== 'undefined' && conn) {
+                hookConn(conn);
+            }
+            if (typeof peer !== 'undefined' && peer) {
+                if (!peer._globalConnHooked && typeof peer.on === 'function') {
+                    peer._globalConnHooked = true;
+                    peer.on('connection', (c) => hookConn(c));
+                }
+                if (peer.connections) {
+                    const values = (peer.connections instanceof Map)
+                        ? Array.from(peer.connections.values())
+                        : Object.values(peer.connections);
+                    values.forEach(list => {
+                        if (Array.isArray(list)) list.forEach(c => hookConn(c));
+                    });
+                }
+            }
+        }
+
+        // 2. La Invitat: arată Sala de Așteptare după introducerea numelui și trimite cererea
         function handleGuestWaitingRoom() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             if (!isGuestUrl) return;
@@ -3146,45 +3176,51 @@ updateConnectionStatusUI();
 
             if (overlay) overlay.style.display = 'flex';
 
-            const activeC = getGuestActiveConn();
-            if (activeC) {
-                if (lastHookedConn !== activeC) {
-                    lastHookedConn = activeC;
-                    activeC.on('data', (data) => {
-                        if (!data || !data.type) return;
-                        if (data.type === 'join_approved' && overlay) {
-                            overlay.dataset.approved = '1';
-                            overlay.style.display = 'none';
-                        } else if (data.type === 'join_rejected') {
-                            const msg = document.getElementById('waiting-room-msg');
-                            if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
-                            setTimeout(() => { activeC.close(); }, 1500);
-                        }
-                    });
-                }
+            const realName = (typeof myName !== 'undefined' && myName)
+                || (typeof userName !== 'undefined' && userName)
+                || document.getElementById('user-name-input')?.value
+                || localStorage.getItem('tabla_user_name')
+                || 'Invitat';
 
-                const realName = (typeof myName !== 'undefined' && myName)
-                    || (typeof userName !== 'undefined' && userName)
-                    || document.getElementById('user-name-input')?.value
-                    || localStorage.getItem('tabla_user_name')
-                    || 'Invitat';
-                activeC.send({ type: 'join_request', name: realName });
+            // Trimite cererea pe toate conexiunile deschise ale invitatului
+            const sendReq = (c) => {
+                if (c && c.open) c.send({ type: 'join_request', name: realName });
+            };
+            if (typeof conn !== 'undefined') sendReq(conn);
+            if (typeof peer !== 'undefined' && peer && peer.connections) {
+                const values = (peer.connections instanceof Map)
+                    ? Array.from(peer.connections.values())
+                    : Object.values(peer.connections);
+                values.forEach(list => { if (Array.isArray(list)) list.forEach(sendReq); });
             }
         }
 
+        // 3. La Admin: afișează notificarea stabilă (fără vibrații) Acceptă / Respinge
         function showAdmitRequestToast(peerId, guestName, connection) {
             const container = document.getElementById('admit-toast-container');
-            if (!container || document.getElementById('admit-' + peerId)) return;
+            if (!container) return;
+
+            const existing = document.getElementById('admit-' + peerId);
+            if (existing) {
+                const span = existing.querySelector('span');
+                if (span && guestName && guestName !== 'Invitat' && span.dataset.resolvedName !== guestName) {
+                    span.dataset.resolvedName = guestName;
+                    span.innerHTML = `🔔 <b>${guestName}</b> dorește să intre în sesiune`;
+                }
+                return;
+            }
 
             if (typeof playNotificationSound === 'function') playNotificationSound();
 
             const card = document.createElement('div');
             card.id = 'admit-' + peerId;
-            card.style.cssText = 'background:#1e293b; color:#f8fafc; border:2px solid #3b82f6; border-radius:12px; padding:12px 18px; display:flex; align-items:center; gap:12px; box-shadow:0 12px 30px rgba(0,0,0,0.45); font-size:13.5px; z-index:99999;';
+            card.style.cssText = 'background:#1e293b; color:#f8fafc; border:2px solid #3b82f6; border-radius:12px; padding:12px 18px; min-width:360px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 12px 30px rgba(0,0,0,0.45); font-size:13.5px; z-index:99999;';
             card.innerHTML = `
-                <span>🔔 <b>${guestName}</b> dorește să intre în sesiune</span>
-                <button id="acc-${peerId}" style="background:#16a34a; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:700; cursor:pointer;">✓ Acceptă</button>
-                <button id="rej-${peerId}" style="background:#dc2626; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">✕ Respinge</button>
+                <span data-resolved-name="${guestName}">🔔 <b>${guestName}</b> dorește să intre în sesiune</span>
+                <div style="display:flex; gap:8px; flex-shrink:0;">
+                    <button id="acc-${peerId}" style="background:#16a34a; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:700; cursor:pointer;">✓ Acceptă</button>
+                    <button id="rej-${peerId}" style="background:#dc2626; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">✕ Respinge</button>
+                </div>
             `;
             container.appendChild(card);
 
@@ -3195,8 +3231,8 @@ updateConnectionStatusUI();
                 const sendConfirm = setInterval(() => {
                     const liveConn = (typeof connections !== 'undefined' && connections.get(peerId)) || connection;
                     if (liveConn && liveConn.open) liveConn.send({ type: 'join_approved' });
-                    if (++tries >= 6) clearInterval(sendConfirm);
-                }, 400);
+                    if (++tries >= 8) clearInterval(sendConfirm);
+                }, 350);
             };
             document.getElementById('rej-' + peerId).onclick = () => {
                 approvedGuests.add(peerId);
@@ -3214,47 +3250,16 @@ updateConnectionStatusUI();
             if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
 
             connections.forEach((c, pid) => {
-                if (!c || !c.open) return;
-
-                if (approvedGuests.has(pid)) {
-                    if (!c._approvedReplyHooked) {
-                        c._approvedReplyHooked = true;
-                        c.on('data', (d) => {
-                            if (d && d.type === 'join_request' && approvedGuests.has(pid) && c.open) {
-                                c.send({ type: 'join_approved' });
-                            }
-                        });
-                    }
-                    return;
-                }
-
+                if (!c || !c.open || approvedGuests.has(pid)) return;
                 const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
                 const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid))
                     || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
-
                 showAdmitRequestToast(pid, gName, c);
-
-                const span = document.querySelector(`#admit-${pid} span`);
-                if (span && gName !== 'Invitat' && span.innerText.includes('Invitat')) {
-                    span.innerHTML = `🔔 <b>${gName}</b> dorește să intre în sesiune`;
-                }
-
-                if (!c._admitHooked) {
-                    c._admitHooked = true;
-                    c.on('data', (data) => {
-                        if (data && data.type === 'join_request' && data.name) {
-                            const s = document.querySelector(`#admit-${pid} span`);
-                            if (s) s.innerHTML = `🔔 <b>${data.name}</b> dorește să intre în sesiune`;
-                            if (approvedGuests.has(pid) && c.open) {
-                                c.send({ type: 'join_approved' });
-                            }
-                        }
-                    });
-                }
             });
         }
 
         function applyRoleUIState() {
+            attachGlobalPeerHooks();
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             const amIAdmin = !isGuestUrl && ((typeof isAdmin !== 'undefined') ? isAdmin : true);
             document.body.classList.toggle('guest-mode', !amIAdmin);
@@ -3278,7 +3283,7 @@ updateConnectionStatusUI();
 
         setInterval(applyRoleUIState, 400);
         applyRoleUIState();
-
+   
 
 
      
