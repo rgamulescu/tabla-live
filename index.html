@@ -1926,48 +1926,56 @@ updateConnectionStatusUI();
 
      splitRatio = 50;
 
-     function updateSplitLayout() {
-         const isSplit = document.body.classList.contains('split-screen-active');
-         const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
-         const leftStart = slidesHidden ? 76 : 198;
-         const rightEnd = 170;
-         const totalW = Math.max(400, window.innerWidth - leftStart - rightEnd);
+        function updateSplitLayout() {
+            const isSplit = document.body.classList.contains('split-screen-active');
+            const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
+            const leftStart = slidesHidden ? 76 : 198;
+            const rightEnd = 170;
+            const totalW = Math.max(400, window.innerWidth - leftStart - rightEnd);
 
-         const sBox = document.getElementById('screen-share-box');
-         const resizer = document.getElementById('split-resizer');
-         const ws = document.getElementById('workspace');
+            const sBox = document.getElementById('screen-share-box');
+            const resizer = document.getElementById('split-resizer');
+            const ws = document.getElementById('workspace');
 
-         if (isSplit && sBox && resizer && ws) {
-             const shareW = Math.round(totalW * (splitRatio / 100)) - 8;
-             sBox.style.left = leftStart + 'px';
-             sBox.style.width = shareW + 'px';
+            if (isSplit && sBox && resizer && ws) {
+                const shareW = Math.round(totalW * (splitRatio / 100)) - 8;
+                const boardAreaW = Math.max(200, totalW - shareW - 16);
 
-             resizer.style.left = (leftStart + shareW + 3) + 'px';
-             ws.style.left = (leftStart + shareW + 16) + 'px';
-             ws.style.right = rightEnd + 'px';
-         } else if (ws) {
-             ws.style.left = '0px';
-             ws.style.right = '0px';
-         }
-         fitBoardToScreen();
-     }
+                sBox.style.left = leftStart + 'px';
+                sBox.style.width = shareW + 'px';
 
-     const oldFitBoard = fitBoardToScreen;
-     fitBoardToScreen = function() {
-         const isSplit = document.body.classList.contains('split-screen-active');
-         if (!isSplit) { oldFitBoard(); return; }
-         const ws = document.getElementById('workspace');
-         const availW = Math.max(220, (ws ? ws.clientWidth : 400) - 24);
-         const availH = window.innerHeight - 110;
-         const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-         let finalW = availW;
-         let finalH = finalW / aspect;
-         if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
-         boardContainer.style.width = finalW + 'px';
-         boardContainer.style.height = finalH + 'px';
-         ctx.lineCap = 'round';
-         ctx.lineJoin = 'round';
-     };
+                resizer.style.left = (leftStart + shareW + 3) + 'px';
+                ws.style.left = (leftStart + shareW + 16) + 'px';
+                ws.style.right = rightEnd + 'px';
+
+                fitBoardToScreen(boardAreaW);
+            } else {
+                if (ws) {
+                    ws.style.left = '0px';
+                    ws.style.right = '0px';
+                }
+                fitBoardToScreen();
+            }
+        }
+
+        const oldFitBoard = fitBoardToScreen;
+        fitBoardToScreen = function(customAvailW) {
+            const isSplit = document.body.classList.contains('split-screen-active');
+            if (!isSplit) { oldFitBoard(); return; }
+            const availW = Math.max(180, (typeof customAvailW === 'number' ? customAvailW : 400) - 20);
+            const availH = window.innerHeight - 110;
+            const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
+            let finalW = availW;
+            let finalH = finalW / aspect;
+            if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
+            boardContainer.style.maxWidth = 'none';
+            boardContainer.style.maxHeight = 'none';
+            boardContainer.style.width = finalW + 'px';
+            boardContainer.style.height = finalH + 'px';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        };
+
 
      const resizerEl = document.getElementById('split-resizer');
      let draggingSplit = false;
