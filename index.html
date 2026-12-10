@@ -2095,20 +2095,21 @@ updateConnectionStatusUI();
 
      splitRatio = 50;
 
+       
         function updateSplitLayout() {
             const isSplit = document.body.classList.contains('split-screen-active');
             const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
             const leftStart = slidesHidden ? 76 : 198;
             const rightEnd = 16;
-            const totalW = Math.max(400, window.innerWidth - leftStart - rightEnd);
+            const totalW = Math.max(200, window.innerWidth - leftStart - rightEnd);
 
             const sBox = document.getElementById('screen-share-box');
             const resizer = document.getElementById('split-resizer');
             const ws = document.getElementById('workspace');
 
             if (isSplit && sBox && resizer && ws) {
-                const shareW = Math.round(totalW * (splitRatio / 100)) - 8;
-                const boardAreaW = Math.max(200, totalW - shareW - 16);
+                const shareW = Math.max(40, Math.round(totalW * (splitRatio / 100)) - 8);
+                const boardAreaW = Math.max(40, totalW - shareW - 16);
 
                 sBox.style.left = leftStart + 'px';
                 sBox.style.width = shareW + 'px';
@@ -2131,7 +2132,7 @@ updateConnectionStatusUI();
         fitBoardToScreen = function(customAvailW) {
             const isSplit = document.body.classList.contains('split-screen-active');
             if (!isSplit) { oldFitBoard(); return; }
-            const availW = Math.max(200, (typeof customAvailW === 'number' ? customAvailW : 400) - 8);
+            const availW = Math.max(40, (typeof customAvailW === 'number' ? customAvailW : 400) - 8);
             const availH = Math.max(300, window.innerHeight - 68);
             boardContainer.style.maxWidth = 'none';
             boardContainer.style.maxHeight = 'none';
@@ -2142,6 +2143,7 @@ updateConnectionStatusUI();
         };
 
 
+
      const resizerEl = document.getElementById('split-resizer');
      let draggingSplit = false;
      if (resizerEl) {
@@ -2150,14 +2152,15 @@ updateConnectionStatusUI();
              resizerEl.classList.add('dragging');
              resizerEl.setPointerCapture(e.pointerId);
          };
-         window.addEventListener('pointermove', (e) => {
-             if (!draggingSplit) return;
-             const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
-             const leftStart = slidesHidden ? 76 : 198;
-             const totalW = Math.max(400, window.innerWidth - leftStart - 170);
-             splitRatio = Math.min(75, Math.max(25, Math.round(((e.clientX - leftStart) / totalW) * 100)));
-             updateSplitLayout();
-         });
+             window.addEventListener('pointermove', (e) => {
+                if (!draggingSplit) return;
+                const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
+                const leftStart = slidesHidden ? 76 : 198;
+                const totalW = Math.max(200, window.innerWidth - leftStart - 16);
+                splitRatio = Math.min(95, Math.max(5, Math.round(((e.clientX - leftStart) / totalW) * 100)));
+                updateSplitLayout();
+            });
+
          window.addEventListener('pointerup', () => {
              if (draggingSplit) { draggingSplit = false; resizerEl.classList.remove('dragging'); }
          });
