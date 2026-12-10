@@ -163,7 +163,7 @@
         .hand-badge { background: #f59e0b; color: white; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700; }
         #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
          
-        /* REPARAȚIE FINALĂ SPLIT-SCREEN, VIDEO & DESEN PESTE ECRAN */
+           /* REPARAȚIE FINALĂ SPLIT-SCREEN, VIDEO & DESEN PESTE ECRAN */
         #video-panel { z-index: 40 !important; }
         #other-guests { z-index: 39 !important; }
         #chat-panel { z-index: 45 !important; }
@@ -179,30 +179,42 @@
             z-index: 10 !important;
         }
 
-        body.split-screen-active #screen-share-box {
+        #screen-share-box {
             position: fixed !important;
             top: 52px !important;
             bottom: 16px !important;
-            left: 198px !important;
+            left: 198px;
             right: auto !important;
-            width: calc((100vw - 384px) * var(--split-ratio, 50) / 100) !important;
-            max-width: none !important;
+            display: none;
+            flex-direction: column !important;
+            background: #0f172a !important;
+            border: 2px solid #2563eb !important;
+            border-radius: 10px !important;
+            overflow: hidden !important;
             z-index: 28 !important;
         }
-        body.split-screen-active #split-resizer {
+        #split-resizer {
             position: fixed !important;
             top: 52px !important;
             bottom: 16px !important;
-            left: calc(198px + ((100vw - 384px) * var(--split-ratio, 50) / 100) + 2px) !important;
             width: 10px !important;
-            display: flex !important;
+            background: #cbd5e1 !important;
+            border-radius: 6px !important;
+            cursor: col-resize !important;
+            display: none;
+            align-items: center !important;
+            justify-content: center !important;
+            color: #1e293b !important;
+            font-weight: 800 !important;
             z-index: 35 !important;
+            user-select: none !important;
         }
+        #split-resizer:hover, #split-resizer.dragging { background: #2563eb !important; color: white !important; }
+        body.split-screen-active #split-resizer { display: flex !important; }
         body.split-screen-active #workspace {
             position: fixed !important;
             top: 42px !important;
             bottom: 0 !important;
-            left: calc(198px + ((100vw - 384px) * var(--split-ratio, 50) / 100) + 14px) !important;
             right: 170px !important;
             width: auto !important;
             z-index: 20 !important;
@@ -453,7 +465,7 @@
 
         function toggleSlidesPanel() {
             document.getElementById('slides-panel').classList.toggle('hidden');
-            fitBoardToScreen();
+            updateSplitLayout();
         }
 
         let currentZoom = 1;
@@ -1879,7 +1891,7 @@ updateConnectionStatusUI();
                 screenVid.muted = true;
                 screenBox.style.display = 'flex';
                 document.body.classList.add('split-screen-active');
-                fitBoardToScreen();
+                updateSplitLayout();
 
                 clearScreenAnnotations(false);
                 document.getElementById('btn-share-screen').innerText = '⏹ Oprește Ecran';
@@ -1905,41 +1917,80 @@ updateConnectionStatusUI();
             screenVid.srcObject = null;
             screenBox.style.display = 'none';
             document.body.classList.remove('split-screen-active');
-            fitBoardToScreen();
+            updateSplitLayout();
 
             const btn = document.getElementById('btn-share-screen');
             if (btn) { btn.innerText = '🖥️ Partajează Ecran'; btn.style.background = '#0284c7'; }
             conn.send({ type: 'screen_state', active: false });
         }
 
-     const splitResizer = document.getElementById('split-resizer');
-     let isResizingSplit = false;
+     let splitRatio = 50;
 
-     if (splitResizer) {
-         splitResizer.addEventListener('pointerdown', (e) => {
-             isResizingSplit = true;
-             splitResizer.classList.add('dragging');
-             splitResizer.setPointerCapture(e.pointerId);
-         });
+     function updateSplitLayout() {
+         const isSplit = document.body.classList.contains('split-screen-active');
+         const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
+         const leftStart = slidesHidden ? 76 : 198;
+         const rightEnd = 170;
+         const totalW = Math.max(400, window.innerWidth - leftStart - rightEnd);
 
+         const sBox = document.getElementById('screen-share-box');
+         const resizer = document.getElementById('split-resizer');
+         const ws = document.getElementById('workspace');
+
+         if (isSplit && sBox && resizer && ws) {
+             const shareW = Math.round(totalW * (splitRatio / 100)) - 8;
+             sBox.style.left = leftStart + 'px';
+             sBox.style.width = shareW + 'px';
+
+             resizer.style.left = (leftStart + shareW + 3) + 'px';
+             ws.style.left = (leftStart + shareW + 16) + 'px';
+             ws.style.right = rightEnd + 'px';
+         } else if (ws) {
+             ws.style.left = '0px';
+             ws.style.right = '0px';
+         }
+         fitBoardToScreen();
+     }
+
+     const oldFitBoard = fitBoardToScreen;
+     fitBoardToScreen = function() {
+         const isSplit = document.body.classList.contains('split-screen-active');
+         if (!isSplit) { oldFitBoard(); return; }
+         const ws = document.getElementById('workspace');
+         const availW = Math.max(220, (ws ? ws.clientWidth : 400) - 24);
+         const availH = window.innerHeight - 110;
+         const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
+         let finalW = availW;
+         let finalH = finalW / aspect;
+         if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
+         boardContainer.style.width = finalW + 'px';
+         boardContainer.style.height = finalH + 'px';
+         ctx.lineCap = 'round';
+         ctx.lineJoin = 'round';
+     };
+
+     const resizerEl = document.getElementById('split-resizer');
+     let draggingSplit = false;
+     if (resizerEl) {
+         resizerEl.onpointerdown = (e) => {
+             draggingSplit = true;
+             resizerEl.classList.add('dragging');
+             resizerEl.setPointerCapture(e.pointerId);
+         };
          window.addEventListener('pointermove', (e) => {
-             if (!isResizingSplit) return;
+             if (!draggingSplit) return;
              const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
              const leftStart = slidesHidden ? 76 : 198;
-             const totalW = Math.max(300, window.innerWidth - leftStart - 186);
-             const rawPct = ((e.clientX - leftStart) / totalW) * 100;
-             splitRatio = Math.min(75, Math.max(25, Math.round(rawPct)));
-             document.documentElement.style.setProperty('--split-ratio', splitRatio + '%');
-             fitBoardToScreen();
+             const totalW = Math.max(400, window.innerWidth - leftStart - 170);
+             splitRatio = Math.min(75, Math.max(25, Math.round(((e.clientX - leftStart) / totalW) * 100)));
+             updateSplitLayout();
          });
-
          window.addEventListener('pointerup', () => {
-             if (isResizingSplit) {
-                 isResizingSplit = false;
-                 splitResizer.classList.remove('dragging');
-             }
+             if (draggingSplit) { draggingSplit = false; resizerEl.classList.remove('dragging'); }
          });
      }
+     window.addEventListener('resize', updateSplitLayout);
+
 
 
      
