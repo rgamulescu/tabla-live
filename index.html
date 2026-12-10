@@ -655,12 +655,9 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-<<<<<<< HEAD
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.6</span>
-=======
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.5</span>
->>>>>>> e57a37f8854b4a52384eb047c634addfbf3cba0f
 
+
+<span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.6</span>
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
 
@@ -3121,88 +3118,7 @@ updateConnectionStatusUI();
 
 
 
-<<<<<<< HEAD
-=======
-            const overlay = document.getElementById('waiting-room-overlay');
-            if (overlay && overlay.dataset.approved === '1') {
-                overlay.style.display = 'none';
-                return;
-            }
 
-            const modals = Array.from(document.querySelectorAll('[id*="modal"], .modal'));
-            const anyModalOpen = modals.some(m => m.id !== 'waiting-room-overlay' && window.getComputedStyle(m).display !== 'none');
-            if (anyModalOpen) return;
-
-            if (overlay) overlay.style.display = 'flex';
-
-            if (typeof conn !== 'undefined' && conn) {
-                // Releagă ascultătorul ori de câte ori obiectul `conn` este creat sau înlocuit
-                if (lastHookedConn !== conn) {
-                    lastHookedConn = conn;
-                    conn.on('data', (data) => {
-                        if (!data || !data.type) return;
-                        if (data.type === 'join_approved' && overlay) {
-                            overlay.dataset.approved = '1';
-                            overlay.style.display = 'none';
-                        } else if (data.type === 'join_rejected') {
-                            const msg = document.getElementById('waiting-room-msg');
-                            if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
-                            setTimeout(() => { conn.close(); }, 1500);
-                        }
-                    });
-                }
-
-                // Trimite periodic cererea până primește răspunsul de aprobare
-                if (conn.open) {
-                    const realName = (typeof myName !== 'undefined' && myName)
-                        || (typeof userName !== 'undefined' && userName)
-                        || document.getElementById('user-name-input')?.value
-                        || localStorage.getItem('tabla_user_name')
-                        || 'Invitat';
-                    conn.send({ type: 'join_request', name: realName });
-                }
-            }
-        }
-
-        function showAdmitRequestToast(peerId, guestName, connection) {
-            const container = document.getElementById('admit-toast-container');
-            if (!container || document.getElementById('admit-' + peerId)) return;
-
-            if (typeof playNotificationSound === 'function') playNotificationSound();
-
-            const card = document.createElement('div');
-            card.id = 'admit-' + peerId;
-            card.style.cssText = 'background:#1e293b; color:#f8fafc; border:2px solid #3b82f6; border-radius:12px; padding:12px 18px; display:flex; align-items:center; gap:12px; box-shadow:0 12px 30px rgba(0,0,0,0.45); font-size:13.5px; z-index:99999;';
-            card.innerHTML = `
-                <span>🔔 <b>${guestName}</b> dorește să intre în sesiune</span>
-                <button id="acc-${peerId}" style="background:#16a34a; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:700; cursor:pointer;">✓ Acceptă</button>
-                <button id="rej-${peerId}" style="background:#dc2626; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">✕ Respinge</button>
-            `;
-            container.appendChild(card);
-
-            document.getElementById('acc-' + peerId).onclick = () => {
-                approvedGuests.add(peerId);
-                card.remove();
-                // Trimite confirmarea imediat și o repetă de câteva ori pentru livrare 100% sigură
-                let tries = 0;
-                const sendConfirm = setInterval(() => {
-                    const liveConn = (typeof connections !== 'undefined' && connections.get(peerId)) || connection;
-                    if (liveConn && liveConn.open) liveConn.send({ type: 'join_approved' });
-                    if (++tries >= 6) clearInterval(sendConfirm);
-                }, 400);
-            };
-            document.getElementById('rej-' + peerId).onclick = () => {
-                approvedGuests.add(peerId);
-                card.remove();
-                const liveConn = (typeof connections !== 'undefined' && connections.get(peerId)) || connection;
-                if (liveConn && liveConn.open) {
-                    liveConn.send({ type: 'join_rejected' });
-                    setTimeout(() => liveConn.close(), 300);
-                }
-            };
-        }
-
->>>>>>> e57a37f8854b4a52384eb047c634addfbf3cba0f
         function checkAdminPendingGuests() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
