@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v13.0</title>
+<title>Tablă Interactivă Live Pro v13.2</title>
 
 
 
@@ -220,6 +220,108 @@
             z-index: 20 !important;
         }
 
+             /* COLOANĂ DREAPTA-SUS CU 3 CONTAINERE PLIABILE UNUL SUB ALTUL */
+     #right-dock {
+         position: fixed !important;
+         top: 52px !important;
+         right: 14px !important;
+         width: 164px !important;
+         max-height: calc(100vh - 64px) !important;
+         display: flex !important;
+         flex-direction: column !important;
+         align-items: flex-end !important;
+         gap: 8px !important;
+         z-index: 45 !important;
+         pointer-events: none !important;
+     }
+     #right-dock > * {
+         pointer-events: auto !important;
+     }
+
+     /* 1. Chat-ul stă primul în coloană */
+     #right-dock #chat-panel {
+         position: relative !important;
+         top: auto !important;
+         right: auto !important;
+         left: auto !important;
+         bottom: auto !important;
+         width: 375px !important;
+         max-height: 360px !important;
+     }
+     #right-dock #chat-panel.minimized {
+         width: 164px !important;
+         height: auto !important;
+     }
+
+     /* 2. Container Video Principal (Tu + Participant Activ) */
+     #video-panel {
+         position: relative !important;
+         top: auto !important;
+         right: auto !important;
+         bottom: auto !important;
+         left: auto !important;
+         width: 164px !important;
+         padding: 0 !important;
+         background: white !important;
+         border: 1px solid #cbd5e1 !important;
+         border-radius: 10px !important;
+         box-shadow: 0 4px 15px rgba(0,0,0,0.15) !important;
+         overflow: hidden !important;
+         display: flex !important;
+         flex-direction: column !important;
+     }
+     #video-panel-body {
+         padding: 7px;
+         display: flex;
+         flex-direction: column;
+         gap: 6px;
+     }
+     #video-panel.minimized #video-panel-body {
+         display: none !important;
+     }
+
+     /* 3. Container Participanți Secundari */
+     #guests-panel-box {
+         position: relative !important;
+         width: 164px !important;
+         background: white !important;
+         border: 1px solid #cbd5e1 !important;
+         border-radius: 10px !important;
+         box-shadow: 0 4px 15px rgba(0,0,0,0.15) !important;
+         overflow: hidden !important;
+         display: flex !important;
+         flex-direction: column !important;
+     }
+     #other-guests {
+         position: relative !important;
+         top: auto !important;
+         right: auto !important;
+         bottom: auto !important;
+         left: auto !important;
+         width: 100% !important;
+         max-height: 220px !important;
+         padding: 7px !important;
+         overflow-y: auto !important;
+     }
+     #guests-panel-box.minimized #other-guests {
+         display: none !important;
+     }
+
+     /* Antet comun pentru cele 2 panouri video */
+     .right-box-header {
+         background: #1e293b;
+         color: #f8fafc;
+         padding: 6px 10px;
+         font-size: 11.5px;
+         font-weight: 700;
+         display: flex;
+         align-items: center;
+         justify-content: space-between;
+         cursor: pointer;
+         user-select: none;
+     }
+     .right-box-header:hover { background: #334155; }
+
 
     
     
@@ -232,7 +334,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.0</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.2</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -380,25 +482,74 @@
 
     
 
-    <!-- VIDEO PANEL -->
-<!-- BANDA PARTICIPANȚI SECUNDARI (SUS DREAPTA) -->
-<div id="other-guests"></div>
+ <!-- COLOANA DIN DREAPTA-SUS: 3 CONTAINERE PLIABILE UNUL SUB ALTUL -->
+<div id="right-dock">
 
-<!-- VIDEO PANEL FOCUS (JOS DREAPTA: ADMIN + PARTICIPANT ACTIV) -->
-<div id="video-panel">
-    <div class="video-box">
-        <video id="remote-video" autoplay playsinline></video>
-        <span class="video-label" id="spotlight-label">Participant activ</span>
+    <!-- 1. PANOU CHAT STIL SLACK -->
+    <div id="chat-panel" class="minimized">
+        <div id="chat-header" onclick="toggleChatPanel()">
+            <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#1e293b; color:#facc15; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">0 noi</span></span>
+            <span style="display:flex; align-items:center; gap:8px;">
+                <button id="chat-sound-btn" onclick="event.stopPropagation(); toggleChatSound()" title="Sunet notificări chat: PORNIT" style="background:transparent; border:none; color:inherit; font-size:13px; cursor:pointer; padding:0;">🔔</button>
+                <span id="chat-toggle-icon">▸</span>
+            </span>
+        </div>
+        <div id="slack-layout">
+            <div id="slack-sidebar">
+                <div class="slack-section-title">Canale</div>
+                <button id="slack-btn-all" class="slack-ch-btn active" onclick="switchChatChannel('all')">
+                    <span class="slack-ch-name">📢 # Grup</span>
+                    <span id="slack-badge-all" class="slack-badge" style="display:none;">0</span>
+                </button>
+                <div class="slack-section-title" style="margin-top:6px;">Mesaje Directe</div>
+                <div id="slack-dm-list" style="display:flex; flex-direction:column; gap:3px;"></div>
+            </div>
+            <div id="slack-main">
+                <div id="slack-channel-topbar">📢 # Grup (Toți participanții)</div>
+                <div id="chat-messages"></div>
+                <div id="chat-input-box">
+                    <input type="text" id="chat-input" placeholder="Mesaj în # Grup..." onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                    <button onclick="sendChatMessage()" style="background:#1164a3; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Trimite</button>
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="video-box">
-        <video id="local-video" autoplay muted playsinline></video>
-        <span class="video-label">Tu</span>
+
+       <!-- 2. CONTAINER PARTICIPANȚI SECUNDARI -->
+    <div id="guests-panel-box">
+        <div class="right-box-header" onclick="toggleRightBox('guests-panel-box', 'guests-toggle-icon')">
+            <span>👥 Participanți</span>
+            <span id="guests-toggle-icon">▾</span>
+        </div>
+        <div id="other-guests"></div>
     </div>
-    <div id="media-controls">
-        <button id="btn-mic" class="secondary" onclick="toggleMic()">🎤 Mic ON</button>
-        <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
+
+    <!-- 3. CONTAINER VIDEO PRINCIPAL (TU + PARTICIPANT ACTIV) -->
+    <div id="video-panel">
+        <div class="right-box-header" onclick="toggleRightBox('video-panel', 'video-toggle-icon')">
+            <span>🎥 Cameră & Audio</span>
+            <span id="video-toggle-icon">▾</span>
+        </div>
+        <div id="video-panel-body">
+            <div class="video-box" style="width:100%;">
+                <video id="remote-video" autoplay playsinline></video>
+                <span class="video-label" id="spotlight-label">Participant activ</span>
+            </div>
+            <div class="video-box" style="width:100%;">
+                <video id="local-video" autoplay muted playsinline></video>
+                <span class="video-label">Tu</span>
+            </div>
+            <div id="media-controls">
+                <button id="btn-mic" class="secondary" onclick="toggleMic()">🎤 Mic ON</button>
+                <button id="btn-cam" class="secondary" onclick="toggleCam()">📷 Cam ON</button>
+            </div>
+        </div>
     </div>
+
+ 
+
 </div>
+
 
     <!-- PANOU CHAT STIL SLACK (GRUP + MESAJE DIRECTE) -->
     <div id="chat-panel" class="minimized">
@@ -1996,6 +2147,13 @@ updateConnectionStatusUI();
      }
      window.addEventListener('resize', updateSplitLayout);
 
+        function toggleRightBox(boxId, iconId) {
+            const box = document.getElementById(boxId);
+            const icon = document.getElementById(iconId);
+            if (!box) return;
+            const isMin = box.classList.toggle('minimized');
+            if (icon) icon.innerText = isMin ? '▸' : '▾';
+        }
 
 
      
