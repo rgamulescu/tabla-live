@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v14.6</title>
+<title>Tablă Interactivă Live Pro v14.8</title>
 
 
 
@@ -540,6 +540,38 @@
      }
 
 
+     /* V14.8: BADGE CU CIFRĂ GARANTAT VIZIBIL PE ICONIȚE */
+     .icon-corner-badge {
+         position: absolute !important;
+         top: 2px !important;
+         right: 2px !important;
+         left: auto !important;
+         min-width: 16px !important;
+         height: 16px !important;
+         padding: 0 4px !important;
+         background: #0f172a !important;
+         color: #facc15 !important;
+         border: 1.5px solid #ffffff !important;
+         border-radius: 999px !important;
+         font-size: 10px !important;
+         font-weight: 900 !important;
+         display: none;
+         align-items: center !important;
+         justify-content: center !important;
+         z-index: 99 !important;
+         pointer-events: none !important;
+         line-height: 1 !important;
+     }
+     .icon-corner-badge.visible {
+         display: flex !important;
+     }
+     #right-dock #chat-panel:not(.minimized) #chat-corner-badge,
+     #right-dock #guests-panel-box:not(.minimized) #guests-corner-badge {
+         display: none !important;
+     }
+
+
+
 
     </style>
 
@@ -549,7 +581,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.6</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.8</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -2814,6 +2846,73 @@ updateConnectionStatusUI();
             if (videoBox) videoBox.classList.add('has-alert');
         }
 
+        // V14.8: ACTUALIZARE SIGURĂ BADGE-URI + SALVARE AUTOMATĂ LA ÎNCHEIEREA SESIUNII
+        function refreshCornerBadges() {
+            const totalUnread = (typeof channelUnread === 'object' && channelUnread)
+                ? Object.values(channelUnread).reduce((a, b) => a + b, 0)
+                : 0;
+            const handsCount = (typeof raisedHands !== 'undefined' && raisedHands) ? raisedHands.size : 0;
+
+            setCornerBadge('chat-corner-badge', totalUnread);
+            setCornerBadge('guests-corner-badge', handsCount);
+        }
+
+        // Actualizează badge-urile la fiecare schimbare și sincronizează și cu butonul de mâini ridicate
+        setInterval(refreshCornerBadges, 800);
+
+        function autoSaveSessionBackup(reason = 'manual') {
+            try {
+                if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+
+                const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+                const backupData = {
+                    version: 'v14.8',
+                    savedAt: new Date().toISOString(),
+                    reason: reason,
+                    slides: (typeof slides !== 'undefined') ? slides : [],
+                    chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
+                };
+
+                // 1. Salvare locală rapidă în browser (pentru restaurare instantă)
+                localStorage.setItem('tabla_last_autosave', JSON.stringify(backupData));
+
+                // 2. Descărcare automată a fișierului lecției (.json) la încheierea sesiunii
+                const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Lectie_Tabla_${timestamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                console.error('Eroare la salvarea automată:', err);
+            }
+        }
+
+        // Leagă salvarea automată de butonul roșu "Închide" din bara de sus
+        document.querySelectorAll('button').forEach(btn => {
+            if (btn.innerText.trim() === 'Închide') {
+                const oldClick = btn.onclick;
+                btn.onclick = function(e) {
+                    autoSaveSessionBackup('close_button');
+                    if (typeof oldClick === 'function') oldClick.call(this, e);
+                };
+            }
+        });
+
+        // Backup silențios în localStorage dacă închizi tab-ul sau browserul accidental
+        window.addEventListener('beforeunload', () => {
+            try {
+                if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+                localStorage.setItem('tabla_last_autosave', JSON.stringify({
+                    savedAt: new Date().toISOString(),
+                    slides: (typeof slides !== 'undefined') ? slides : [],
+                    chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
+                }));
+            } catch (e) {}
+        });
 
 
      
