@@ -162,21 +162,35 @@
         #chat-input-box { display: flex; gap: 4px; padding: 7px; background: white; border-top: 1px solid #e2e8f0; flex-shrink: 0; }
         .hand-badge { background: #f59e0b; color: white; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 700; }
         #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
-         #screen-share-box {
-         position: fixed; top: 52px; left: 200px; right: 175px; bottom: 20px;
-         background: #0f172a; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
-         display: none; flex-direction: column; overflow: hidden; z-index: 28;
+         
+     /* MOD SPLIT-SCREEN VERTICAL LA PARTAJARE ECRAN */
+     #screen-share-box {
+         position: fixed !important;
+         top: 52px !important;
+         left: 198px !important;
+         width: calc((100vw - 380px) / 2) !important;
+         right: auto !important;
+         bottom: 16px !important;
+         background: #0f172a;
+         border-radius: 10px;
+         box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+         display: none;
+         flex-direction: column;
+         overflow: hidden;
+         z-index: 28;
          border: 2px solid #2563eb;
      }
-     #screen-share-banner {
-         background: #2563eb; color: white; padding: 6px 12px; font-size: 12px;
-         font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+     body.split-screen-active #workspace {
+         left: calc(198px + ((100vw - 380px) / 2) + 8px) !important;
+         right: 170px !important;
+         width: auto !important;
      }
-     #screen-share-stage { position: relative; flex: 1; background: #000; overflow: hidden; }
-     #screen-share-video { width: 100%; height: 100%; object-fit: contain; display: block; }
-     #screen-annotate-canvas {
-         position: absolute; inset: 0; width: 100%; height: 100%;
-         cursor: crosshair; z-index: 2; touch-action: none;
+     body.split-screen-active #slides-panel.hidden ~ #screen-share-box {
+         left: 76px !important;
+         width: calc((100vw - 258px) / 2) !important;
+     }
+     body.split-screen-active #slides-panel.hidden ~ #workspace {
+         left: calc(76px + ((100vw - 258px) / 2) + 8px) !important;
      }
 
     
@@ -630,11 +644,13 @@
         if (savedName) document.getElementById('host-name').value = savedName;
         function saveHostName() { localStorage.setItem('boardHostName', document.getElementById('host-name').value); }
 
-        function fitBoardToScreen() {
-            const availW = window.innerWidth - 290;
+          function fitBoardToScreen() {
+            const isSplit = document.body.classList.contains('split-screen-active');
+            const totalAvailW = window.innerWidth - 290;
+            const availW = isSplit ? Math.max(300, (totalAvailW / 2) - 45) : totalAvailW;
             const availH = window.innerHeight - 110;
             const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-            let finalW = Math.max(availW, 400);
+            let finalW = Math.max(availW, 280);
             let finalH = finalW / aspect;
             if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
             boardContainer.style.width = finalW + 'px';
@@ -642,8 +658,6 @@
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
         }
-        window.addEventListener('resize', fitBoardToScreen);
-        fitBoardToScreen();
 
    
                 let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
@@ -1317,10 +1331,13 @@
                     clearScreenAnnotations(false); 
                     return; 
                 } 
-                if (data.type === 'screen_state') { 
-                    screenBox.style.display = data.active ? 'flex' : 'none'; 
-                    return; 
-                }
+if (data.type === 'screen_state') {
+    screenBox.style.display = data.active ? 'flex' : 'none';
+    document.body.classList.toggle('split-screen-active', !!data.active);
+    fitBoardToScreen();
+    return;
+}
+
 if (data.type === 'mic_perm') {
     canGuestSpeak = data.canSpeak;
     isMicOn = data.canSpeak;
@@ -1833,6 +1850,9 @@ updateConnectionStatusUI();
                 screenVid.srcObject = screenStream;
                 screenVid.muted = true;
                 screenBox.style.display = 'flex';
+                document.body.classList.add('split-screen-active');
+                fitBoardToScreen();
+
                 clearScreenAnnotations(false);
                 document.getElementById('btn-share-screen').innerText = '⏹ Oprește Ecran';
                 document.getElementById('btn-share-screen').style.background = '#dc2626';
@@ -1856,6 +1876,9 @@ updateConnectionStatusUI();
             }
             screenVid.srcObject = null;
             screenBox.style.display = 'none';
+            document.body.classList.remove('split-screen-active');
+            fitBoardToScreen();
+
             const btn = document.getElementById('btn-share-screen');
             if (btn) { btn.innerText = '🖥️ Partajează Ecran'; btn.style.background = '#0284c7'; }
             conn.send({ type: 'screen_state', active: false });
