@@ -2330,30 +2330,7 @@ updateConnectionStatusUI();
             event.target.value = '';
         }
 
-        const prevStopShare = stopScreenShare;
-        stopScreenShare = function() {
-            prevStopShare();
-            const pdfFrame = document.getElementById('pdf-doc-frame');
-            const richViewer = document.getElementById('rich-doc-viewer');
-            if (pdfFrame) { pdfFrame.style.display = 'none'; pdfFrame.src = 'about:blank'; }
-            if (richViewer) { richViewer.style.display = 'none'; richViewer.innerHTML = ''; }
-            screenVid.style.display = 'block';
-            document.body.classList.remove('split-screen-active');
-            updateSplitLayout();
-        };
-
-        const prevToggleShare = toggleScreenShare;
-        toggleScreenShare = async function() {
-            const pdfFrame = document.getElementById('pdf-doc-frame');
-            const richViewer = document.getElementById('rich-doc-viewer');
-            if (pdfFrame) { pdfFrame.style.display = 'none'; pdfFrame.src = 'about:blank'; }
-            if (richViewer) { richViewer.style.display = 'none'; richViewer.innerHTML = ''; }
-            screenVid.style.display = 'block';
-            const titleEl = document.getElementById('screen-share-title');
-            if (titleEl) titleEl.innerText = '🖥️ Ecran partajat (Live)';
-            await prevToggleShare();
-        };
-
+  
 
         const prevStopShare = stopScreenShare;
         stopScreenShare = function() {
