@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v15.1</title>
+<title>Tablă Interactivă Live Pro v15.3</title>
 
 
 
@@ -656,7 +656,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.1</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v15.3</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -3080,52 +3080,46 @@ updateConnectionStatusUI();
 
      setInterval(syncRaiseHandButtonVisibility, 1000);
 
-
-         // V15.2: SALĂ DE AȘTEPTARE GARANTATĂ + ACCEPTARE ADMIN + BUTON 1-CLICK MÂNĂ
+        // V15.3: NUMELE PRIMUL -> SALĂ DE AȘTEPTARE -> NOTIFICARE GARANTATĂ LA ADMIN
         const approvedGuests = new Set();
-        let waitingRoomInitialized = false;
-        let adminPeerHooked = false;
+        let guestJoinSent = false;
 
-        // 1. La Invitat (URL conține ?join=): afișează imediat Sala de Așteptare și trimite cererea pe `conn`
-        function initGuestWaitingRoom() {
-            if (waitingRoomInitialized) return;
-            const urlParams = new URLSearchParams(window.location.search);
-            const joinId = urlParams.get('join');
-            if (!joinId) return; // Este Admin
+        // 1. La Invitat: afișează Sala de Așteptare ABIA DUPĂ ce a introdus numele (nu acoperă fereastra de nume!)
+        function handleGuestWaitingRoom() {
+            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+            if (!isGuestUrl) return;
 
-            waitingRoomInitialized = true;
+            // Verifică dacă fereastra/prompt-ul de nume este încă deschis(ă)
+            const nameModal = document.getElementById('name-modal') || document.getElementById('login-modal');
+            const isNameModalOpen = nameModal && window.getComputedStyle(nameModal).display !== 'none';
+            const savedName = (document.getElementById('user-name-input')?.value || localStorage.getItem('tabla_user_name') || '').trim();
+
+            if (isNameModalOpen || !savedName) return; // Așteaptă întâi să introducă numele!
+
             const overlay = document.getElementById('waiting-room-overlay');
-            if (overlay) overlay.style.display = 'flex';
+            if (overlay && !overlay.dataset.approved) {
+                overlay.style.display = 'flex';
+            }
 
-            const waitForConn = setInterval(() => {
-                if (typeof conn !== 'undefined' && conn) {
-                    clearInterval(waitForConn);
+            if (typeof conn !== 'undefined' && conn && conn.open && !guestJoinSent) {
+                guestJoinSent = true;
+                conn.send({ type: 'join_request', name: savedName });
 
-                    const sendJoinReq = () => {
-                        const myName = document.getElementById('user-name-input')?.value
-                            || localStorage.getItem('tabla_user_name')
-                            || 'Invitat';
-                        conn.send({ type: 'join_request', name: myName });
-                    };
-
-                    if (conn.open) sendJoinReq();
-                    conn.on('open', sendJoinReq);
-
-                    conn.on('data', (data) => {
-                        if (!data || !data.type) return;
-                        if (data.type === 'join_approved') {
-                            if (overlay) overlay.style.display = 'none';
-                        } else if (data.type === 'join_rejected') {
-                            const msg = document.getElementById('waiting-room-msg');
-                            if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
-                            setTimeout(() => { conn.close(); }, 1500);
-                        }
-                    });
-                }
-            }, 250);
+                conn.on('data', (data) => {
+                    if (!data || !data.type) return;
+                    if (data.type === 'join_approved' && overlay) {
+                        overlay.dataset.approved = '1';
+                        overlay.style.display = 'none';
+                    } else if (data.type === 'join_rejected') {
+                        const msg = document.getElementById('waiting-room-msg');
+                        if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
+                        setTimeout(() => { conn.close(); }, 1500);
+                    }
+                });
+            }
         }
 
-        // 2. La Admin: afișează notificarea Acceptă / Respinge când un invitat cere acces
+        // 2. La Admin: afișează notificarea Acceptă / Respinge pentru orice conexiune nouă din `connections`
         function showAdmitRequestToast(peerId, guestName, connection) {
             const container = document.getElementById('admit-toast-container');
             if (!container || document.getElementById('admit-' + peerId)) return;
@@ -3148,6 +3142,7 @@ updateConnectionStatusUI();
                 card.remove();
             };
             document.getElementById('rej-' + peerId).onclick = () => {
+                approvedGuests.add(peerId);
                 if (connection && connection.open) {
                     connection.send({ type: 'join_rejected' });
                     setTimeout(() => connection.close(), 300);
@@ -3156,28 +3151,33 @@ updateConnectionStatusUI();
             };
         }
 
-        function hookAdminWaitingRoom() {
-            if (adminPeerHooked) return;
+        function checkAdminPendingGuests() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (isGuestUrl) return;
+            if (isGuestUrl || typeof connections === 'undefined' || !connections) return;
 
-            if (typeof peer !== 'undefined' && peer && typeof peer.on === 'function') {
-                adminPeerHooked = true;
-                peer.on('connection', (incomingConn) => {
-                    incomingConn.on('data', (data) => {
-                        if (data && data.type === 'join_request') {
-                            if (!approvedGuests.has(incomingConn.peer)) {
-                                showAdmitRequestToast(incomingConn.peer, data.name || 'Invitat', incomingConn);
-                            } else if (incomingConn.open) {
-                                incomingConn.send({ type: 'join_approved' });
+            connections.forEach((c, pid) => {
+                if (!approvedGuests.has(pid) && c && c.open) {
+                    const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid)) || 'Invitat';
+                    showAdmitRequestToast(pid, gName, c);
+
+                    // Dacă invitatul retrimite cererea după ce a introdus numele, actualizează numele din toast
+                    if (!c._admitHooked) {
+                        c._admitHooked = true;
+                        c.on('data', (data) => {
+                            if (data && data.type === 'join_request' && data.name) {
+                                const span = document.querySelector(`#admit-${pid} span`);
+                                if (span) span.innerHTML = `🔔 <b>${data.name}</b> dorește să intre în sesiune`;
+                                if (approvedGuests.has(pid) && c.open) {
+                                    c.send({ type: 'join_approved' });
+                                }
                             }
-                        }
-                    });
-                });
-            }
+                        });
+                    }
+                }
+            });
         }
 
-        // 3. Sincronizează rolul (Admin vs Invitat) și butoanele vizibile
+        // 3. Sincronizează rolul și verifică starea la fiecare 400ms
         function applyRoleUIState() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             const amIAdmin = !isGuestUrl && ((typeof isAdmin !== 'undefined') ? isAdmin : true);
@@ -3189,20 +3189,21 @@ updateConnectionStatusUI();
             }
 
             if (!amIAdmin) {
-                initGuestWaitingRoom();
+                handleGuestWaitingRoom();
                 document.querySelectorAll('#menubar button').forEach(b => {
                     if (b.innerText.includes('mâini ridicate') || b.innerText.includes('Ridică mâna')) {
                         b.style.display = 'none';
                     }
                 });
             } else {
-                hookAdminWaitingRoom();
+                checkAdminPendingGuests();
             }
         }
 
-        setInterval(applyRoleUIState, 300);
+        setInterval(applyRoleUIState, 400);
         applyRoleUIState();
 
+ 
 
 
 
