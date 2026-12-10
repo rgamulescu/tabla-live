@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v12.1</title>
+<title>Tablă Interactivă Live Pro v13.0</title>
 
 
 
@@ -164,11 +164,14 @@
         #hands-alert-btn { display: none; background: #f59e0b; color: #1e293b; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
          
      /* MOD SPLIT-SCREEN VERTICAL LA PARTAJARE ECRAN */
+       :root { --split-ratio: 50%; }
+
+     /* MOD SPLIT-SCREEN REGLABIL (STÂNGA: SCREEN SHARE | DREAPTA: TABLĂ) */
      #screen-share-box {
          position: fixed !important;
          top: 52px !important;
          left: 198px !important;
-         width: calc((100vw - 380px) / 2) !important;
+         width: calc((100vw - 384px) * var(--split-ratio) / 100) !important;
          right: auto !important;
          bottom: 16px !important;
          background: #0f172a;
@@ -180,20 +183,52 @@
          z-index: 28;
          border: 2px solid #2563eb;
      }
+     #split-resizer {
+         position: fixed;
+         top: 52px;
+         bottom: 16px;
+         left: calc(198px + ((100vw - 384px) * var(--split-ratio) / 100) + 2px);
+         width: 10px;
+         background: #cbd5e1;
+         border-radius: 6px;
+         cursor: col-resize;
+         z-index: 35;
+         display: none;
+         align-items: center;
+         justify-content: center;
+         color: #334155;
+         font-size: 12px;
+         font-weight: 800;
+         user-select: none;
+         transition: background 0.15s;
+     }
+     #split-resizer:hover, #split-resizer.dragging {
+         background: #2563eb;
+         color: #ffffff;
+     }
+     body.split-screen-active #split-resizer {
+         display: flex;
+     }
      body.split-screen-active #workspace {
-         left: calc(198px + ((100vw - 380px) / 2) + 8px) !important;
+         left: calc(198px + ((100vw - 384px) * var(--split-ratio) / 100) + 14px) !important;
          right: 170px !important;
          width: auto !important;
      }
      body.split-screen-active #slides-panel.hidden ~ #screen-share-box {
          left: 76px !important;
-         width: calc((100vw - 258px) / 2) !important;
+         width: calc((100vw - 262px) * var(--split-ratio) / 100) !important;
+     }
+     body.split-screen-active #slides-panel.hidden ~ #split-resizer {
+         left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 2px) !important;
      }
      body.split-screen-active #slides-panel.hidden ~ #workspace {
-         left: calc(76px + ((100vw - 258px) / 2) + 8px) !important;
+         left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 14px) !important;
      }
 
-    
+           body.split-screen-active:has(#slides-panel.hidden) #workspace {
+            left: calc(76px + ((100vw - 262px) * var(--split-ratio) / 100) + 14px) !important;
+        }
+ 
     
     
     
@@ -205,7 +240,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-        <span id="app-version" style="font-size: 11px; color: #94a3b8; font-weight: 600; padding: 2px 6px; background: #0f172a; border-radius: 4px;">v12.2</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.0</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -349,6 +384,7 @@
          <canvas id="screen-annotate-canvas" width="1600" height="900"></canvas>
      </div>
  </div>
+ <div id="split-resizer" title="Trage stânga / dreapta pentru a redimensiona">⋮</div>
 
     
 
@@ -438,6 +474,7 @@
 
         function toggleSlidesPanel() {
             document.getElementById('slides-panel').classList.toggle('hidden');
+            fitBoardToScreen();
         }
 
         let currentZoom = 1;
@@ -645,20 +682,31 @@
         if (savedName) document.getElementById('host-name').value = savedName;
         function saveHostName() { localStorage.setItem('boardHostName', document.getElementById('host-name').value); }
 
-          function fitBoardToScreen() {
-            const isSplit = document.body.classList.contains('split-screen-active');
-            const totalAvailW = window.innerWidth - 290;
-            const availW = isSplit ? Math.max(300, (totalAvailW / 2) - 45) : totalAvailW;
-            const availH = window.innerHeight - 110;
-            const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-            let finalW = Math.max(availW, 280);
-            let finalH = finalW / aspect;
-            if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
-            boardContainer.style.width = finalW + 'px';
-            boardContainer.style.height = finalH + 'px';
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-        }
+     let splitRatio = 50;
+
+     function fitBoardToScreen() {
+         const isSplit = document.body.classList.contains('split-screen-active');
+         const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
+         const leftOffset = slidesHidden ? 76 : 198;
+         const rightOffset = 170;
+         const totalWorkW = Math.max(400, window.innerWidth - leftOffset - rightOffset);
+
+         const availW = isSplit
+             ? Math.max(240, totalWorkW * ((100 - splitRatio) / 100) - 24)
+             : (window.innerWidth - 290);
+         const availH = window.innerHeight - 110;
+         const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
+
+         let finalW = Math.max(availW, 240);
+         let finalH = finalW / aspect;
+         if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
+
+         boardContainer.style.width = finalW + 'px';
+         boardContainer.style.height = finalH + 'px';
+         ctx.lineCap = 'round';
+         ctx.lineJoin = 'round';
+     }
+
 
    
                 let isDrawing = false, currentColor = '#000000', currentTool = 'pen';
@@ -1885,6 +1933,34 @@ updateConnectionStatusUI();
             conn.send({ type: 'screen_state', active: false });
         }
 
+     const splitResizer = document.getElementById('split-resizer');
+     let isResizingSplit = false;
+
+     if (splitResizer) {
+         splitResizer.addEventListener('pointerdown', (e) => {
+             isResizingSplit = true;
+             splitResizer.classList.add('dragging');
+             splitResizer.setPointerCapture(e.pointerId);
+         });
+
+         window.addEventListener('pointermove', (e) => {
+             if (!isResizingSplit) return;
+             const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
+             const leftStart = slidesHidden ? 76 : 198;
+             const totalW = Math.max(300, window.innerWidth - leftStart - 186);
+             const rawPct = ((e.clientX - leftStart) / totalW) * 100;
+             splitRatio = Math.min(75, Math.max(25, Math.round(rawPct)));
+             document.documentElement.style.setProperty('--split-ratio', splitRatio + '%');
+             fitBoardToScreen();
+         });
+
+         window.addEventListener('pointerup', () => {
+             if (isResizingSplit) {
+                 isResizingSplit = false;
+                 splitResizer.classList.remove('dragging');
+             }
+         });
+     }
 
 
      
