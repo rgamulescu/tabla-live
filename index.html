@@ -211,14 +211,15 @@
         }
         #split-resizer:hover, #split-resizer.dragging { background: #2563eb !important; color: white !important; }
         body.split-screen-active #split-resizer { display: flex !important; }
-        body.split-screen-active #workspace {
+               body.split-screen-active #workspace {
             position: fixed !important;
             top: 42px !important;
             bottom: 0 !important;
-            right: 170px !important;
+            right: 16px !important;
             width: auto !important;
             z-index: 20 !important;
         }
+
 
     
     
@@ -1930,7 +1931,7 @@ updateConnectionStatusUI();
             const isSplit = document.body.classList.contains('split-screen-active');
             const slidesHidden = document.getElementById('slides-panel')?.classList.contains('hidden');
             const leftStart = slidesHidden ? 76 : 198;
-            const rightEnd = 170;
+            const rightEnd = 16;
             const totalW = Math.max(400, window.innerWidth - leftStart - rightEnd);
 
             const sBox = document.getElementById('screen-share-box');
@@ -1962,16 +1963,12 @@ updateConnectionStatusUI();
         fitBoardToScreen = function(customAvailW) {
             const isSplit = document.body.classList.contains('split-screen-active');
             if (!isSplit) { oldFitBoard(); return; }
-            const availW = Math.max(180, (typeof customAvailW === 'number' ? customAvailW : 400) - 20);
-            const availH = window.innerHeight - 110;
-            const aspect = VIRTUAL_WIDTH / VIRTUAL_HEIGHT;
-            let finalW = availW;
-            let finalH = finalW / aspect;
-            if (finalH > availH) { finalH = availH; finalW = availH * aspect; }
+            const availW = Math.max(200, (typeof customAvailW === 'number' ? customAvailW : 400) - 8);
+            const availH = Math.max(300, window.innerHeight - 68);
             boardContainer.style.maxWidth = 'none';
             boardContainer.style.maxHeight = 'none';
-            boardContainer.style.width = finalW + 'px';
-            boardContainer.style.height = finalH + 'px';
+            boardContainer.style.width = availW + 'px';
+            boardContainer.style.height = availH + 'px';
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
         };
