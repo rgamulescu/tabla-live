@@ -671,6 +671,30 @@
 
 
  <script>
+            window.addEventListener('wheel', function(e) {
+            const stg = document.getElementById('screen-share-stage');
+            const sBox = document.getElementById('screen-share-box');
+            if (!stg || !sBox || sBox.style.display === 'none') return;
+
+            const rect = stg.getBoundingClientRect();
+            const isOverStage = (
+                e.clientX >= rect.left && e.clientX <= rect.right &&
+                e.clientY >= rect.top && e.clientY <= rect.bottom
+            );
+            if (!isOverStage) return;
+
+            const pdfFrame = document.getElementById('pdf-doc-frame');
+            const isPdfVisible = pdfFrame && pdfFrame.style.display !== 'none';
+
+            if (currentTool === 'hand' || e.ctrlKey || !isPdfVisible) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (typeof zoomLeftPane === 'function') {
+                    zoomLeftPane(e.deltaY < 0 ? 0.2 : -0.2, e.clientX - rect.left, e.clientY - rect.top);
+                }
+            }
+        }, { passive: false, capture: true });
+
         const boardContainer = document.getElementById('board-container');
         const canvas = document.getElementById('board');
         const ctx = canvas.getContext('2d');
