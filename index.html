@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v13.5</title>
+<title>Tablă Interactivă Live Pro v13.6</title>
 
 
 
@@ -371,6 +371,31 @@
             border: none !important;
         }
 
+             /* V13.6: FARA BENZI NEGRE + CONTAINER PAN & ZOOM */
+     #screen-share-stage {
+         position: relative !important;
+         overflow: hidden !important;
+         background: #0f172a !important;
+     }
+     #screen-pan-zoom-layer {
+         position: relative !important;
+         width: 100% !important;
+         height: 100% !important;
+         transform-origin: 0 0 !important;
+         will-change: transform;
+     }
+     #screen-share-video {
+         object-fit: cover !important;
+         width: 100% !important;
+         height: 100% !important;
+     }
+     #left-dock #tool-hand.active-tool,
+     #left-dock #tool-hand.active {
+         background: #fef3c7 !important;
+         border: 2px solid #f59e0b !important;
+         color: #b45309 !important;
+     }
+
     
     
     </style>
@@ -381,7 +406,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.5</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.6</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -464,6 +489,8 @@
  <div id="left-dock">
      <button class="tool-icon" title="Ascunde trusa" onclick="toggleLeftDock()">◀</button>
      <button id="tool-pointer" class="tool-icon" title="Pointer / Cursor (Esc - Ieși din modul desen)" onclick="setTool('pointer')">↖</button>
+      <button id="tool-hand" class="tool-icon" title="Mână: Trage și mută ecranul partajat (stânga/dreapta/sus/jos)" onclick="setTool('hand')">✋</button>
+
      <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
      <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
      <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
@@ -514,25 +541,30 @@
             <canvas id="board"></canvas>
         </div>
     </div>
-    <!-- FEREASTRĂ PARTAJARE ECRAN / PDF INTERACTIV + ADNOTARE LIVE -->
-    <div id="screen-share-box">
-        <div id="screen-share-banner">
-            <span id="screen-share-title" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 Document / Ecran</span>
-            <div style="display:flex; gap:5px; flex-shrink:0;">
-                <button onclick="document.getElementById('pdf-doc-input').click()" style="background:#0d9488; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">📂 Alt Fișier</button>
-                <button onclick="clearScreenAnnotations()" style="background:#334155; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">🧹 Șterge desenul</button>
-                <button id="btn-stop-share" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">✕ Închide</button>
-            </div>
-        </div>
-        <div id="screen-share-stage">
-            <video id="screen-share-video" autoplay playsinline></video>
-            <iframe id="pdf-doc-frame" style="display:none; width:100%; height:100%; border:none; background:#ffffff;"></iframe>
+ <!-- FEREASTRĂ PARTAJARE ECRAN / FIȘIER + PAN & ZOOM + ADNOTARE LIVE -->
+ <div id="screen-share-box">
+     <div id="screen-share-banner" style="gap: 6px; flex-wrap: wrap;">
+         <span id="screen-share-title" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width: 150px;">🖥️ Ecran partajat</span>
+         <div style="display:flex; align-items:center; gap:4px; margin-left:auto; flex-shrink:0;">
+             <button id="btn-pan-hand" onclick="setTool(currentTool === 'hand' ? 'pointer' : 'hand')" title="Mână: Trage imaginea stânga-dreapta-sus-jos" style="background:#f59e0b; color:#1e293b; border:none; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:800; cursor:pointer;">✋ Mută</button>
+             <button onclick="zoomLeftPane(-0.2)" title="Micșorează (Zoom Out)" style="background:#1e293b; color:white; border:1px solid #475569; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:800; cursor:pointer;">−</button>
+             <span id="left-zoom-label" onclick="resetLeftPaneZoom()" title="Click pentru resetare la 100%" style="font-size:11px; font-weight:700; color:#f8fafc; cursor:pointer; min-width:36px; text-align:center;">100%</span>
+             <button onclick="zoomLeftPane(0.2)" title="Mărește (Zoom In)" style="background:#1e293b; color:white; border:1px solid #475569; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:800; cursor:pointer;">+</button>
+             <button onclick="document.getElementById('pdf-doc-input').click()" style="background:#0d9488; color:white; border:none; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">📂 Alt Fișier</button>
+             <button onclick="clearScreenAnnotations()" style="background:#334155; color:white; border:none; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">🧹 Șterge</button>
+             <button id="btn-stop-share" onclick="stopScreenShare()" style="background:#dc2626; color:white; border:none; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">✕</button>
+         </div>
+     </div>
+     <div id="screen-share-stage">
+         <div id="screen-pan-zoom-layer">
+             <video id="screen-share-video" autoplay playsinline></video>
+             <iframe id="pdf-doc-frame" style="display:none; width:100%; height:100%; border:none; background:#ffffff;"></iframe>
              <div id="rich-doc-viewer" style="display:none; width:100%; height:100%; overflow:auto; background:#ffffff; color:#1e293b; padding:18px; box-sizing:border-box; font-family:sans-serif; line-height:1.6;"></div>
-             <div id="rich-doc-viewer" style="display:none; width:100%; height:100%; overflow:auto; background:#ffffff; color:#1e293b; padding:18px; box-sizing:border-box; font-family:sans-serif; line-height:1.6;"></div>
+             <canvas id="screen-annotate-canvas" width="1600" height="900"></canvas>
+         </div>
+     </div>
+ </div>
 
-            <canvas id="screen-annotate-canvas" width="1600" height="900"></canvas>
-        </div>
-    </div>
 
  <div id="split-resizer" title="Trage stânga / dreapta pentru a redimensiona">⋮</div>
 
@@ -2353,6 +2385,98 @@ updateConnectionStatusUI();
             const titleEl = document.getElementById('screen-share-title');
             if (titleEl) titleEl.innerText = '🖥️ Ecran partajat (Live)';
             await prevToggleShare(); 
+        };
+
+             // V13.6: LOGICA PENTRU MÂNĂ (PAN STÂNGA-DREAPTA-SUS-JOS) & ZOOM PE ECRANUL PARTAJAT
+        let leftZoom = 1, leftPanX = 0, leftPanY = 0;
+        let isLeftPanning = false, panStartX = 0, panStartY = 0;
+
+        function applyLeftPanZoom() {
+            const layer = document.getElementById('screen-pan-zoom-layer');
+            const lbl = document.getElementById('left-zoom-label');
+            if (layer) {
+                layer.style.transform = `translate(${leftPanX}px, ${leftPanY}px) scale(${leftZoom})`;
+            }
+            if (lbl) {
+                lbl.innerText = Math.round(leftZoom * 100) + '%';
+            }
+        }
+
+        function zoomLeftPane(delta) {
+            leftZoom = Math.min(4, Math.max(0.5, +(leftZoom + delta).toFixed(2)));
+            if (leftZoom === 1) { leftPanX = 0; leftPanY = 0; }
+            applyLeftPanZoom();
+        }
+
+        function resetLeftPaneZoom() {
+            leftZoom = 1;
+            leftPanX = 0;
+            leftPanY = 0;
+            applyLeftPanZoom();
+        }
+
+        const stageEl = document.getElementById('screen-share-stage');
+        if (stageEl) {
+            stageEl.addEventListener('pointerdown', (e) => {
+                if (currentTool !== 'hand') return;
+                isLeftPanning = true;
+                panStartX = e.clientX - leftPanX;
+                panStartY = e.clientY - leftPanY;
+                stageEl.style.cursor = 'grabbing';
+                stageEl.setPointerCapture(e.pointerId);
+            });
+
+            stageEl.addEventListener('pointermove', (e) => {
+                if (!isLeftPanning) return;
+                leftPanX = e.clientX - panStartX;
+                leftPanY = e.clientY - panStartY;
+                applyLeftPanZoom();
+            });
+
+            stageEl.addEventListener('pointerup', () => {
+                if (isLeftPanning) {
+                    isLeftPanning = false;
+                    stageEl.style.cursor = (currentTool === 'hand') ? 'grab' : 'default';
+                }
+            });
+
+            // Zoom rapid cu Ctrl + Rotița mouse-ului peste ecranul partajat
+            stageEl.addEventListener('wheel', (e) => {
+                if (e.ctrlKey || currentTool === 'hand') {
+                    e.preventDefault();
+                    zoomLeftPane(e.deltaY < 0 ? 0.15 : -0.15);
+                }
+            }, { passive: false });
+        }
+
+        const setToolBeforeHand = setTool;
+        setTool = function(tool) {
+            setToolBeforeHand(tool);
+            const ann = document.getElementById('screen-annotate-canvas');
+            const stg = document.getElementById('screen-share-stage');
+            const handBtn = document.getElementById('btn-pan-hand');
+
+            if (ann) {
+                const blockAnn = (tool === 'pointer' || tool === 'hand');
+                ann.style.setProperty('pointer-events', blockAnn ? 'none' : 'auto', 'important');
+                ann.style.cursor = (tool === 'hand') ? 'grab' : ((tool === 'pointer') ? 'default' : 'crosshair');
+            }
+            if (stg) {
+                stg.style.cursor = (tool === 'hand') ? 'grab' : 'default';
+            }
+            if (handBtn) {
+                handBtn.style.outline = (tool === 'hand') ? '2px solid #ffffff' : 'none';
+            }
+        };
+
+        const updateCursorBeforeHand = updateCursorStyle;
+        updateCursorStyle = function() {
+            if (currentTool === 'hand') {
+                canvas.style.cursor = 'grab';
+                if (eraserCursor) eraserCursor.style.display = 'none';
+                return;
+            }
+            updateCursorBeforeHand();
         };
 
      
