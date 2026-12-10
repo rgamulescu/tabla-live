@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v14.0</title>
+<title>Tablă Interactivă Live Pro v14.1</title>
 
 
 
@@ -406,7 +406,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.0</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.1</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -2357,7 +2357,7 @@ updateConnectionStatusUI();
                         richViewer.innerHTML = '<p style="color:#dc2626;">Nu s-a putut citi fișierul .docx. Salvează-l ca PDF pentru afișare completă.</p>';
                     }
                 }
-            } else if (nameLower.endsWith('.pptx')) {
+             } else if (nameLower.endsWith('.pptx')) {
                 if (richViewer) {
                     richViewer.style.display = 'block';
                     richViewer.style.background = '#1e293b';
@@ -2382,7 +2382,27 @@ updateConnectionStatusUI();
                         } else {
                             let html = '';
                             for (let i = 0; i < slideFiles.length; i++) {
-                                const xmlText = await zip.files[slideFiles[i]].async('string');
+                                const slidePath = slideFiles[i];
+                                const slideName = slidePath.split('/').pop();
+                                const relsPath = `ppt/slides/_rels/${slideName}.rels`;
+
+                                // 1. Mapează imaginile asociate acestui slide
+                                const relMap = {};
+                                if (zip.files[relsPath]) {
+                                    const relsXml = await zip.files[relsPath].async('string');
+                                    const relsDoc = new DOMParser().parseFromString(relsXml, 'application/xml');
+                                    Array.from(relsDoc.getElementsByTagName('Relationship')).forEach(rel => {
+                                        const type = rel.getAttribute('Type') || '';
+                                        if (type.endsWith('/image')) {
+                                            const rId = rel.getAttribute('Id');
+                                            const target = rel.getAttribute('Target').replace(/^\.\.\//, 'ppt/');
+                                            relMap[rId] = target;
+                                        }
+                                    });
+                                }
+
+                                // 2. Extrage textul slide-ului
+                                const xmlText = await zip.files[slidePath].async('string');
                                 const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
                                 const paragraphs = Array.from(doc.getElementsByTagName('a:p'));
                                 let slideBody = '';
@@ -2390,10 +2410,25 @@ updateConnectionStatusUI();
                                     const line = Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent).join('');
                                     if (line.trim()) slideBody += `<p style="margin:6px 0;">${line}</p>`;
                                 });
+
+                                // 3. Extrage și afișează imaginile slide-ului
+                                const blips = Array.from(doc.getElementsByTagName('a:blip'));
+                                let imagesHtml = '';
+                                for (const blip of blips) {
+                                    const embedId = blip.getAttribute('r:embed');
+                                    const mediaPath = relMap[embedId];
+                                    if (mediaPath && zip.files[mediaPath]) {
+                                        const blob = await zip.files[mediaPath].async('blob');
+                                        const imgUrl = URL.createObjectURL(blob);
+                                        imagesHtml += `<img src="${imgUrl}" style="max-width:100%; max-height:360px; object-fit:contain; border-radius:6px; margin-top:10px; display:block; border:1px solid #e2e8f0;">`;
+                                    }
+                                }
+
                                 html += `
                                     <div style="background:#ffffff; color:#0f172a; border-radius:8px; padding:18px 22px; margin-bottom:16px; box-shadow:0 4px 12px rgba(0,0,0,0.25);">
                                         <div style="font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">Slide ${i + 1} / ${slideFiles.length}</div>
-                                        <div style="font-size:15px; line-height:1.5;">${slideBody || '<em style="color:#94a3b8;">(Slide fără text)</em>'}</div>
+                                        <div style="font-size:15px; line-height:1.5;">${slideBody || (!imagesHtml ? '<em style="color:#94a3b8;">(Slide gol)</em>' : '')}</div>
+                                        ${imagesHtml}
                                     </div>`;
                             }
                             richViewer.innerHTML = html;
@@ -2402,7 +2437,7 @@ updateConnectionStatusUI();
                         richViewer.innerHTML = '<p style="color:#f87171;">Eroare la citirea .pptx. Pentru grafică complexă, exportă prezentarea ca PDF.</p>';
                     }
                 }
-            } else if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
+           } else if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
                 currentDocUrl = URL.createObjectURL(file);
                 if (richViewer) {
                     richViewer.style.display = 'flex';
