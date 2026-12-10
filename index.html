@@ -174,7 +174,6 @@
             inset: 0 !important;
             width: 100% !important;
             height: 100% !important;
-            pointer-events: auto !important;
             cursor: crosshair !important;
             z-index: 10 !important;
         }
@@ -2174,14 +2173,16 @@ updateConnectionStatusUI();
         }
 
         // MOD POINTER (IEȘIRE DIN MODUL DE DESEN PE TABLĂ ȘI PE SCREEN SHARE)
-        const baseSetTool = setTool;
-        setTool = function(tool) {
-            baseSetTool(tool);
-            const ann = document.getElementById('screen-annotate-canvas');
-            if (ann) {
-                ann.style.pointerEvents = (tool === 'pointer') ? 'none' : 'auto';
-            }
-        };
+     const baseSetTool = setTool;
+     setTool = function(tool) {
+         baseSetTool(tool);
+         const ann = document.getElementById('screen-annotate-canvas');
+         if (ann) {
+             ann.style.setProperty('pointer-events', (tool === 'pointer') ? 'none' : 'auto', 'important');
+             ann.style.cursor = (tool === 'pointer') ? 'default' : 'crosshair';
+         }
+     };
+
 
         const baseUpdateCursor = updateCursorStyle;
         updateCursorStyle = function() {
