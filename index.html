@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v13.8</title>
+<title>Tablă Interactivă Live Pro v14.0</title>
 
 
 
@@ -406,7 +406,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v13.8</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.0</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -2345,7 +2345,7 @@ updateConnectionStatusUI();
                         if (!window.mammoth) {
                             await new Promise((res, rej) => {
                                 const sc = document.createElement('script');
-                                sc.src = 'https://unpkg.com';
+                                sc.src = 'https://unpkg.com' + '/mammoth@1.8.0/mammoth.browser.min.js';
                                 sc.onload = res; sc.onerror = rej;
                                 document.head.appendChild(sc);
                             });
@@ -2355,6 +2355,51 @@ updateConnectionStatusUI();
                         richViewer.innerHTML = result.value || '<p>(Document gol)</p>';
                     } catch (err) {
                         richViewer.innerHTML = '<p style="color:#dc2626;">Nu s-a putut citi fișierul .docx. Salvează-l ca PDF pentru afișare completă.</p>';
+                    }
+                }
+            } else if (nameLower.endsWith('.pptx')) {
+                if (richViewer) {
+                    richViewer.style.display = 'block';
+                    richViewer.style.background = '#1e293b';
+                    richViewer.style.color = '#f8fafc';
+                    richViewer.innerHTML = '<p style="color:#94a3b8;">Se încarcă prezentarea PowerPoint (.pptx)...</p>';
+                    try {
+                        if (!window.JSZip) {
+                            await new Promise((res, rej) => {
+                                const sc = document.createElement('script');
+                                sc.src = 'https://unpkg.com' + '/jszip@3.10.1/dist/jszip.min.js';
+                                sc.onload = res; sc.onerror = rej;
+                                document.head.appendChild(sc);
+                            });
+                        }
+                        const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+                        const slideFiles = Object.keys(zip.files)
+                            .filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f))
+                            .sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
+
+                        if (slideFiles.length === 0) {
+                            richViewer.innerHTML = '<p style="color:#f87171;">Nu s-au găsit slide-uri în acest fișier .pptx.</p>';
+                        } else {
+                            let html = '';
+                            for (let i = 0; i < slideFiles.length; i++) {
+                                const xmlText = await zip.files[slideFiles[i]].async('string');
+                                const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+                                const paragraphs = Array.from(doc.getElementsByTagName('a:p'));
+                                let slideBody = '';
+                                paragraphs.forEach(p => {
+                                    const line = Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent).join('');
+                                    if (line.trim()) slideBody += `<p style="margin:6px 0;">${line}</p>`;
+                                });
+                                html += `
+                                    <div style="background:#ffffff; color:#0f172a; border-radius:8px; padding:18px 22px; margin-bottom:16px; box-shadow:0 4px 12px rgba(0,0,0,0.25);">
+                                        <div style="font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">Slide ${i + 1} / ${slideFiles.length}</div>
+                                        <div style="font-size:15px; line-height:1.5;">${slideBody || '<em style="color:#94a3b8;">(Slide fără text)</em>'}</div>
+                                    </div>`;
+                            }
+                            richViewer.innerHTML = html;
+                        }
+                    } catch (err) {
+                        richViewer.innerHTML = '<p style="color:#f87171;">Eroare la citirea .pptx. Pentru grafică complexă, exportă prezentarea ca PDF.</p>';
                     }
                 }
             } else if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
