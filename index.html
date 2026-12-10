@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tablă Interactivă Live Pro v14.1</title>
+<title>Tablă Interactivă Live Pro v14.2</title>
 
 
 
@@ -396,8 +396,61 @@
          color: #b45309 !important;
      }
 
+         /* V14.2: PANOURI DREAPTA RETRACTABILE LA ICONIȚE + NOTIFICĂRI FLASH */
+     #right-dock {
+         width: auto !important;
+         align-items: flex-end !important;
+     }
+     #right-dock .right-box-header {
+         color: #f8fafc !important;
+         gap: 8px;
+     }
+     .dock-emoji-icon {
+         font-size: 16px;
+         line-height: 1;
+         display: inline-flex;
+         align-items: center;
+         justify-content: center;
+         filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+     }
+
+     /* Stare retrasă (doar iconița în dreapta) pentru toate cele 3 panouri */
+     #right-dock #chat-panel.minimized,
+     #video-panel.minimized,
+     #guests-panel-box.minimized {
+         width: auto !important;
+         min-width: 0 !important;
+         border-radius: 10px !important;
+     }
+     #right-dock #chat-panel.minimized .dock-title-text,
+     #right-dock #chat-panel.minimized #chat-sound-btn,
+     #right-dock #chat-panel.minimized #chat-toggle-icon,
+     #video-panel.minimized .dock-title-text,
+     #video-panel.minimized #video-toggle-icon,
+     #guests-panel-box.minimized .dock-title-text,
+     #guests-panel-box.minimized #guests-toggle-icon {
+         display: none !important;
+     }
+     #right-dock #chat-panel.minimized #chat-header,
+     #video-panel.minimized .right-box-header,
+     #guests-panel-box.minimized .right-box-header {
+         padding: 9px 11px !important;
+         justify-content: center !important;
+     }
+
+     /* Animație de notificare (flash) când panoul are noutăți */
+     @keyframes dockBadgeFlash {
+         0%, 100% { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 0 12px rgba(220,38,38,0.8); }
+         50% { background: #facc15 !important; color: #1e293b !important; box-shadow: 0 0 12px rgba(250,204,21,0.8); }
+     }
+     #chat-panel.has-alert #chat-header,
+     #guests-panel-box.has-alert .right-box-header,
+     #video-panel.has-alert .right-box-header {
+         animation: dockBadgeFlash 0.9s infinite !important;
+     }
+
     
-    
+
     </style>
 
 </head>
@@ -406,7 +459,7 @@
     <!-- BARA DE MENIU SUS -->
     <div id="menubar">
         <span id="role-badge" style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px; background: #2563eb; color: white;">👑 Admin</span>
-         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.1</span>
+         <span id="app-version" style="font-size: 11px; color: #38bdf8; font-weight: 700; padding: 2px 7px; background: #0f172a; border: 1px solid #334155; border-radius: 5px;">v14.2</span>
 
     <div class="menu-group admin-only">
     <button class="menu-trigger" onclick="toggleMenu(this)">📁 Fișier ▾</button>
@@ -570,16 +623,20 @@
 
     
 
- <!-- COLOANA DIN DREAPTA-SUS: 3 CONTAINERE PLIABILE UNUL SUB ALTUL -->
+ <!-- COLOANA DIN DREAPTA-SUS: 3 ICONIȚE RETRACTABILE CU NOTIFICĂRI FLASH -->
 <div id="right-dock">
 
-    <!-- 1. PANOU CHAT STIL SLACK -->
+    <!-- 1. CHAT SESIUNE -->
     <div id="chat-panel" class="minimized">
-        <div id="chat-header" onclick="toggleChatPanel()">
-            <span>💬 Chat Sesiune <span id="chat-unread" style="display:none; background:#1e293b; color:#facc15; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">0 noi</span></span>
+        <div id="chat-header" onclick="toggleChatPanel()" title="Chat Sesiune">
+            <span style="display:flex; align-items:center; gap:6px;">
+                <span class="dock-emoji-icon">💬</span>
+                <span class="dock-title-text">Chat Sesiune</span>
+                <span id="chat-unread" style="display:none; background:#1e293b; color:#facc15; padding:1px 5px; border-radius:10px; font-size:10px; font-weight:800;">0</span>
+            </span>
             <span style="display:flex; align-items:center; gap:8px;">
                 <button id="chat-sound-btn" onclick="event.stopPropagation(); toggleChatSound()" title="Sunet notificări chat: PORNIT" style="background:transparent; border:none; color:inherit; font-size:13px; cursor:pointer; padding:0;">🔔</button>
-                <span id="chat-toggle-icon">▸</span>
+                <span id="chat-toggle-icon" title="Retrage în dreapta">▸</span>
             </span>
         </div>
         <div id="slack-layout">
@@ -603,20 +660,26 @@
         </div>
     </div>
 
-       <!-- 2. CONTAINER PARTICIPANȚI SECUNDARI -->
-    <div id="guests-panel-box">
-        <div class="right-box-header" onclick="toggleRightBox('guests-panel-box', 'guests-toggle-icon')">
-            <span>👥 Participanți</span>
-            <span id="guests-toggle-icon">▾</span>
+    <!-- 2. PARTICIPANȚI SECUNDARI -->
+    <div id="guests-panel-box" class="minimized">
+        <div class="right-box-header" onclick="toggleRightBox('guests-panel-box', 'guests-toggle-icon')" title="Participanți">
+            <span style="display:flex; align-items:center; gap:6px;">
+                <span class="dock-emoji-icon">👥</span>
+                <span class="dock-title-text">Participanți</span>
+            </span>
+            <span id="guests-toggle-icon" title="Retrage în dreapta">▸</span>
         </div>
         <div id="other-guests"></div>
     </div>
 
-    <!-- 3. CONTAINER VIDEO PRINCIPAL (TU + PARTICIPANT ACTIV) -->
-    <div id="video-panel">
-        <div class="right-box-header" onclick="toggleRightBox('video-panel', 'video-toggle-icon')">
-            <span>🎥 Cameră & Audio</span>
-            <span id="video-toggle-icon">▾</span>
+    <!-- 3. CAMERĂ & AUDIO -->
+    <div id="video-panel" class="minimized">
+        <div class="right-box-header" onclick="toggleRightBox('video-panel', 'video-toggle-icon')" title="Cameră & Audio">
+            <span style="display:flex; align-items:center; gap:6px;">
+                <span class="dock-emoji-icon">🎥</span>
+                <span class="dock-title-text">Cameră & Audio</span>
+            </span>
+            <span id="video-toggle-icon" title="Retrage în dreapta">▸</span>
         </div>
         <div id="video-panel-body">
             <div class="video-box" style="width:100%;">
@@ -633,6 +696,9 @@
             </div>
         </div>
     </div>
+
+</div>
+
 
  
 
@@ -2267,8 +2333,42 @@ updateConnectionStatusUI();
             const icon = document.getElementById(iconId);
             if (!box) return;
             const isMin = box.classList.toggle('minimized');
-            if (icon) icon.innerText = isMin ? '▸' : '▾';
+            if (!isMin) {
+                box.classList.remove('has-alert');
+            }
+            if (icon) icon.innerText = '▸';
         }
+
+        // Sincronizează flash-ul pe iconița de Chat
+        const origUpdateChatBadge = updateChatUnreadBadge;
+        updateChatUnreadBadge = function() {
+            origUpdateChatBadge();
+            const chatBox = document.getElementById('chat-panel');
+            const totalUnread = Object.values(channelUnread).reduce((a, b) => a + b, 0);
+            if (chatBox) {
+                chatBox.classList.toggle('has-alert', totalUnread > 0);
+            }
+        };
+
+        // Declanșează flash pe iconița Participanți când se conectează cineva sau ridică mâna
+        const origUpdateConnUI = updateConnectionStatusUI;
+        updateConnectionStatusUI = function() {
+            origUpdateConnUI();
+            const gBox = document.getElementById('guests-panel-box');
+            if (gBox && gBox.classList.contains('minimized') && connections.size > 0) {
+                gBox.classList.add('has-alert');
+            }
+        };
+
+        const origUpdateHandsUI = updateHandsAlertUI;
+        updateHandsAlertUI = function() {
+            origUpdateHandsUI();
+            const gBox = document.getElementById('guests-panel-box');
+            if (gBox && gBox.classList.contains('minimized') && raisedHands.size > 0) {
+                gBox.classList.add('has-alert');
+            }
+        };
+
 
         // MOD POINTER (IEȘIRE DIN MODUL DE DESEN PE TABLĂ ȘI PE SCREEN SHARE)
      const baseSetTool = setTool;
