@@ -1105,6 +1105,26 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Bara de sus și meniurile ei dropdown stau MEREU deasupra panourilor plutitoare */
+#menubar {
+    position: relative !important;
+    z-index: 5000 !important;
+}
+
+#menubar .dropdown-content,
+#menubar [id*="menu"],
+#menubar [class*="dropdown"] {
+    z-index: 5001 !important;
+}
+
+/* Panourile plutitoare (Chat & Participanți) stau sub bara de meniu, dar peste tablă */
+#chat-panel-box,
+#guests-panel-box {
+    z-index: 1000 !important;
+}
+
+
+
 
 
 
