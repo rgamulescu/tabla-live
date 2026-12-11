@@ -4771,21 +4771,28 @@ function togglePeerToPeerChat() {
     if (!header || !header.parentElement) return;
     const chatBox = header.parentElement;
 
-    // 1. Asigurăm flex vertical pe containerul real al ferestrei Chat
-    chatBox.style.setProperty('display', 'flex', 'important');
-    chatBox.style.setProperty('flex-direction', 'column', 'important');
-    chatBox.style.setProperty('min-width', '340px', 'important');
-    chatBox.style.setProperty('min-height', '240px', 'important');
-    chatBox.style.setProperty('max-width', '92vw', 'important');
-    chatBox.style.setProperty('max-height', '88vh', 'important');
-
-    // Containerul interior (sidebar Slack + mesaje) se întinde automat la redimensionare
+    // NU punem min-width/min-height inline pe chatBox ca să nu strice butonul minimizat 💬!
+    // Ajustăm doar containerul interior când fereastra e deschisă
     Array.from(chatBox.children).forEach(child => {
         if (child.id !== 'chat-header' && !child.classList.contains('chat-resizer')) {
             child.style.setProperty('flex', '1 1 auto', 'important');
-            child.style.setProperty('height', 'auto', 'important');
             child.style.setProperty('min-height', '0', 'important');
         }
+    });
+
+    // Când se apasă pe header pentru minimizare/deschidere, curățăm dimensiunile inline dacă devine minimizat
+    header.addEventListener('click', () => {
+        setTimeout(() => {
+            if (chatBox.classList.contains('minimized') || chatBox.offsetWidth < 120) {
+                chatBox.style.removeProperty('width');
+                chatBox.style.removeProperty('height');
+                chatBox.style.removeProperty('display');
+                chatBox.style.removeProperty('flex-direction');
+            } else {
+                chatBox.style.setProperty('display', 'flex', 'important');
+                chatBox.style.setProperty('flex-direction', 'column', 'important');
+            }
+        }, 30);
     });
 
     const EDGE = 10;
@@ -4796,6 +4803,8 @@ function togglePeerToPeerChat() {
     function detectEdge(e) {
         if (chatBox.classList.contains('minimized')) return '';
         const r = chatBox.getBoundingClientRect();
+        // Dacă fereastra este strânsă (iconița 💬 mică), nu activăm redimensionarea
+        if (r.width < 150 || r.height < 150) return '';
         if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return '';
 
         const top = Math.abs(e.clientY - r.top) <= EDGE;
@@ -4843,12 +4852,12 @@ function togglePeerToPeerChat() {
         if (dir.includes('w')) {
             const w = Math.min(maxW, Math.max(minW, startW - dx));
             chatBox.style.setProperty('width', w + 'px', 'important');
-            chatBox.style.setProperty('left', (startL + (startW - w)) + 'px', 'important');
+            chatBox.style.setProperty('left', Math.max(8, startL + (startW - w)) + 'px', 'important');
         }
         if (dir.includes('n')) {
             const h = Math.min(maxH, Math.max(minH, startH - dy));
             chatBox.style.setProperty('height', h + 'px', 'important');
-            chatBox.style.setProperty('top', (startT + (startH - h)) + 'px', 'important');
+            chatBox.style.setProperty('top', Math.max(48, startT + (startH - h)) + 'px', 'important');
         }
     });
 
@@ -4869,6 +4878,8 @@ function togglePeerToPeerChat() {
         startL = r.left;
         startT = r.top;
 
+        chatBox.style.setProperty('display', 'flex', 'important');
+        chatBox.style.setProperty('flex-direction', 'column', 'important');
         chatBox.style.setProperty('right', 'auto', 'important');
         chatBox.style.setProperty('bottom', 'auto', 'important');
         chatBox.style.setProperty('left', startL + 'px', 'important');
@@ -4885,6 +4896,7 @@ function togglePeerToPeerChat() {
         }
     });
 })();
+
 
 
 window.addEventListener('DOMContentLoaded', async () => {
