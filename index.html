@@ -924,6 +924,35 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Delimitare subtilă pentru fiecare participant + fundal evidențiat când are activitate */
+.slack-ch-btn {
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    margin-bottom: 3px !important;
+    transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+
+.slack-ch-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Stare "în funcțiune" (mesaj necitit, mână ridicată sau scrie...) */
+.slack-ch-btn.has-unread,
+.slack-ch-btn.is-active-status {
+    background: rgba(255, 255, 255, 0.15) !important;
+    border-color: rgba(255, 255, 255, 0.38) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Canalul selectat curent rămâne albastru clar */
+.slack-ch-btn.active {
+    background: #1164a3 !important;
+    border-color: #38bdf8 !important;
+}
+
+
+
     </style>
 
 </head>
@@ -4405,6 +4434,9 @@ function syncSlackHandsUI() {
 
         // Afișăm rândul de sus DOAR dacă există ✋ sau un badge vizibil
         topRow.style.display = (hasHand || hasVisibleBadge) ? 'flex' : 'none';
+        const isTyping = !!btn.querySelector('.slack-typing-sub');
+        btn.classList.toggle('is-active-status', hasHand || hasVisibleBadge || isTyping);
+
     });
 }
 
