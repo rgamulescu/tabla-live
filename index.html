@@ -1615,7 +1615,9 @@ body.guest-session #btn-raise-hand {
         const allowedSpeakers = new Set();
         const raisedHands = new Set();
 
-        let peer = null, localStream = null, isMicOn = true, isCamOn = true;
+  const _isGuestInit = new URLSearchParams(window.location.search).has('join');
+let peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGuestInit;
+
         const connections = new Map();
         const remoteStreams = new Map();
         const guestNames = new Map();
@@ -1910,10 +1912,13 @@ function toggleAllGuestsCam() {
     connections.forEach((c, id) => {
         if (targetState) allowedCameras.add(id);
         else allowedCameras.delete(id);
-        if (c && c.open) c.send({ type: 'cam_perm', canCam: targetState });
+        if (c && c.open) {
+            try { c.send({ type: 'cam_perm', canCam: targetState }); } catch(e) {}
+        }
     });
     renderGuestsControlUI();
 }
+
 
 function revokeAllDrawers() {
     if (!isAdmin) return;
@@ -2171,19 +2176,25 @@ if (data.type === 'screen_state') {
 }
 
 if (data.type === 'mic_perm') {
-    canGuestSpeak = data.canSpeak;
-    isMicOn = data.canSpeak;
-    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+    canGuestSpeak = !!data.canSpeak;
+    isMicOn = !!data.canSpeak;
+    if (localStream) {
+        localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+    }
     updateMediaButtons();
     return;
 }
 if (data.type === 'cam_perm') {
-    canGuestCam = data.canCam;
-    isCamOn = data.canCam;
-    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+    canGuestCam = !!data.canCam;
+    isCamOn = !!data.canCam;
+    if (localStream) {
+        localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+    }
     updateMediaButtons();
     return;
 }
+
+
 
 
 
