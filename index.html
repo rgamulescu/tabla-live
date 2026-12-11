@@ -1457,7 +1457,8 @@ body.guest-session #btn-raise-hand {
       <button id="tool-hand" class="tool-icon" title="Mână: Trage și mută ecranul partajat (stânga/dreapta/sus/jos)" onclick="setTool('hand')">✋</button>
 
      <button id="tool-pen" class="tool-icon active-tool" title="Creion" onclick="setTool('pen')">✏️</button>
-     <button id="tool-text" class="tool-icon" title="Text pe tablă (Click, scrie și Enter)" onclick="setTool('text')">🔤</button>
+     <button id="tool-text" class="tool-icon" title="Text pe tablă (Click, scrie și Enter)" onclick="activateBoardText()">🔤</button>
+
      <button id="tool-line" class="tool-icon" title="Linie" onclick="setTool('line')">📏</button>
      <button id="tool-arrow" class="tool-icon" title="Săgeată (orice direcție)" onclick="setTool('arrow')">➡️</button>
      <button id="tool-select" class="tool-icon" title="Selectează, Mută, Rotește, Copy/Paste" onclick="setTool('select')">⬚</button>
@@ -5575,172 +5576,179 @@ clearSnapOverlay();
 
 
 
-/* ==========================================================================
-   UNEALTĂ TEXT PE TABLĂ (CASETA ÎN VÂRFUL CURSORULUI + ENTER + MUTARE DIRECTĂ)
-   ========================================================================== */
-(function initBoardTextTool() {
-    const board = document.getElementById('board');
-    const container = document.getElementById('board-container') || (board && board.parentElement);
-    if (!board || !container) return;
 
-    const VW = () => board.width || 1600;
-    const VH = () => board.height || 900;
-    let activeTextInput = null;
 
-    const origHighlight = typeof window.highlightActiveToolButton === 'function' ? window.highlightActiveToolButton : null;
-    window.highlightActiveToolButton = function() {
-        if (origHighlight) origHighlight();
-        const btn = document.getElementById('tool-text');
-        if (btn) btn.classList.toggle('active-tool', window.currentTool === 'text');
-    };
 
-    const origSetTool = typeof window.setTool === 'function' ? window.setTool : null;
-    if (origSetTool && !origSetTool._textWrapped) {
-        window.setTool = function(t) {
-            if (activeTextInput) commitFloatingText(false);
-            origSetTool(t);
-            if (t === 'text') board.style.cursor = 'text';
-        };
-        window.setTool._textWrapped = true;
+let boardTextMode = false;
+let activeFloatingInput = null;
+
+function activateBoardText() {
+    if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') {
+        commitSelection();
     }
+    boardTextMode = true;
+    try { currentTool = 'text'; } catch (e) {}
+    document.querySelectorAll('#left-dock .tool-icon, #left-dock .dock-btn').forEach(b => b.classList.remove('active-tool'));
+    const btn = document.getElementById('tool-text');
+    if (btn) btn.classList.add('active-tool');
+    const b = document.getElementById('board');
+    if (b) b.style.cursor = 'text';
+}
 
-    function commitFloatingText(autoSelectForMove = true) {
-        if (!activeTextInput) return;
-        const inp = activeTextInput;
-        activeTextInput = null;
+// Dezactivăm modul text când apeși pe orice alt buton din trusă
+document.addEventListener('click', (e) => {
+    const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
+    if (otherTool && boardTextMode) {
+        if (activeFloatingInput) commitFloatingBoardText(false);
+        boardTextMode = false;
+        const btn = document.getElementById('tool-text');
+        if (btn) btn.classList.remove('active-tool');
+    }
+}, true);
 
-        const text = inp.value.trim();
-        const vx = parseFloat(inp.dataset.vx);
-        const vy = parseFloat(inp.dataset.vy);
-        const color = inp.dataset.color || '#000000';
-        const fontSize = parseInt(inp.dataset.fontSize, 10) || 28;
-        inp.remove();
+function commitFloatingBoardText(autoSelectForMove = true) {
+    if (!activeFloatingInput) return;
+    const inp = activeFloatingInput;
+    activeFloatingInput = null;
 
-        if (!text) return;
+    const text = inp.value.trim();
+    const vx = parseFloat(inp.dataset.vx);
+    const vy = parseFloat(inp.dataset.vy);
+    const color = inp.dataset.color || '#000000';
+    const fontSize = parseInt(inp.dataset.fontSize, 10) || 28;
+    inp.remove();
 
-        if (typeof pushHistoryState === 'function') pushHistoryState();
-        if (typeof conn !== 'undefined' && conn && conn.open) conn.send({ type: 'push_history' });
+    if (!text) return;
 
-        const ctx = board.getContext('2d');
-        const fontStr = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+    const board = document.getElementById('board');
+    if (!board) return;
+    const VW = board.width || 1600;
+    const VH = board.height || 900;
+
+    if (typeof pushHistoryState === 'function') pushHistoryState();
+    if (typeof conn !== 'undefined' && conn && conn.open) conn.send({ type: 'push_history' });
+
+    const ctx = board.getContext('2d');
+    const fontStr = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.save();
+    ctx.font = fontStr;
+    const textW = Math.ceil(ctx.measureText(text).width) + 14;
+    const textH = Math.ceil(fontSize * 1.35);
+    ctx.restore();
+
+    if (autoSelectForMove && typeof selBox !== 'undefined' && typeof renderActiveSelection === 'function') {
+        selBaseSnapshot = ctx.getImageData(0, 0, VW, VH);
+        selImgCanvas = document.createElement('canvas');
+        selImgCanvas.width = textW;
+        selImgCanvas.height = textH;
+        const tCtx = selImgCanvas.getContext('2d');
+        tCtx.font = fontStr;
+        tCtx.fillStyle = color;
+        tCtx.textBaseline = 'top';
+        tCtx.fillText(text, 7, 4);
+
+        selBox = { x: Math.max(0, vx - 7), y: Math.max(0, vy - 4), w: textW, h: textH };
+        if (typeof selStartBox !== 'undefined') selStartBox = { ...selBox };
+        if (typeof selRotation !== 'undefined') selRotation = 0;
+
+        boardTextMode = false;
+        const btn = document.getElementById('tool-text');
+        if (btn) btn.classList.remove('active-tool');
+        if (typeof setTool === 'function') setTool('select');
+        renderActiveSelection(true);
+    } else {
         ctx.save();
         ctx.font = fontStr;
-        const textW = Math.ceil(ctx.measureText(text).width) + 12;
-        const textH = Math.ceil(fontSize * 1.3);
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'top';
+        ctx.fillText(text, vx, vy);
         ctx.restore();
+        if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+        if (typeof syncCanvasToPartner === 'function') syncCanvasToPartner();
+    }
+}
 
-        // Dacă sistemul de selecție (selBox) există, punem textul direct într-o selecție mobilă!
-        if (autoSelectForMove && typeof selBox !== 'undefined' && typeof renderActiveSelection === 'function') {
-            selBaseSnapshot = ctx.getImageData(0, 0, VW(), VH());
-            selImgCanvas = document.createElement('canvas');
-            selImgCanvas.width = textW;
-            selImgCanvas.height = textH;
-            const tCtx = selImgCanvas.getContext('2d');
-            tCtx.font = fontStr;
-            tCtx.fillStyle = color;
-            tCtx.textBaseline = 'top';
-            tCtx.fillText(text, 6, 4);
+document.addEventListener('pointerdown', (e) => {
+    if (!boardTextMode) return;
+    const container = document.getElementById('board-container');
+    const board = document.getElementById('board');
+    if (!container || !board || !container.contains(e.target)) return;
+    if (e.target === activeFloatingInput) return;
 
-            selBox = { x: Math.max(0, vx - 6), y: Math.max(0, vy - 4), w: textW, h: textH };
-            selStartBox = { ...selBox };
-            selRotation = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
 
-            if (typeof window.setTool === 'function') {
-                window.currentTool = 'select';
-                if (typeof highlightActiveToolButton === 'function') highlightActiveToolButton();
-                if (typeof updateCursorStyle === 'function') updateCursorStyle();
-            }
-            renderActiveSelection(true);
-        } else {
-            ctx.save();
-            ctx.font = fontStr;
-            ctx.fillStyle = color;
-            ctx.textBaseline = 'top';
-            ctx.fillText(text, vx, vy);
-            ctx.restore();
-            if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
-            if (typeof syncCanvasToPartner === 'function') syncCanvasToPartner();
-        }
+    if (activeFloatingInput) {
+        commitFloatingBoardText(true);
+        return;
     }
 
-    function spawnTextBoxAt(e) {
-        if (activeTextInput) {
-            commitFloatingText(true);
-            return;
+    const rect = board.getBoundingClientRect();
+    const VW = board.width || 1600;
+    const VH = board.height || 900;
+    const scaleX = rect.width / VW;
+    const scaleY = rect.height / VH;
+    const vx = (e.clientX - rect.left) / scaleX;
+    const vy = (e.clientY - rect.top) / scaleY;
+
+    const sliderVal = parseInt(document.getElementById('size-slider')?.value || '3', 10);
+    const virtualFontSize = Math.max(24, Math.min(72, 20 + sliderVal * 2));
+    const screenFontSize = Math.max(15, Math.round(virtualFontSize * scaleY));
+
+    const activeDot = document.querySelector('#left-dock .color-dot.active');
+    const color = activeDot ? activeDot.style.backgroundColor : '#000000';
+
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Scrie și apasă Enter...';
+    inp.dataset.vx = vx;
+    inp.dataset.vy = vy;
+    inp.dataset.color = color;
+    inp.dataset.fontSize = virtualFontSize;
+
+    const leftPx = e.clientX - rect.left;
+    const topPx = e.clientY - rect.top;
+    inp.style.cssText = `
+        position: absolute;
+        left: ${leftPx}px;
+        top: ${topPx}px;
+        min-width: 190px;
+        max-width: ${Math.max(200, rect.width - leftPx - 12)}px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: ${screenFontSize}px;
+        font-weight: 700;
+        color: ${color};
+        background: rgba(255, 255, 255, 0.98);
+        border: 2px dashed #2563eb;
+        border-radius: 6px;
+        padding: 3px 8px;
+        outline: none;
+        z-index: 9999;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+    `;
+
+    container.appendChild(inp);
+    activeFloatingInput = inp;
+    setTimeout(() => inp.focus(), 0);
+
+    inp.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            commitFloatingBoardText(true);
+        } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            inp.remove();
+            activeFloatingInput = null;
         }
+    });
 
-        const rect = board.getBoundingClientRect();
-        const scaleX = rect.width / VW();
-        const scaleY = rect.height / VH();
-        const vx = (e.clientX - rect.left) / scaleX;
-        const vy = (e.clientY - rect.top) / scaleY;
-
-        const sliderVal = parseInt(document.getElementById('size-slider')?.value || '3', 10);
-        const virtualFontSize = Math.max(22, Math.min(72, 18 + sliderVal * 2));
-        const screenFontSize = Math.max(14, Math.round(virtualFontSize * scaleY));
-        const color = (typeof currentColor !== 'undefined') ? currentColor : '#000000';
-
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.placeholder = 'Scrie și apasă Enter...';
-        inp.dataset.vx = vx;
-        inp.dataset.vy = vy;
-        inp.dataset.color = color;
-        inp.dataset.fontSize = virtualFontSize;
-
-        // Amplasată chiar în vârful cursorului
-        const leftPx = e.clientX - rect.left;
-        const topPx = e.clientY - rect.top;
-        inp.style.cssText = `
-            position: absolute;
-            left: ${leftPx}px;
-            top: ${topPx}px;
-            min-width: 180px;
-            max-width: ${Math.max(190, rect.width - leftPx - 12)}px;
-            font-family: system-ui, -apple-system, sans-serif;
-            font-size: ${screenFontSize}px;
-            font-weight: 700;
-            color: ${color};
-            background: rgba(255, 255, 255, 0.96);
-            border: 2px dashed #2563eb;
-            border-radius: 6px;
-            padding: 3px 8px;
-            outline: none;
-            z-index: 60;
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
-        `;
-
-        container.appendChild(inp);
-        activeTextInput = inp;
-        setTimeout(() => inp.focus(), 0);
-
-        inp.addEventListener('keydown', (ev) => {
-            ev.stopPropagation();
-            if (ev.key === 'Enter') {
-                ev.preventDefault();
-                commitFloatingText(true);
-            } else if (ev.key === 'Escape') {
-                ev.preventDefault();
-                inp.remove();
-                activeTextInput = null;
-            }
-        });
-
-        inp.addEventListener('blur', () => {
-            setTimeout(() => {
-                if (activeTextInput === inp) commitFloatingText(true);
-            }, 80);
-        });
-    }
-
-    board.addEventListener('pointerdown', (e) => {
-        if (window.currentTool !== 'text') return;
-        if (typeof isAdmin !== 'undefined' && !isAdmin && typeof canGuestDraw !== 'undefined' && !canGuestDraw) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        spawnTextBoxAt(e);
-    }, true);
-})();
+    inp.addEventListener('blur', () => {
+        setTimeout(() => {
+            if (activeFloatingInput === inp) commitFloatingBoardText(true);
+        }, 120);
+    });
+}, true);
 
 
 
