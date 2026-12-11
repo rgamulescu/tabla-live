@@ -1394,6 +1394,26 @@ body.guest-session #btn-raise-hand {
 #floating-text-ok:hover { background: #15803d; }
 
 
+.floating-text-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+#floating-text-case {
+    background: #1e293b;
+    color: #ffffff;
+    border: none;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 5px 5px 0 0;
+    cursor: pointer;
+    user-select: none;
+}
+#floating-text-case:hover { background: #334155; }
+#floating-text-case.upper-active { background: #f59e0b; color: #1e293b; }
+#floating-text-case.lower-active { background: #0284c7; color: #ffffff; }
+
 
     </style>
 
@@ -5655,13 +5675,16 @@ let activeFloatingInput = null;
     const VW = () => board.width || 1600;
     const VH = () => board.height || 900;
 
-    // 2. Caseta plutitoare (✥ Mută + input auto-resize + OK)
+        // 2. Caseta plutitoare (✥ Mută + buton AA/aa + input auto-resize + OK)
     let box = document.getElementById('floating-text-box');
     if (!box) {
         box = document.createElement('div');
         box.id = 'floating-text-box';
         box.innerHTML = `
-            <div id="floating-text-drag">✥ Mută</div>
+            <div class="floating-text-header">
+                <div id="floating-text-drag">✥ Mută</div>
+                <button id="floating-text-case" type="button" title="Schimbă MAJUSCULE (AA) / minuscule (aa)">Aa</button>
+            </div>
             <div class="floating-text-row">
                 <input id="floating-text-input" placeholder="...">
                 <button id="floating-text-ok" type="button">OK</button>
@@ -5671,8 +5694,44 @@ let activeFloatingInput = null;
     }
 
     const dragHandle = document.getElementById('floating-text-drag');
+    const caseBtn = document.getElementById('floating-text-case');
     const txt = document.getElementById('floating-text-input');
     const okBtn = document.getElementById('floating-text-ok');
+
+    // Ciclu: Normal (Aa) -> MAJUSCULE (AA) -> minuscule (aa)
+    let caseMode = 'normal';
+
+    function updateCaseButtonUI() {
+        caseBtn.classList.remove('upper-active', 'lower-active');
+        if (caseMode === 'upper') {
+            caseBtn.innerText = 'AA';
+            caseBtn.classList.add('upper-active');
+        } else if (caseMode === 'lower') {
+            caseBtn.innerText = 'aa';
+            caseBtn.classList.add('lower-active');
+        } else {
+            caseBtn.innerText = 'Aa';
+        }
+    }
+
+    caseBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+
+    caseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (caseMode === 'normal') caseMode = 'upper';
+        else if (caseMode === 'upper') caseMode = 'lower';
+        else caseMode = 'normal';
+
+        updateCaseButtonUI();
+        if (caseMode === 'upper') txt.value = txt.value.toUpperCase();
+        else if (caseMode === 'lower') txt.value = txt.value.toLowerCase();
+
+        txt.dispatchEvent(new Event('input'));
+        txt.focus();
+    });
 
     // Stocăm textele per slide: { val, x, y, fontSize, color }
     const slideTexts = new Map();
@@ -5699,7 +5758,7 @@ let activeFloatingInput = null;
             tCtx.textBaseline = 'top';
             tCtx.fillText(t.val, t.x, t.y);
 
-            // Chenar discret albastru doar când modul 🔤 Text este activ (exact ca în captură)
+            // Chenar discret albastru doar când modul 🔤 Text este activ
             if (textMode) {
                 const w = tCtx.measureText(t.val).width;
                 tCtx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
@@ -5709,6 +5768,7 @@ let activeFloatingInput = null;
             tCtx.restore();
         });
     }
+
 
     function hitTestText(vx, vy) {
         const list = getTexts();
@@ -5761,11 +5821,15 @@ let activeFloatingInput = null;
         }
     }, true);
 
-    txt.addEventListener('input', () => {
+     txt.addEventListener('input', () => {
+        if (caseMode === 'upper' && txt.value !== txt.value.toUpperCase()) txt.value = txt.value.toUpperCase();
+        else if (caseMode === 'lower' && txt.value !== txt.value.toLowerCase()) txt.value = txt.value.toLowerCase();
+
         tCtx.font = txt.style.font || 'bold 24px system-ui, sans-serif';
         const w = tCtx.measureText(txt.value || '...').width;
         txt.style.width = Math.max(45, w + 18) + 'px';
     });
+
 
     function openBox(clientX, clientY, val = '', customFontSize = null, customColor = null) {
         const r = board.getBoundingClientRect();
