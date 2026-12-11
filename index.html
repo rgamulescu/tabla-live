@@ -1275,19 +1275,33 @@ body.guest-session #btn-raise-hand {
 
 
 
-/* Inversăm ordinea în stânga: Slide-urile la margine (order: 1), Toolbar-ul chiar lângă tablă (order: 2) */
-#slides-panel,
-#slides-sidebar,
-[id*="slides"] {
-    order: 1 !important;
+/* 1. Panoul de Slide-uri la marginea din stânga */
+#slides-panel {
+    left: 10px !important;
 }
 
-#toolbar,
-#tools-panel,
-[id*="toolbar"] {
-    order: 2 !important;
+/* 2. Trusa de unelte (#left-dock) chiar lângă tablă (10px + 112px + 10px spațiu = 132px) */
+#left-dock {
+    left: 132px !important;
+    transition: left 0.25s ease, transform 0.25s ease !important;
 }
 
+/* Butonul de afișare când trusa este strânsă */
+#show-dock-btn {
+    left: 132px !important;
+    transition: left 0.25s ease !important;
+}
+
+/* Când ascunzi panoul de Slide-uri din meniu, trusa vine automat la margine (10px) */
+#slides-panel.hidden ~ #left-dock,
+#slides-panel.hidden ~ #show-dock-btn {
+    left: 10px !important;
+}
+
+/* Când strângi trusa de unelte, alunecă complet în afara ecranului */
+#left-dock.collapsed {
+    transform: translateX(-200px) !important;
+}
 
 
     </style>
