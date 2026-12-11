@@ -3427,119 +3427,8 @@ function toggleChatPanel() {
 
 
 
-(function initChatPanelResizer() {
-    const p = document.getElementById('chat-panel');
-    if (!p) return;
 
-    Array.from(p.children).forEach(child => {
-        if (child.id !== 'chat-header') {
-            child.style.setProperty('flex', '1 1 auto', 'important');
-            child.style.setProperty('min-height', '0', 'important');
-        }
-    });
 
-    const EDGE = 10;
-    let isResizing = false;
-    let justResized = false;
-    let dir = '';
-    let startX = 0, startY = 0, startW = 0, startH = 0;
-
-    function detectEdge(e) {
-        if (p.classList.contains('minimized')) return '';
-        const r = p.getBoundingClientRect();
-        if (r.width < 150 || r.height < 150) return '';
-        if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return '';
-
-        const top = Math.abs(e.clientY - r.top) <= EDGE;
-        const bottom = Math.abs(e.clientY - r.bottom) <= EDGE;
-        const left = Math.abs(e.clientX - r.left) <= EDGE;
-        const right = Math.abs(e.clientX - r.right) <= EDGE;
-
-        let d = '';
-        if (top) d += 'n';
-        else if (bottom) d += 's';
-        if (left) d += 'w';
-        else if (right) d += 'e';
-        return d;
-    }
-
-    const cursors = {
-        n: 'ns-resize', s: 'ns-resize',
-        e: 'ew-resize', w: 'ew-resize',
-        nw: 'nwse-resize', se: 'nwse-resize',
-        ne: 'nesw-resize', sw: 'nesw-resize'
-    };
-
-    document.addEventListener('mousemove', (e) => {
-        if (!isResizing) {
-            const d = detectEdge(e);
-            if (d) document.body.style.cursor = cursors[d];
-            else if (document.body.style.cursor && Object.values(cursors).includes(document.body.style.cursor)) {
-                document.body.style.cursor = '';
-            }
-            return;
-        }
-
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-       const minW = 220, minH = 140;
-
-        const maxW = window.innerWidth * 0.92;
-        const maxH = window.innerHeight * 0.88;
-
-        if (dir.includes('w')) {
-            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW - dx)) + 'px', 'important');
-        }
-        if (dir.includes('e')) {
-            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
-        }
-        if (dir.includes('s')) {
-            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
-        }
-        if (dir.includes('n')) {
-            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH - dy)) + 'px', 'important');
-        }
-    });
-
-    document.addEventListener('mousedown', (e) => {
-        const d = detectEdge(e);
-        if (!d) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        isResizing = true;
-        dir = d;
-        const r = p.getBoundingClientRect();
-        startX = e.clientX;
-        startY = e.clientY;
-        startW = r.width;
-        startH = r.height;
-
-        p.style.setProperty('width', startW + 'px', 'important');
-        p.style.setProperty('height', startH + 'px', 'important');
-    }, true);
-
-    window.addEventListener('mouseup', (e) => {
-        if (isResizing) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            isResizing = false;
-            justResized = true;
-            dir = '';
-            document.body.style.cursor = '';
-            setTimeout(() => { justResized = false; }, 250);  
-        }
-    }, true);
-
-    // Blocăm orice click rezidual imediat după redimensionare ca să nu minimizeze chat-ul
-    document.addEventListener('click', (e) => {
-        if (justResized) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-        }
-    }, true);
-})();
 
 
 
@@ -5055,62 +4944,42 @@ function togglePeerToPeerChat() {
 
 
 
+(function initUnifiedPanelsResizer() {
+    const panels = [
+        { id: 'chat-panel', minW: 220, minH: 140, maxW: 0.92, maxH: 0.88 },
+        { id: 'guests-panel-box', minW: 260, minH: 150, maxW: 0.90, maxH: 0.85 }
+    ];
 
-
-
-window.addEventListener('DOMContentLoaded', async () => {
-            await startLocalMedia();
-            const s = document.createElement('script');
-            s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
-            s.onload = () => initPeer();
-            s.onerror = () => {
-                document.getElementById('status').innerText = "Eroare retea PeerJS";
-            };
-            document.head.appendChild(s);
+    // Pregătim layout-ul interior pentru ambele panouri
+    panels.forEach(cfg => {
+        const el = document.getElementById(cfg.id);
+        if (!el) return;
+        Array.from(el.children).forEach((child, idx) => {
+            if (idx > 0 && child.id !== 'chat-header') {
+                child.style.setProperty('flex', '1 1 auto', 'important');
+                child.style.setProperty('min-height', '0', 'important');
+            }
         });
 
-
-
-(function initGuestsPanelResizer() {
-    const gBox = document.getElementById('guests-panel-box');
-    if (!gBox) return;
-
-    const header = gBox.firstElementChild;
-    if (header) {
-        header.addEventListener('click', () => {
-            setTimeout(() => {
-                if (gBox.classList.contains('minimized') || gBox.offsetWidth < 120) {
-                    gBox.style.removeProperty('width');
-                    gBox.style.removeProperty('height');
-                }
-            }, 30);
-        });
-    }
+        const header = el.firstElementChild;
+        if (header) {
+            header.addEventListener('click', () => {
+                setTimeout(() => {
+                    if (el.classList.contains('minimized') || el.offsetWidth < 120) {
+                        el.style.removeProperty('width');
+                        el.style.removeProperty('height');
+                    }
+                }, 30);
+            });
+        }
+    });
 
     const EDGE = 10;
-    let isResizing = false;
-    let justResized = false;
+    let activeEl = null;
+    let activeCfg = null;
     let dir = '';
+    let justResized = false;
     let startX = 0, startY = 0, startW = 0, startH = 0;
-
-    function detectEdge(e) {
-        if (gBox.classList.contains('minimized')) return '';
-        const r = gBox.getBoundingClientRect();
-        if (r.width < 150 || r.height < 120) return '';
-        if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return '';
-
-        const top = Math.abs(e.clientY - r.top) <= EDGE;
-        const bottom = Math.abs(e.clientY - r.bottom) <= EDGE;
-        const left = Math.abs(e.clientX - r.left) <= EDGE;
-        const right = Math.abs(e.clientX - r.right) <= EDGE;
-
-        let d = '';
-        if (top) d += 'n';
-        else if (bottom) d += 's';
-        if (left) d += 'w';
-        else if (right) d += 'e';
-        return d;
-    }
 
     const cursors = {
         n: 'ns-resize', s: 'ns-resize',
@@ -5119,11 +4988,36 @@ window.addEventListener('DOMContentLoaded', async () => {
         ne: 'nesw-resize', sw: 'nesw-resize'
     };
 
+    function detectPanelEdge(e) {
+        for (const cfg of panels) {
+            const el = document.getElementById(cfg.id);
+            if (!el || el.classList.contains('minimized')) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width < 140 || r.height < 110) continue;
+            if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) continue;
+
+            const top = Math.abs(e.clientY - r.top) <= EDGE;
+            const bottom = Math.abs(e.clientY - r.bottom) <= EDGE;
+            const left = Math.abs(e.clientX - r.left) <= EDGE;
+            const right = Math.abs(e.clientX - r.right) <= EDGE;
+
+            let d = '';
+            if (top) d += 'n';
+            else if (bottom) d += 's';
+            if (left) d += 'w';
+            else if (right) d += 'e';
+
+            if (d) return { el, cfg, dir: d };
+        }
+        return null;
+    }
+
     document.addEventListener('mousemove', (e) => {
-        if (!isResizing) {
-            const d = detectEdge(e);
-            if (d) document.body.style.cursor = cursors[d];
-            else if (document.body.style.cursor && Object.values(cursors).includes(document.body.style.cursor)) {
+        if (!activeEl) {
+            const hit = detectPanelEdge(e);
+            if (hit) {
+                document.body.style.cursor = cursors[hit.dir];
+            } else if (document.body.style.cursor && Object.values(cursors).includes(document.body.style.cursor)) {
                 document.body.style.cursor = '';
             }
             return;
@@ -5131,50 +5025,52 @@ window.addEventListener('DOMContentLoaded', async () => {
 
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        const minW = 260, minH = 150;
-        const maxW = window.innerWidth * 0.90;
-        const maxH = window.innerHeight * 0.85;
+        const maxW = window.innerWidth * activeCfg.maxW;
+        const maxH = window.innerHeight * activeCfg.maxH;
 
         if (dir.includes('w')) {
-            gBox.style.setProperty('width', Math.min(maxW, Math.max(minW, startW - dx)) + 'px', 'important');
+            activeEl.style.setProperty('width', Math.min(maxW, Math.max(activeCfg.minW, startW - dx)) + 'px', 'important');
         }
         if (dir.includes('e')) {
-            gBox.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
+            activeEl.style.setProperty('width', Math.min(maxW, Math.max(activeCfg.minW, startW + dx)) + 'px', 'important');
         }
         if (dir.includes('s')) {
-            gBox.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
+            activeEl.style.setProperty('height', Math.min(maxH, Math.max(activeCfg.minH, startH + dy)) + 'px', 'important');
         }
         if (dir.includes('n')) {
-            gBox.style.setProperty('height', Math.min(maxH, Math.max(minH, startH - dy)) + 'px', 'important');
+            activeEl.style.setProperty('height', Math.min(maxH, Math.max(activeCfg.minH, startH - dy)) + 'px', 'important');
         }
     });
 
     document.addEventListener('mousedown', (e) => {
-        const d = detectEdge(e);
-        if (!d) return;
+        const hit = detectPanelEdge(e);
+        if (!hit) return;
 
         e.preventDefault();
         e.stopImmediatePropagation();
 
-        isResizing = true;
-        dir = d;
-        const r = gBox.getBoundingClientRect();
+        activeEl = hit.el;
+        activeCfg = hit.cfg;
+        dir = hit.dir;
+
+        const r = activeEl.getBoundingClientRect();
         startX = e.clientX;
         startY = e.clientY;
         startW = r.width;
         startH = r.height;
 
-        gBox.style.setProperty('width', startW + 'px', 'important');
-        gBox.style.setProperty('height', startH + 'px', 'important');
+        activeEl.style.setProperty('width', startW + 'px', 'important');
+        activeEl.style.setProperty('height', startH + 'px', 'important');
     }, true);
 
     window.addEventListener('mouseup', (e) => {
-        if (isResizing) {
+        if (activeEl) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            isResizing = false;
-            justResized = true;
+            activeEl = null;
+            activeCfg = null;
             dir = '';
+            justResized = true;
             document.body.style.cursor = '';
             setTimeout(() => { justResized = false; }, 250);
         }
@@ -5187,6 +5083,9 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     }, true);
 })();
+
+
+
 
 
 
