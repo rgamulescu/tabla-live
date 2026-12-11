@@ -1419,17 +1419,35 @@ body.guest-session #btn-raise-hand {
     min-width: 110px;
     min-height: 36px;
 }
+
+#floating-text-cancel {
+    background: #475569;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    padding: 2px 9px;
+    font-weight: 700;
+    font-size: 11px;
+    cursor: pointer;
+}
+#floating-text-cancel:hover { background: #334155; }
+
+
 #floating-text-ok {
     background: #16a34a;
     color: #ffffff;
     border: none;
-    border-radius: 0 6px 6px 0;
-    padding: 0 12px;
-    font-weight: 700;
-    font-size: 12px;
+    border-radius: 4px;
+    padding: 2px 20px;
+    min-width: 68px;
+    font-weight: 800;
+    font-size: 11px;
     cursor: pointer;
+    margin-left: 3px;
 }
 #floating-text-ok:hover { background: #15803d; }
+
+
 
 
 
@@ -5711,12 +5729,15 @@ let activeFloatingInput = null;
             <span class="ft-color" data-col="#2563eb" style="background:#2563eb;" title="Albastru"></span>
             <span class="ft-color" data-col="#16a34a" style="background:#16a34a;" title="Verde"></span>
             <button id="floating-text-del" class="ft-btn" type="button" title="Șterge acest text">🗑️</button>
+                        <button id="floating-text-cancel" type="button" title="Anulează (Esc)">✕ Cancel</button>
+
+            <button id="floating-text-ok" type="button" title="Salvează pe tablă (Ctrl+Enter)">✓ OK</button>
         </div>
         <div class="floating-text-row">
-            <textarea id="floating-text-input" rows="1" placeholder="Scrie (Enter = rând nou, Ctrl+Enter = OK)..."></textarea>
-            <button id="floating-text-ok" type="button" title="Salvează pe tablă (Ctrl+Enter)">OK</button>
+            <textarea id="floating-text-input" rows="1" placeholder="..."></textarea>
         </div>
     `;
+
     container.appendChild(box);
 
     const dragHandle = document.getElementById('floating-text-drag');
@@ -5727,6 +5748,25 @@ let activeFloatingInput = null;
     const delBtn = document.getElementById('floating-text-del');
     const txt = document.getElementById('floating-text-input');
     const okBtn = document.getElementById('floating-text-ok');
+        const cancelBtn = document.getElementById('floating-text-cancel');
+          let backupBeforeEdit = null;
+
+    function cancelEditing() {
+        box.style.display = 'none';
+        txt.value = '';
+        if (backupBeforeEdit) {
+            getTexts().push(backupBeforeEdit);
+            backupBeforeEdit = null;
+        }
+        renderTextsLayer();
+    }
+
+    cancelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cancelEditing();
+    });
+
+
 
     let caseMode = 'normal';
     let currentVirtualSize = 28;
@@ -5947,19 +5987,17 @@ color: currentTextColor
 renderTextsLayer();
 }
 okBtn.addEventListener('click', (e) => { e.stopPropagation(); saveBoxText(); });
-txt.addEventListener('keydown', (e) => {
-e.stopPropagation();
-// Enter simplu = rând nou (multiline), Ctrl+Enter = Salvează pe tablă!
-if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-e.preventDefault();
-saveBoxText();
-} else if (e.key === 'Escape') {
-e.preventDefault();
-box.style.display = 'none';
-txt.value = '';
-renderTextsLayer();
-}
-});
+    txt.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            saveBoxText();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelEditing();
+        }
+    });
+
 dragHandle.addEventListener('pointerdown', (e) => {
 e.preventDefault(); e.stopPropagation();
 dragBox = true;
@@ -6191,6 +6229,41 @@ document.addEventListener('pointerdown', (e) => {
     });
 }, true);
 
+
+    function editExistingText(t) {
+        backupBeforeEdit = { ...t }; // Reținem textul original înainte de editare
+        const list = getTexts();
+        const idx = list.indexOf(t);
+        if (idx > -1) list.splice(idx, 1);
+        renderTextsLayer();
+
+        const r = board.getBoundingClientRect();
+        openBox(r.left + t.x * (r.width / VW()) - 6, r.top + t.y * (r.height / VH()) + 26, t.val, t.fontSize, t.color);
+    }
+
+    function saveBoxText() {
+        if (box.style.display !== 'flex') return;
+        const val = txt.value.replace(/\s+$/, '');
+        const inRect = txt.getBoundingClientRect();
+        const bRect = board.getBoundingClientRect();
+
+        box.style.display = 'none';
+        txt.value = '';
+        backupBeforeEdit = null; // Confirmăm modificarea, deci nu mai avem nevoie de backup
+
+        if (val.trim()) {
+            const vx = (inRect.left - bRect.left + 8) * (VW() / bRect.width);
+            const vy = (inRect.top - bRect.top + 5) * (VH() / bRect.height);
+            getTexts().push({
+                val,
+                x: vx,
+                y: vy,
+                fontSize: currentVirtualSize,
+                color: currentTextColor
+            });
+        }
+        renderTextsLayer();
+    }
 
 
 
