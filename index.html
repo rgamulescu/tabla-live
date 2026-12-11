@@ -3024,16 +3024,116 @@ updateConnectionStatusUI();
             alert("Link de invitatie copiat:\n" + link);
         }
 
-        window.addEventListener('DOMContentLoaded', async () => {
-            await startLocalMedia();
-            const s = document.createElement('script');
-            s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
-            s.onload = () => initPeer();
-            s.onerror = () => {
-                document.getElementById('status').innerText = "Eroare retea PeerJS";
-            };
-            document.head.appendChild(s);
-        });
+window.addEventListener('DOMContentLoaded', async () => {
+    // 1. Inițializare redimensionare Chat Sesiune (sus, jos, stânga, dreapta, colțuri)
+    const EDGE = 10;
+    let activeBox = null;
+    let resizeDir = '';
+    let startX = 0, startY = 0, startW = 0, startH = 0, startL = 0, startT = 0;
+
+    function getEdgeDir(box, e) {
+        if (!box || box.classList.contains('minimized')) return '';
+        const r = box.getBoundingClientRect();
+        if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) {
+            return '';
+        }
+        const onTop = Math.abs(e.clientY - r.top) <= EDGE;
+        const onBottom = Math.abs(e.clientY - r.bottom) <= EDGE;
+        const onLeft = Math.abs(e.clientX - r.left) <= EDGE;
+        const onRight = Math.abs(e.clientX - r.right) <= EDGE;
+
+        let dir = '';
+        if (onTop) dir += 'n';
+        else if (onBottom) dir += 's';
+        if (onLeft) dir += 'w';
+        else if (onRight) dir += 'e';
+        return dir;
+    }
+
+    const cursorMap = {
+        n: 'ns-resize', s: 'ns-resize',
+        e: 'ew-resize', w: 'ew-resize',
+        nw: 'nwse-resize', se: 'nwse-resize',
+        ne: 'nesw-resize', sw: 'nesw-resize'
+    };
+
+    document.addEventListener('mousemove', (e) => {
+        if (activeBox) {
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            const minW = 340, minH = 240;
+            const maxW = window.innerWidth * 0.92;
+            const maxH = window.innerHeight * 0.88;
+
+            if (resizeDir.includes('e')) {
+                activeBox.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
+            }
+            if (resizeDir.includes('s')) {
+                activeBox.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
+            }
+            if (resizeDir.includes('w')) {
+                const w = Math.min(maxW, Math.max(minW, startW - dx));
+                activeBox.style.setProperty('width', w + 'px', 'important');
+                activeBox.style.setProperty('left', (startL + (startW - w)) + 'px', 'important');
+            }
+            if (resizeDir.includes('n')) {
+                const h = Math.min(maxH, Math.max(minH, startH - dy));
+                activeBox.style.setProperty('height', h + 'px', 'important');
+                activeBox.style.setProperty('top', (startT + (startH - h)) + 'px', 'important');
+            }
+            return;
+        }
+
+        const box = document.getElementById('chat-panel-box');
+        const dir = getEdgeDir(box, e);
+        document.body.style.cursor = cursorMap[dir] || '';
+    });
+
+    document.addEventListener('mousedown', (e) => {
+        const box = document.getElementById('chat-panel-box');
+        const dir = getEdgeDir(box, e);
+        if (!dir) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        activeBox = box;
+        resizeDir = dir;
+        const r = box.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = r.width;
+        startH = r.height;
+        startL = r.left;
+        startT = r.top;
+
+        box.style.setProperty('right', 'auto', 'important');
+        box.style.setProperty('bottom', 'auto', 'important');
+        box.style.setProperty('left', startL + 'px', 'important');
+        box.style.setProperty('top', startT + 'px', 'important');
+        box.style.setProperty('width', startW + 'px', 'important');
+        box.style.setProperty('height', startH + 'px', 'important');
+    }, true);
+
+    window.addEventListener('mouseup', () => {
+        activeBox = null;
+        resizeDir = '';
+        document.body.style.cursor = '';
+    });
+
+    // 2. Pornire media local & încărcare PeerJS
+    await startLocalMedia();
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com' + '/peerjs@1.5.5/dist/peerjs.min.js';
+    s.onload = () => initPeer();
+    s.onerror = () => {
+        document.getElementById('status').innerText = "Eroare retea PeerJS";
+    };
+    document.head.appendChild(s);
+});
+
+
+
         let activeChatChannel = 'all';
         const chatThreads = { all: [] };
         const channelUnread = { all: 0 };
