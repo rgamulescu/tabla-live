@@ -3248,13 +3248,143 @@ updateConnectionStatusUI();
             }
         }
 
-        function toggleChatPanel() {
-            const p = document.getElementById('chat-panel');
-            const isMin = p.classList.toggle('minimized');
-            document.getElementById('chat-toggle-icon').innerText = isMin ? '▸' : '▾';
-            renderSlackSidebar();
-            updateChatUnreadBadge();
+ function toggleChatPanel() {
+    const p = document.getElementById('chat-panel');
+    if (!p) return;
+    const isMin = p.classList.toggle('minimized');
+    const icon = document.getElementById('chat-toggle-icon');
+    if (icon) icon.innerText = isMin ? '▸' : '▾';
+
+    if (isMin) {
+        // Când este strâns (💬), ștergem orice dimensiune/poziție de redimensionare
+        p.style.removeProperty('width');
+        p.style.removeProperty('height');
+        p.style.removeProperty('left');
+        p.style.removeProperty('top');
+        p.style.removeProperty('right');
+        p.style.removeProperty('bottom');
+        p.style.removeProperty('display');
+        p.style.removeProperty('flex-direction');
+    } else {
+        p.style.setProperty('display', 'flex', 'important');
+        p.style.setProperty('flex-direction', 'column', 'important');
+    }
+
+    renderSlackSidebar();
+    updateChatUnreadBadge();
+}
+
+(function initChatPanelResizer() {
+    const p = document.getElementById('chat-panel');
+    if (!p) return;
+
+    // Interiorul (sidebar Slack + mesaje) se întinde automat la redimensionare
+    Array.from(p.children).forEach(child => {
+        if (child.id !== 'chat-header') {
+            child.style.setProperty('flex', '1 1 auto', 'important');
+            child.style.setProperty('min-height', '0', 'important');
         }
+    });
+
+    const EDGE = 10;
+    let isResizing = false;
+    let dir = '';
+    let startX = 0, startY = 0, startW = 0, startH = 0, startL = 0, startT = 0;
+
+    function detectEdge(e) {
+        // Dacă panoul este strâns (.minimized), NU facem nimic!
+        if (p.classList.contains('minimized')) return '';
+        const r = p.getBoundingClientRect();
+        if (r.width < 150 || r.height < 150) return '';
+        if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return '';
+
+        const top = Math.abs(e.clientY - r.top) <= EDGE;
+        const bottom = Math.abs(e.clientY - r.bottom) <= EDGE;
+        const left = Math.abs(e.clientX - r.left) <= EDGE;
+        const right = Math.abs(e.clientX - r.right) <= EDGE;
+
+        let d = '';
+        if (top) d += 'n';
+        else if (bottom) d += 's';
+        if (left) d += 'w';
+        else if (right) d += 'e';
+        return d;
+    }
+
+    const cursors = {
+        n: 'ns-resize', s: 'ns-resize',
+        e: 'ew-resize', w: 'ew-resize',
+        nw: 'nwse-resize', se: 'nwse-resize',
+        ne: 'nesw-resize', sw: 'nesw-resize'
+    };
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isResizing) {
+            const d = detectEdge(e);
+            if (d) document.body.style.cursor = cursors[d];
+            else if (document.body.style.cursor && Object.values(cursors).includes(document.body.style.cursor)) {
+                document.body.style.cursor = '';
+            }
+            return;
+        }
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const minW = 340, minH = 240;
+        const maxW = window.innerWidth * 0.92;
+        const maxH = window.innerHeight * 0.88;
+
+        if (dir.includes('e')) {
+            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
+        }
+        if (dir.includes('s')) {
+            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
+        }
+        if (dir.includes('w')) {
+            const w = Math.min(maxW, Math.max(minW, startW - dx));
+            p.style.setProperty('width', w + 'px', 'important');
+            p.style.setProperty('left', Math.max(8, startL + (startW - w)) + 'px', 'important');
+        }
+        if (dir.includes('n')) {
+            const h = Math.min(maxH, Math.max(minH, startH - dy));
+            p.style.setProperty('height', h + 'px', 'important');
+            p.style.setProperty('top', Math.max(48, startT + (startH - h)) + 'px', 'important');
+        }
+    });
+
+    document.addEventListener('mousedown', (e) => {
+        const d = detectEdge(e);
+        if (!d) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        isResizing = true;
+        dir = d;
+        const r = p.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = r.width;
+        startH = r.height;
+        startL = r.left;
+        startT = r.top;
+
+        p.style.setProperty('right', 'auto', 'important');
+        p.style.setProperty('bottom', 'auto', 'important');
+        p.style.setProperty('left', startL + 'px', 'important');
+        p.style.setProperty('top', startT + 'px', 'important');
+        p.style.setProperty('width', startW + 'px', 'important');
+        p.style.setProperty('height', startH + 'px', 'important');
+    }, true);
+
+    window.addEventListener('mouseup', () => {
+        if (isResizing) {
+            isResizing = false;
+            dir = '';
+            document.body.style.cursor = '';
+        }
+    });
+})();
 
         function appendChatMessage(sender, text, isPrivate) {
             if (isPrivate) {
@@ -4766,125 +4896,7 @@ function togglePeerToPeerChat() {
 
 
 
-(function initRealChatResizer() {
-    const header = document.getElementById('chat-header');
-    if (!header || !header.parentElement) return;
-    const chatBox = header.parentElement;
 
-    // 1. Asigurăm flex vertical pe containerul real al ferestrei Chat
-    chatBox.style.setProperty('display', 'flex', 'important');
-    chatBox.style.setProperty('flex-direction', 'column', 'important');
-    chatBox.style.setProperty('min-width', '340px', 'important');
-    chatBox.style.setProperty('min-height', '240px', 'important');
-    chatBox.style.setProperty('max-width', '92vw', 'important');
-    chatBox.style.setProperty('max-height', '88vh', 'important');
-
-    // Containerul interior (sidebar Slack + mesaje) se întinde automat la redimensionare
-    Array.from(chatBox.children).forEach(child => {
-        if (child.id !== 'chat-header' && !child.classList.contains('chat-resizer')) {
-            child.style.setProperty('flex', '1 1 auto', 'important');
-            child.style.setProperty('height', 'auto', 'important');
-            child.style.setProperty('min-height', '0', 'important');
-        }
-    });
-
-    const EDGE = 10;
-    let isResizing = false;
-    let dir = '';
-    let startX = 0, startY = 0, startW = 0, startH = 0, startL = 0, startT = 0;
-
-    function detectEdge(e) {
-        if (chatBox.classList.contains('minimized')) return '';
-        const r = chatBox.getBoundingClientRect();
-        if (e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return '';
-
-        const top = Math.abs(e.clientY - r.top) <= EDGE;
-        const bottom = Math.abs(e.clientY - r.bottom) <= EDGE;
-        const left = Math.abs(e.clientX - r.left) <= EDGE;
-        const right = Math.abs(e.clientX - r.right) <= EDGE;
-
-        let d = '';
-        if (top) d += 'n';
-        else if (bottom) d += 's';
-        if (left) d += 'w';
-        else if (right) d += 'e';
-        return d;
-    }
-
-    const cursors = {
-        n: 'ns-resize', s: 'ns-resize',
-        e: 'ew-resize', w: 'ew-resize',
-        nw: 'nwse-resize', se: 'nwse-resize',
-        ne: 'nesw-resize', sw: 'nesw-resize'
-    };
-
-    document.addEventListener('mousemove', (e) => {
-        if (!isResizing) {
-            const d = detectEdge(e);
-            if (d) document.body.style.cursor = cursors[d];
-            else if (document.body.style.cursor && Object.values(cursors).includes(document.body.style.cursor)) {
-                document.body.style.cursor = '';
-            }
-            return;
-        }
-
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        const minW = 340, minH = 240;
-        const maxW = window.innerWidth * 0.92;
-        const maxH = window.innerHeight * 0.88;
-
-        if (dir.includes('e')) {
-            chatBox.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
-        }
-        if (dir.includes('s')) {
-            chatBox.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
-        }
-        if (dir.includes('w')) {
-            const w = Math.min(maxW, Math.max(minW, startW - dx));
-            chatBox.style.setProperty('width', w + 'px', 'important');
-            chatBox.style.setProperty('left', (startL + (startW - w)) + 'px', 'important');
-        }
-        if (dir.includes('n')) {
-            const h = Math.min(maxH, Math.max(minH, startH - dy));
-            chatBox.style.setProperty('height', h + 'px', 'important');
-            chatBox.style.setProperty('top', (startT + (startH - h)) + 'px', 'important');
-        }
-    });
-
-    document.addEventListener('mousedown', (e) => {
-        const d = detectEdge(e);
-        if (!d) return;
-
-        e.preventDefault();
-        e.stopPropagation();
-
-        isResizing = true;
-        dir = d;
-        const r = chatBox.getBoundingClientRect();
-        startX = e.clientX;
-        startY = e.clientY;
-        startW = r.width;
-        startH = r.height;
-        startL = r.left;
-        startT = r.top;
-
-        chatBox.style.setProperty('right', 'auto', 'important');
-        chatBox.style.setProperty('bottom', 'auto', 'important');
-        chatBox.style.setProperty('left', startL + 'px', 'important');
-        chatBox.style.setProperty('top', startT + 'px', 'important');
-        chatBox.style.setProperty('width', startW + 'px', 'important');
-        chatBox.style.setProperty('height', startH + 'px', 'important');
-    }, true);
-
-    window.addEventListener('mouseup', () => {
-        if (isResizing) {
-            isResizing = false;
-            dir = '';
-            document.body.style.cursor = '';
-        }
-    });
-})();
 
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -4898,49 +4910,10 @@ window.addEventListener('DOMContentLoaded', async () => {
             document.head.appendChild(s);
         });
 
-(function syncChatBoxMinimizeState() {
-    const header = document.getElementById('chat-header');
-    if (!header || !header.parentElement) return;
-    const chatBox = header.parentElement;
-
-    function cleanStylesWhenMinimized() {
-        if (chatBox.classList.contains('minimized')) {
-            chatBox.style.removeProperty('width');
-            chatBox.style.removeProperty('height');
-            chatBox.style.removeProperty('left');
-            chatBox.style.removeProperty('top');
-            chatBox.style.removeProperty('right');
-            chatBox.style.removeProperty('bottom');
-            chatBox.style.removeProperty('display');
-            chatBox.style.removeProperty('flex-direction');
-        }
-    }
-
-    // Observăm instantaneu orice schimbare de clasă (.minimized) pe chatBox
-    const obs = new MutationObserver(cleanStylesWhenMinimized);
-    obs.observe(chatBox, { attributes: true, attributeFilter: ['class'] });
-    cleanStylesWhenMinimized();
-})();
 
 
 
 
-(function lockChatToggleToClickOnly() {
-    const header = document.getElementById('chat-header');
-    if (!header || !header.parentElement) return;
-    const chatBox = header.parentElement;
-
-    // 1. Oprim orice redeschidere la hover/mousemove peste tablă
-    chatBox.addEventListener('mouseenter', (e) => e.stopPropagation(), true);
-    chatBox.addEventListener('mouseover', (e) => e.stopPropagation(), true);
-
-    // 2. Curățăm orice selecție accidentală de text din interiorul chat-ului când revi cu mouse-ul
-    window.addEventListener('focus', () => {
-        if (window.getSelection) {
-            try { window.getSelection().removeAllRanges(); } catch (e) {}
-        }
-    });
-})();
 
 
 
