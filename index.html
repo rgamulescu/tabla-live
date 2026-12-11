@@ -4898,30 +4898,51 @@ window.addEventListener('DOMContentLoaded', async () => {
             document.head.appendChild(s);
         });
 
-
-(function fixChatMinimizePosition() {
+(function syncChatBoxMinimizeState() {
     const header = document.getElementById('chat-header');
     if (!header || !header.parentElement) return;
-    const chatBox = header.parentElement;  
+    const chatBox = header.parentElement;
 
-    header.addEventListener('click', () => {
-        setTimeout(() => {
-            if (chatBox.classList.contains('minimized') || chatBox.offsetWidth < 120) {
-                chatBox.style.removeProperty('width');
-                chatBox.style.removeProperty('height');
-                chatBox.style.removeProperty('left');
-                chatBox.style.removeProperty('top');
-                chatBox.style.removeProperty('right');
-                chatBox.style.removeProperty('bottom');
-                chatBox.style.removeProperty('display');
-                chatBox.style.removeProperty('flex-direction');
-            } else {
-                chatBox.style.setProperty('display', 'flex', 'important');
-                chatBox.style.setProperty('flex-direction', 'column', 'important');
-            }
-        }, 30);
+    function cleanStylesWhenMinimized() {
+        if (chatBox.classList.contains('minimized')) {
+            chatBox.style.removeProperty('width');
+            chatBox.style.removeProperty('height');
+            chatBox.style.removeProperty('left');
+            chatBox.style.removeProperty('top');
+            chatBox.style.removeProperty('right');
+            chatBox.style.removeProperty('bottom');
+            chatBox.style.removeProperty('display');
+            chatBox.style.removeProperty('flex-direction');
+        }
+    }
+
+    // Observăm instantaneu orice schimbare de clasă (.minimized) pe chatBox
+    const obs = new MutationObserver(cleanStylesWhenMinimized);
+    obs.observe(chatBox, { attributes: true, attributeFilter: ['class'] });
+    cleanStylesWhenMinimized();
+})();
+
+
+
+
+(function lockChatToggleToClickOnly() {
+    const header = document.getElementById('chat-header');
+    if (!header || !header.parentElement) return;
+    const chatBox = header.parentElement;
+
+    // 1. Oprim orice redeschidere la hover/mousemove peste tablă
+    chatBox.addEventListener('mouseenter', (e) => e.stopPropagation(), true);
+    chatBox.addEventListener('mouseover', (e) => e.stopPropagation(), true);
+
+    // 2. Curățăm orice selecție accidentală de text din interiorul chat-ului când revi cu mouse-ul
+    window.addEventListener('focus', () => {
+        if (window.getSelection) {
+            try { window.getSelection().removeAllRanges(); } catch (e) {}
+        }
     });
 })();
+
+
 
 
 
