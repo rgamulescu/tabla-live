@@ -981,18 +981,7 @@ body.guest-session #btn-raise-hand {
     overflow: hidden !important;
 }
 
-/* Rândul 1 (Sus): ✋ stânga + badge dreapta */
-#slack-sidebar .slack-top-row {
-    position: absolute !important;
-    top: 4px !important;
-    left: 8px !important;
-    right: 8px !important;
-    height: 14px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    margin: 0 !important;
-}
+
 
 /* Rândul 2 (Mijloc): Numele utilizatorului */
 #slack-sidebar .slack-ch-name {
@@ -1031,14 +1020,40 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* 1. Rândul 1 din DM: width: auto ca să respecte exact left: 8px și right: 8px */
+#slack-sidebar .slack-top-row {
+    position: absolute !important;
+    top: 4px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    height: 16px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
 
-/* Fixăm badge-ul roșu în interiorul rândului 1, aliniat cu marginea dreaptă */
+/* 2. Badge-ul din DM (Ana Popescu): fixat la dreapta în interiorul casetei */
 #slack-sidebar .slack-top-row .slack-badge {
     position: static !important;
     margin-left: auto !important;
     margin-right: 0 !important;
     transform: none !important;
 }
+
+/* 3. Badge-ul din # Grup: fixat în dreapta-sus (la 4px de sus și 8px de dreapta) */
+#slack-sidebar #slack-btn-all .slack-badge {
+    position: absolute !important;
+    top: 4px !important;
+    right: 8px !important;
+    left: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+}
+
+
 
 
 
