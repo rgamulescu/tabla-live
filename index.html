@@ -1264,55 +1264,7 @@ body.guest-session #btn-raise-hand {
 </head>
 <body>
 
-    (function protectAdminWithPassword() {
-    const isGuestLink = new URLSearchParams(window.location.search).has('join');
-    if (isGuestLink) return; // Elevii cu link de invitație intră direct în sala de așteptare
-
-    const ADMIN_PASSWORD_HASH = 'a48622b535728587fd351763d1296c7ec9cb5bc6743d5f22b011d5b5c3ef688f';
-
-    if (sessionStorage.getItem('tabla_admin_auth') === ADMIN_PASSWORD_HASH) return;
-
-    async function sha256(text) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    const overlay = document.createElement('div');
-    overlay.id = 'admin-auth-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
-    overlay.innerHTML = `
-        <div style="background:#1e293b;border:1px solid #334155;padding:28px;border-radius:12px;width:320px;text-align:center;color:#f8fafc;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
-            <div style="font-size:28px;margin-bottom:8px;">🔒</div>
-            <h3 style="margin:0 0 8px 0;font-size:18px;">Acces Administrator</h3>
-            <p style="margin:0 0 16px 0;font-size:13px;color:#94a3b8;">Introdu parola pentru a deschide tabla interactivă.</p>
-            <input id="admin-pass-input" type="password" placeholder="Parola..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:14px;margin-bottom:10px;outline:none;">
-            <div id="admin-pass-err" style="color:#f87171;font-size:12px;min-height:16px;margin-bottom:10px;"></div>
-            <button id="admin-pass-btn" style="width:100%;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Deblochează</button>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-
-    const inp = document.getElementById('admin-pass-input');
-    const btn = document.getElementById('admin-pass-btn');
-    const err = document.getElementById('admin-pass-err');
-    inp.focus();
-
-    async function verify() {
-        const hash = await sha256(inp.value);
-        if (hash === ADMIN_PASSWORD_HASH) {
-            sessionStorage.setItem('tabla_admin_auth', ADMIN_PASSWORD_HASH);
-            overlay.remove();
-        } else {
-            err.textContent = 'Parolă incorectă!';
-            inp.value = '';
-            inp.focus();
-        }
-    }
-
-    btn.onclick = verify;
-    inp.onkeydown = (e) => { if (e.key === 'Enter') verify(); };
-})();
-
+   
 
     
     <!-- SALĂ DE AȘTEPTARE (WAITING ROOM) -->
@@ -1587,6 +1539,55 @@ body.guest-session #btn-raise-hand {
 
 
  <script>
+             (function protectAdminWithPassword() {
+    const isGuestLink = new URLSearchParams(window.location.search).has('join');
+    if (isGuestLink) return; // Elevii cu link de invitație intră direct în sala de așteptare
+
+    const ADMIN_PASSWORD_HASH = 'a48622b535728587fd351763d1296c7ec9cb5bc6743d5f22b011d5b5c3ef688f';
+
+    if (sessionStorage.getItem('tabla_admin_auth') === ADMIN_PASSWORD_HASH) return;
+
+    async function sha256(text) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'admin-auth-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
+    overlay.innerHTML = `
+        <div style="background:#1e293b;border:1px solid #334155;padding:28px;border-radius:12px;width:320px;text-align:center;color:#f8fafc;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+            <div style="font-size:28px;margin-bottom:8px;">🔒</div>
+            <h3 style="margin:0 0 8px 0;font-size:18px;">Acces Administrator</h3>
+            <p style="margin:0 0 16px 0;font-size:13px;color:#94a3b8;">Introdu parola pentru a deschide tabla interactivă.</p>
+            <input id="admin-pass-input" type="password" placeholder="Parola..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:14px;margin-bottom:10px;outline:none;">
+            <div id="admin-pass-err" style="color:#f87171;font-size:12px;min-height:16px;margin-bottom:10px;"></div>
+            <button id="admin-pass-btn" style="width:100%;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Deblochează</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const inp = document.getElementById('admin-pass-input');
+    const btn = document.getElementById('admin-pass-btn');
+    const err = document.getElementById('admin-pass-err');
+    inp.focus();
+
+    async function verify() {
+        const hash = await sha256(inp.value);
+        if (hash === ADMIN_PASSWORD_HASH) {
+            sessionStorage.setItem('tabla_admin_auth', ADMIN_PASSWORD_HASH);
+            overlay.remove();
+        } else {
+            err.textContent = 'Parolă incorectă!';
+            inp.value = '';
+            inp.focus();
+        }
+    }
+
+    btn.onclick = verify;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') verify(); };
+})();
+
             window.addEventListener('wheel', function(e) {
             const stg = document.getElementById('screen-share-stage');
             const sBox = document.getElementById('screen-share-box');
