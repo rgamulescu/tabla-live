@@ -3371,13 +3371,10 @@ function toggleChatPanel() {
 
 
 
-
-
 (function initChatPanelResizer() {
     const p = document.getElementById('chat-panel');
     if (!p) return;
 
-    // Interiorul (sidebar Slack + mesaje) se întinde automat la redimensionare
     Array.from(p.children).forEach(child => {
         if (child.id !== 'chat-header') {
             child.style.setProperty('flex', '1 1 auto', 'important');
@@ -3388,10 +3385,9 @@ function toggleChatPanel() {
     const EDGE = 10;
     let isResizing = false;
     let dir = '';
-    let startX = 0, startY = 0, startW = 0, startH = 0, startL = 0, startT = 0;
+    let startX = 0, startY = 0, startW = 0, startH = 0;
 
     function detectEdge(e) {
-        // Dacă panoul este strâns (.minimized), NU facem nimic!
         if (p.classList.contains('minimized')) return '';
         const r = p.getBoundingClientRect();
         if (r.width < 150 || r.height < 150) return '';
@@ -3433,21 +3429,23 @@ function toggleChatPanel() {
         const maxW = window.innerWidth * 0.92;
         const maxH = window.innerHeight * 0.88;
 
-        if (dir.includes('e')) {
-            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
-        }
-        if (dir.includes('s')) {
-            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
-        }
+        // Deoarece panoul este ancorat în dreapta-sus, tragerea spre STÂNGA (w) mărește lățimea!
         if (dir.includes('w')) {
             const w = Math.min(maxW, Math.max(minW, startW - dx));
             p.style.setProperty('width', w + 'px', 'important');
-            p.style.setProperty('left', Math.max(8, startL + (startW - w)) + 'px', 'important');
+        }
+        if (dir.includes('e')) {
+            const w = Math.min(maxW, Math.max(minW, startW + dx));
+            p.style.setProperty('width', w + 'px', 'important');
+        }
+        // Tragerea în JOS (s) sau în SUS (n) ajustează înălțimea fără să mute poziția
+        if (dir.includes('s')) {
+            const h = Math.min(maxH, Math.max(minH, startH + dy));
+            p.style.setProperty('height', h + 'px', 'important');
         }
         if (dir.includes('n')) {
             const h = Math.min(maxH, Math.max(minH, startH - dy));
             p.style.setProperty('height', h + 'px', 'important');
-            p.style.setProperty('top', Math.max(48, startT + (startH - h)) + 'px', 'important');
         }
     });
 
@@ -3465,13 +3463,7 @@ function toggleChatPanel() {
         startY = e.clientY;
         startW = r.width;
         startH = r.height;
-        startL = r.left;
-        startT = r.top;
 
-        p.style.setProperty('right', 'auto', 'important');
-        p.style.setProperty('bottom', 'auto', 'important');
-        p.style.setProperty('left', startL + 'px', 'important');
-        p.style.setProperty('top', startT + 'px', 'important');
         p.style.setProperty('width', startW + 'px', 'important');
         p.style.setProperty('height', startH + 'px', 'important');
     }, true);
@@ -3484,6 +3476,10 @@ function toggleChatPanel() {
         }
     });
 })();
+
+
+
+
 
         function appendChatMessage(sender, text, isPrivate) {
             if (isPrivate) {
