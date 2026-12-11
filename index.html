@@ -149,7 +149,6 @@
             text-align: left; cursor: pointer;
         }
         .slack-ch-btn:hover { background: rgba(255,255,255,0.12); }
-        .slack-ch-btn.active { background: #1164a3; color: #ffffff; font-weight: 700; }
         .slack-ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .slack-dot-alert { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #facc15; margin-right: 5px; flex-shrink: 0; }
         .slack-badge { background: #e11d48; color: white; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 999px; flex-shrink: 0; }
@@ -638,16 +637,16 @@
 
 /* Lățime confortabilă pentru panoul Participanți */
 #guests-panel-box:not(.minimized) {
-    width: 345px !important;
+    width: 325px !important;
 }
 
 .perm-grid-cols {
-    display: grid;
-    grid-template-columns: 34px 34px 36px 34px 32px;
-    gap: 4px;
-    align-items: center;
-    justify-items: center;
-    flex-shrink: 0;
+    display: grid !important;
+    grid-template-columns: 35px 35px 38px 34px !important;
+    gap: 4px !important;
+    align-items: center !important;
+    justify-items: center !important;
+    flex-shrink: 0 !important;
 }
 
 /* Contur distinct pentru cine VORBEȘTE (Albastru) vs cine SCRIE ACTIV (Verde) */
@@ -953,9 +952,11 @@ body.guest-session #btn-raise-hand {
 }
 
 /* Canalul selectat curent rămâne albastru clar */
-.slack-ch-btn.active {
+#slack-sidebar .slack-ch-btn.active {
     background: #1164a3 !important;
     border-color: #38bdf8 !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
 }
 
 
@@ -2459,6 +2460,10 @@ function spawnDummyGuests() {
                 } else {
                     const guestName = prompt("Introdu numele tău pentru sesiune:", "Invitat") || "Invitat";
                     localStorage.setItem('myGuestName', guestName);
+                    localStorage.setItem('tabla_user_name', guestName);
+                    const roleBadge = document.getElementById('role-badge');
+                    if (roleBadge) roleBadge.innerText = '👤 ' + guestName;
+
 
                     c.send({ type: 'hello', name: guestName });
                 }
@@ -2951,6 +2956,16 @@ updateConnectionStatusUI();
             if (!dmList) return;
 
             const uAll = channelUnread.all || 0;
+            if (new URLSearchParams(window.location.search).has('join')) {
+    document.querySelectorAll('#slack-sidebar .slack-ch-btn').forEach(b => {
+        const isAll = (b.id === 'slack-btn-all' && activeChatChannel === 'all');
+        const isAdm = (b.id === 'slack-btn-admin' && activeChatChannel === 'admin');
+        const isDm = (activeChatChannel && b.id === 'slack-btn-user-' + String(activeChatChannel).replace(/^dm:/, '').replace(/[^a-zA-Z0-9_-]/g, '_'));
+        b.classList.toggle('active', !!(isAll || isAdm || isDm));
+    });
+    return;
+}
+
             if (btnAll) {
                 btnAll.classList.toggle('active', activeChatChannel === 'all');
                 btnAll.classList.toggle('has-unread', uAll > 0);
@@ -4189,10 +4204,12 @@ function renderRosterEverywhere(roster) {
     otherGuestsDiv.style.display = (!isMinimized && !isGuestUrl && hasGuestCards) ? 'block' : 'none';
     rosterBox.style.borderBottom = (!isGuestUrl && hasGuestCards) ? '1px solid #e2e8f0' : 'none';
 
-    const myCurrentName = (typeof myName !== 'undefined' && myName)
+        const myCurrentName = localStorage.getItem('myGuestName')
+        || (typeof myName !== 'undefined' && myName)
         || (typeof userName !== 'undefined' && userName)
         || localStorage.getItem('tabla_user_name')
         || '';
+
 
     const nameToPeerId = new Map();
     if (typeof connections !== 'undefined' && typeof guestNames !== 'undefined') {
@@ -4284,50 +4301,68 @@ const wavingHandHtml = (p.role !== 'admin' && hasHand)
         '</div>';
 
         // Rândul de antet & control global "Toți (N)" imediat sub Admin
-  if (p.role === 'admin' && adminMode && hasGuests) {
-    html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 7px; background:#e2e8f0; border:1px solid #94a3b8; border-radius:6px; font-size:11px; font-weight:800; color:#1e293b;">' +
-        '<span>Toți (' + connections.size + ')</span>' +
-        '<div class="perm-grid-cols">' +
-            '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
-            '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
-            '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
-            '<label class="perm-col-header" title="Chat privat între elevi (Verde = Permis, Roșu = Blocat)"><span>Chat</span><input type="checkbox" class="perm-chk" ' + (allowPeerChat ? 'checked' : '') + ' onchange="togglePeerToPeerChat()"></label>' +
-            '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
-        '</div>' +
-    '</div>';
-}
+        if (p.role === 'admin' && adminMode && hasGuests) {
+            html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 7px; background:#e2e8f0; border:1px solid #94a3b8; border-radius:6px; font-size:11px; font-weight:800; color:#1e293b;">' +
+                '<div style="display:flex; align-items:center; gap:6px;">' +
+                    '<span>Toți (' + connections.size + ')</span>' +
+                    '<label title="Chat privat între elevi (Verde = Permis, Roșu = Blocat)" style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; background:#cbd5e1; padding:2px 5px; border-radius:4px; font-size:10px;">' +
+                        '<input type="checkbox" class="perm-chk" ' + (allowPeerChat ? 'checked' : '') + ' onchange="togglePeerToPeerChat()">' +
+                        '<span>Chat</span>' +
+                    '</label>' +
+                '</div>' +
+                '<div class="perm-grid-cols">' +
+                    '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
+                    '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
+                    '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
+                    '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
+                '</div>' +
+            '</div>';
+        }
 
     });
 
     rosterBox.innerHTML = html;
 
 
-    const dmList = document.getElementById('slack-dm-list');
-      
+     const dmList = document.getElementById('slack-dm-list');
     if (isGuestUrl && dmList) {
-        // Păstrăm Adminul primul, apoi adăugăm colegii (fără a șterge badge-urile existente)
-        if (!document.getElementById('slack-btn-admin')) {
-            const adminBtn = document.createElement('button');
+        // Eliminăm orice buton duplicat vechi care conține "Admin" dar nu are id="slack-btn-admin"
+        dmList.querySelectorAll('.slack-ch-btn').forEach(b => {
+            if (b.id !== 'slack-btn-admin' && b.textContent.includes('Admin')) {
+                b.remove();
+            }
+        });
+
+        let adminBtn = document.getElementById('slack-btn-admin');
+        if (!adminBtn) {
+            adminBtn = document.createElement('button');
             adminBtn.id = 'slack-btn-admin';
             adminBtn.className = 'slack-ch-btn';
             adminBtn.onclick = () => switchChatChannel('admin');
             adminBtn.innerHTML = '<span class="slack-ch-name">👑 Admin</span><span id="slack-badge-admin" class="slack-badge" style="display:none;">0</span>';
-            dmList.appendChild(adminBtn);
+            dmList.insertBefore(adminBtn, dmList.firstChild);
         }
+        adminBtn.classList.toggle('active', activeChatChannel === 'admin');
 
         roster.forEach(p => {
-            if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
+            // Excludem Adminul și propriul nume al elevului!
+            if (p.role === 'admin' || (myCurrentName && p.name.trim() === myCurrentName.trim())) return;
+
+            const chKey = 'dm:' + p.name;
             const safeNameId = 'slack-btn-user-' + p.name.replace(/[^a-zA-Z0-9_-]/g, '_');
-            if (!document.getElementById(safeNameId)) {
-                const btn = document.createElement('button');
+            let btn = document.getElementById(safeNameId);
+            if (!btn) {
+                btn = document.createElement('button');
                 btn.id = safeNameId;
                 btn.className = 'slack-ch-btn';
-                btn.onclick = () => switchChatChannel('dm:' + p.name);
-                btn.innerHTML = '<span class="slack-ch-name">' + p.name + '</span><span id="slack-badge-dm:' + p.name + '" class="slack-badge" style="display:none;">0</span>';
+                btn.onclick = () => switchChatChannel(chKey);
+                btn.innerHTML = '<span class="slack-ch-name">' + p.name + '</span><span id="slack-badge-' + chKey + '" class="slack-badge" style="display:none;">0</span>';
                 dmList.appendChild(btn);
             }
+            btn.classList.toggle('active', activeChatChannel === chKey);
         });
     }
+
 
 }
 
