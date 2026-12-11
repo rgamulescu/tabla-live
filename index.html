@@ -3371,6 +3371,7 @@ function toggleChatPanel() {
 
 
 
+
 (function initChatPanelResizer() {
     const p = document.getElementById('chat-panel');
     if (!p) return;
@@ -3384,6 +3385,7 @@ function toggleChatPanel() {
 
     const EDGE = 10;
     let isResizing = false;
+    let justResized = false;
     let dir = '';
     let startX = 0, startY = 0, startW = 0, startH = 0;
 
@@ -3429,23 +3431,17 @@ function toggleChatPanel() {
         const maxW = window.innerWidth * 0.92;
         const maxH = window.innerHeight * 0.88;
 
-        // Deoarece panoul este ancorat în dreapta-sus, tragerea spre STÂNGA (w) mărește lățimea!
         if (dir.includes('w')) {
-            const w = Math.min(maxW, Math.max(minW, startW - dx));
-            p.style.setProperty('width', w + 'px', 'important');
+            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW - dx)) + 'px', 'important');
         }
         if (dir.includes('e')) {
-            const w = Math.min(maxW, Math.max(minW, startW + dx));
-            p.style.setProperty('width', w + 'px', 'important');
+            p.style.setProperty('width', Math.min(maxW, Math.max(minW, startW + dx)) + 'px', 'important');
         }
-        // Tragerea în JOS (s) sau în SUS (n) ajustează înălțimea fără să mute poziția
         if (dir.includes('s')) {
-            const h = Math.min(maxH, Math.max(minH, startH + dy));
-            p.style.setProperty('height', h + 'px', 'important');
+            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH + dy)) + 'px', 'important');
         }
         if (dir.includes('n')) {
-            const h = Math.min(maxH, Math.max(minH, startH - dy));
-            p.style.setProperty('height', h + 'px', 'important');
+            p.style.setProperty('height', Math.min(maxH, Math.max(minH, startH - dy)) + 'px', 'important');
         }
     });
 
@@ -3454,7 +3450,7 @@ function toggleChatPanel() {
         if (!d) return;
 
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
 
         isResizing = true;
         dir = d;
@@ -3468,13 +3464,25 @@ function toggleChatPanel() {
         p.style.setProperty('height', startH + 'px', 'important');
     }, true);
 
-    window.addEventListener('mouseup', () => {
+    window.addEventListener('mouseup', (e) => {
         if (isResizing) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
             isResizing = false;
+            justResized = true;
             dir = '';
             document.body.style.cursor = '';
+            setTimeout(() => { justResized = false; }, 250);
         }
-    });
+    }, true);
+
+    // Blocăm orice click rezidual imediat după redimensionare ca să nu minimizeze chat-ul
+    document.addEventListener('click', (e) => {
+        if (justResized) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
 })();
 
 
