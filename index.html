@@ -633,14 +633,21 @@
         }
 
       /* Lățime confortabilă pentru panoul Participanți când este deschis */
-    #guests-panel-box:not(.minimized) {
-    width: 280px !important;
-}
+
 
 
 /* Lățime confortabilă pentru panoul Participanți */
 #guests-panel-box:not(.minimized) {
-    width: 295px !important;
+    width: 345px !important;
+}
+
+.perm-grid-cols {
+    display: grid;
+    grid-template-columns: 34px 34px 36px 34px 32px;
+    gap: 4px;
+    align-items: center;
+    justify-items: center;
+    flex-shrink: 0;
 }
 
 /* Contur distinct pentru cine VORBEȘTE (Albastru) vs cine SCRIE ACTIV (Verde) */
@@ -2446,6 +2453,7 @@ function spawnDummyGuests() {
                     c.send({ type: 'permission', canDraw: (c.peer === activeDrawerId), activeId: activeDrawerId });
                     c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(c.peer) });
                     c.send({ type: 'cam_perm', canCam: allowedCameras.has(c.peer) });
+                    c.send({ type: 'peer_chat_perm', allowed: allowPeerChat });
 
                     c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
                 } else {
@@ -2460,6 +2468,12 @@ function spawnDummyGuests() {
     showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
     return;
 }
+
+if (data.type === 'peer_chat_perm') {
+    allowPeerChat = !!data.allowed;
+    return;
+}
+
 if (data && data.type === 'kick_guest') {
     showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
     return;
@@ -2561,15 +2575,40 @@ if (data.type === 'chat') {
         if (data.target === 'all') {
             pushMessageToThread('all', data.sender, data.text, false, true);
             broadcastExcept(c.peer, data);
+        } else if (String(data.target).startsWith('dm:')) {
+            if (!allowPeerChat) return;
+            // Mesaj privat între doi elevi -> Adminul îl redirecționează destinatarului
+            const recipientName = String(data.target).slice(3).trim();
+            connections.forEach((destConn, destId) => {
+                const destName = (guestNames.get(destId) || '').trim();
+                if (destConn && destConn.open && destName === recipientName) {
+                    try {
+                        destConn.send({
+                            type: 'chat',
+                            target: 'dm:' + data.sender, // La destinatar se deschide thread-ul cu expeditorul
+                            sender: data.sender,
+                            text: data.text
+                        });
+                    } catch (e) {}
+                }
+            });
         } else {
+            // Mesaj privat adresat direct Adminului
             pushMessageToThread(c.peer, data.sender, data.text, true, true);
         }
     } else {
-        if (data.target === 'all') pushMessageToThread('all', data.sender, data.text, false, true);
-        else pushMessageToThread('admin', data.sender, data.text, true, true);
+        // La elev: # Grup, mesaj de la Admin, sau mesaj de la un coleg (dm:NumeColeg)
+        if (data.target === 'all') {
+            pushMessageToThread('all', data.sender, data.text, false, true);
+        } else if (String(data.target).startsWith('dm:')) {
+            pushMessageToThread(data.target, data.sender, data.text, true, true);
+        } else {
+            pushMessageToThread('admin', data.sender, data.text, true, true);
+        }
     }
     return;
 }
+
 
 
 if (data.type === 'chat_typing') {
@@ -2947,20 +2986,39 @@ updateConnectionStatusUI();
             }
         }
 
-        function switchChatChannel(chId) {
-            activeChatChannel = chId;
-            if (!chatThreads[chId]) chatThreads[chId] = [];
-            channelUnread[chId] = 0;
+ function switchChatChannel(chId) {
+    activeChatChannel = chId;
+    if (!chatThreads[chId]) chatThreads[chId] = [];
+    channelUnread[chId] = 0;
 
-            const topbar = document.getElementById('slack-channel-topbar');
-            const input = document.getElementById('chat-input');
-            if (topbar) topbar.innerText = chId === 'all' ? '📢 # Grup (Toți participanții)' : (chId === 'admin' ? '👑 Admin (Privat)' : '👤 ' + (guestNames.get(chId) || 'Invitat') + ' (Privat)');
-            if (input) input.placeholder = chId === 'all' ? 'Mesaj în # Grup...' : ('Mesaj privat către ' + (chId === 'admin' ? 'Admin' : (guestNames.get(chId) || 'Invitat')) + '...');
+    // Extragem numele real al destinatarului (indiferent dacă este 'admin', peerId sau 'dm:NumeColeg')
+    let targetLabel = 'Invitat';
+    if (chId === 'admin') {
+        targetLabel = 'Admin';
+    } else if (String(chId).startsWith('dm:')) {
+        targetLabel = String(chId).slice(3).trim();
+    } else if (typeof guestNames !== 'undefined' && guestNames.get(chId)) {
+        targetLabel = guestNames.get(chId);
+    }
 
-            renderActiveThreadMessages();
-            renderSlackSidebar();
-            updateChatUnreadBadge();
-        }
+    const topbar = document.getElementById('slack-channel-topbar');
+    const input = document.getElementById('chat-input');
+    if (topbar) {
+        topbar.innerText = chId === 'all'
+            ? '📢 # Grup (Toți participanții)'
+            : (chId === 'admin' ? '👑 Admin (Privat)' : '👤 ' + targetLabel + ' (Privat)');
+    }
+    if (input) {
+        input.placeholder = chId === 'all'
+            ? 'Mesaj în # Grup...'
+            : ('Mesaj privat către ' + targetLabel + '...');
+    }
+
+    renderActiveThreadMessages();
+    renderSlackSidebar();
+    updateChatUnreadBadge();
+}
+
 
         function renderActiveThreadMessages() {
             const box = document.getElementById('chat-messages');
@@ -3029,25 +3087,41 @@ updateConnectionStatusUI();
             }
         }
 
-        function sendChatMessage() {
-            const inp = document.getElementById('chat-input');
-            const text = inp.value.trim();
-            if (!text) return;
-            const myName = isAdmin ? (document.getElementById('host-name').value.trim() || 'Admin') : (localStorage.getItem('myGuestName') || 'Invitat');
+ function sendChatMessage() {
+    const inp = document.getElementById('chat-input');
+    const text = inp.value.trim();
+    if (!text) return;
+    const myName = isAdmin
+        ? (document.getElementById('host-name').value.trim() || 'Admin')
+        : (localStorage.getItem('myGuestName') || 'Invitat');
 
-            if (activeChatChannel === 'all') {
-                pushMessageToThread('all', 'Tu', text, false, false);
-                conn.send({ type: 'chat', sender: myName, text: text, target: 'all' });
-            } else if (!isAdmin && activeChatChannel === 'admin') {
-                pushMessageToThread('admin', 'Tu', text, true, false);
-                conn.send({ type: 'chat', sender: myName, text: text, target: 'admin' });
-            } else if (isAdmin) {
-                pushMessageToThread(activeChatChannel, 'Tu', text, true, false);
-                const targetConn = connections.get(activeChatChannel);
-                if (targetConn && targetConn.open) targetConn.send({ type: 'chat', sender: myName, text: text, target: 'private' });
-            }
-            inp.value = '';
+    if (activeChatChannel === 'all') {
+        pushMessageToThread('all', 'Tu', text, false, false);
+        if (isAdmin) {
+            connections.forEach(c => { if (c && c.open) try { c.send({ type: 'chat', sender: myName, text: text, target: 'all' }); } catch(e) {} });
+        } else if (conn && conn.open) {
+            conn.send({ type: 'chat', sender: myName, text: text, target: 'all' });
         }
+    } else if (!isAdmin && activeChatChannel === 'admin') {
+        pushMessageToThread('admin', 'Tu', text, true, false);
+        if (conn && conn.open) conn.send({ type: 'chat', sender: myName, text: text, target: 'admin' });
+    } else if (!isAdmin && String(activeChatChannel).startsWith('dm:')) {
+        if (!allowPeerChat) {
+            alert('Chat-ul privat între participanți este dezactivat momentan de către Administrator.');
+            return;
+        }
+        pushMessageToThread(activeChatChannel, 'Tu', text, true, false);
+        if (conn && conn.open) {
+            conn.send({ type: 'chat', sender: myName, text: text, target: activeChatChannel });
+        }
+    } else if (isAdmin) {
+        pushMessageToThread(activeChatChannel, 'Tu', text, true, false);
+        const targetConn = connections.get(activeChatChannel);
+        if (targetConn && targetConn.open) targetConn.send({ type: 'chat', sender: myName, text: text, target: 'private' });
+    }
+    inp.value = '';
+}
+
 
              renderSlackSidebar();
         if (!chatSoundEnabled && document.getElementById('chat-sound-btn')) document.getElementById('chat-sound-btn').innerText = '🔕';
@@ -4210,37 +4284,51 @@ const wavingHandHtml = (p.role !== 'admin' && hasHand)
         '</div>';
 
         // Rândul de antet & control global "Toți (N)" imediat sub Admin
-        if (p.role === 'admin' && adminMode && hasGuests) {
-            html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 7px; background:#e2e8f0; border:1px solid #94a3b8; border-radius:6px; font-size:11px; font-weight:800; color:#1e293b;">' +
-                '<span>Toți (' + connections.size + ')</span>' +
-                '<div class="perm-grid-cols">' +
-                    '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
-                    '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
-                    '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
-                    '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
-                '</div>' +
-            '</div>';
-        }
+  if (p.role === 'admin' && adminMode && hasGuests) {
+    html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 7px; background:#e2e8f0; border:1px solid #94a3b8; border-radius:6px; font-size:11px; font-weight:800; color:#1e293b;">' +
+        '<span>Toți (' + connections.size + ')</span>' +
+        '<div class="perm-grid-cols">' +
+            '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
+            '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
+            '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
+            '<label class="perm-col-header" title="Chat privat între elevi (Verde = Permis, Roșu = Blocat)"><span>Chat</span><input type="checkbox" class="perm-chk" ' + (allowPeerChat ? 'checked' : '') + ' onchange="togglePeerToPeerChat()"></label>' +
+            '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
+        '</div>' +
+    '</div>';
+}
+
     });
 
     rosterBox.innerHTML = html;
 
 
     const dmList = document.getElementById('slack-dm-list');
+      
     if (isGuestUrl && dmList) {
+        // Păstrăm Adminul primul, apoi adăugăm colegii (fără a șterge badge-urile existente)
+        if (!document.getElementById('slack-btn-admin')) {
+            const adminBtn = document.createElement('button');
+            adminBtn.id = 'slack-btn-admin';
+            adminBtn.className = 'slack-ch-btn';
+            adminBtn.onclick = () => switchChatChannel('admin');
+            adminBtn.innerHTML = '<span class="slack-ch-name">👑 Admin</span><span id="slack-badge-admin" class="slack-badge" style="display:none;">0</span>';
+            dmList.appendChild(adminBtn);
+        }
+
         roster.forEach(p => {
             if (p.role === 'admin' || (myCurrentName && p.name === myCurrentName)) return;
-            const btnId = 'slack-btn-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
-            if (!document.getElementById(btnId)) {
+            const safeNameId = 'slack-btn-user-' + p.name.replace(/[^a-zA-Z0-9_-]/g, '_');
+            if (!document.getElementById(safeNameId)) {
                 const btn = document.createElement('button');
-                btn.id = btnId;
+                btn.id = safeNameId;
                 btn.className = 'slack-ch-btn';
-                btn.onclick = () => { if (typeof switchChatChannel === 'function') switchChatChannel(p.id); };
-                btn.innerHTML = '<span class="slack-ch-name">👤 ' + p.name + '</span>';
+                btn.onclick = () => switchChatChannel('dm:' + p.name);
+                btn.innerHTML = '<span class="slack-ch-name">' + p.name + '</span><span id="slack-badge-dm:' + p.name + '" class="slack-badge" style="display:none;">0</span>';
                 dmList.appendChild(btn);
             }
         });
     }
+
 }
 
 
@@ -4447,6 +4535,24 @@ setInterval(() => {
 }, 800);
 
      
+
+
+let allowPeerChat = true;
+
+function togglePeerToPeerChat() {
+    if (!isAdmin) return;
+    allowPeerChat = !allowPeerChat;
+    connections.forEach(c => {
+        if (c && c.open) {
+            try { c.send({ type: 'peer_chat_perm', allowed: allowPeerChat }); } catch (e) {}
+        }
+    });
+    renderGuestsControlUI();
+}
+
+
+
+
     </script>
 </body>
 </html>
