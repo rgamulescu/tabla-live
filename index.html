@@ -1901,23 +1901,25 @@ function kickAllGuests() {
 
 
 
-        function spawnDummyGuests() {
-            if (!isAdmin) return;
-            const dummies = [
-                { id: 'dummy-1', name: 'Ana Popescu', hand: true },
-                { id: 'dummy-2', name: 'Mihai Ionescu', hand: false },
-                { id: 'dummy-3', name: 'Elena Radu', hand: true }
-            ];
-            dummies.forEach((d) => {
-                connections.set(d.id, { open: false, send: () => {}, close: () => {} });
-                guestNames.set(d.id, d.name);
-                remoteStreams.set(d.id, null);
-                if (d.hand) raisedHands.add(d.id);
-            });
-            appendChatMessage('Ana Popescu', 'Bună ziua! Am o întrebare la exercițiul 2.', true);
-            appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
-            updateConnectionStatusUI();
-        }
+ function spawnDummyGuests() {
+    if (!isAdmin) return;
+    const dummies = [
+        { id: 'dummy-1', name: 'Ana Popescu', hand: true },
+        { id: 'dummy-2', name: 'Mihai Ionescu', hand: false },
+        { id: 'dummy-3', name: 'Elena Radu', hand: true }
+    ];
+    dummies.forEach((d) => {
+        connections.set(d.id, { open: false, isDummy: true, send: () => {}, close: () => {} });
+        guestNames.set(d.id, d.name);
+        remoteStreams.set(d.id, null);
+        if (typeof approvedGuests !== 'undefined') approvedGuests.add(d.id);
+        if (d.hand) raisedHands.add(d.id);
+    });
+    appendChatMessage('Ana Popescu', 'Bună ziua! Am o întrebare la exercițiul 2.', true);
+    appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
+    updateConnectionStatusUI();
+}
+
 
 
         function updateVideoLayout() {
@@ -3482,7 +3484,7 @@ function checkAdminPendingGuests() {
         const pid = dc.peer;
         if (!dc.open || !pid) return;
         // Ignorăm participanții simulați (Dummy)
-        if (String(pid).startsWith('dummy_')) {
+        if (String(pid).startsWith('dummy')) {
             approvedGuests.add(pid);
             return;
         }
