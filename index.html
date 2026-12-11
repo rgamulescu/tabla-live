@@ -2740,13 +2740,43 @@ updateConnectionStatusUI();
             } catch (e) {}
         }
 
-        function updateHandsAlertUI() {
-            const btn = document.getElementById('hands-alert-btn');
-            if (!btn || !isAdmin) return;
-            btn.style.display = raisedHands.size > 0 ? 'inline-block' : 'none';
-            btn.innerText = '✋ ' + raisedHands.size + (raisedHands.size === 1 ? ' mână ridicată' : ' mâini ridicate');
+ function updateHandsAlertUI() {
+    const btn = document.getElementById('hands-alert-btn');
+    const panelBox = document.getElementById('guests-panel-box');
+    if (!btn) return;
+
+    const isAdminSession = (typeof isAdmin !== 'undefined' && isAdmin) || !new URLSearchParams(window.location.search).has('join');
+    if (!isAdminSession) {
+        btn.style.display = 'none';
+        return;
+    }
+
+    const count = (typeof raisedHands !== 'undefined') ? raisedHands.size : 0;
+    btn.style.display = 'inline-block';
+
+    if (count > 0) {
+        const names = Array.from(raisedHands).map(id => guestNames.get(id) || 'Participant').join(', ');
+        btn.style.background = '#dc2626'; // Roșu când sunt mâini ridicate
+        btn.style.color = '#ffffff';
+        btn.innerText = '✋ ' + count + (count === 1 ? ' mână ridicată' : ' mâini ridicate') + ' (' + names + ')';
+        btn.title = 'Click pentru a vedea: ' + names;
+
+        if (panelBox && panelBox.classList.contains('minimized')) {
+            panelBox.classList.add('has-alert');
         }
- function openGuestsMenu() {
+    } else {
+        btn.style.background = '#f59e0b'; // Galben când sunt 0 mâini ridicate
+        btn.style.color = '#1e293b';
+        btn.innerText = '✋ 0 mâini ridicate';
+        btn.title = 'Nicio mână ridicată momentan';
+
+        if (panelBox) panelBox.classList.remove('has-alert');
+    }
+}
+
+ 
+ 
+        function openGuestsMenu() {
     const panel = document.getElementById('guests-panel-box');
     const icon = document.getElementById('guests-toggle-icon');
     if (panel) {
