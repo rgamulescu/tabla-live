@@ -1125,6 +1125,42 @@ body.guest-session #btn-raise-hand {
 
 
 
+/* Când chat-ul este strâns (.minimized), ascundem interiorul și păstrăm DOAR pătrățelul 💬 de 44x44px */
+#chat-panel.minimized > *:not(#chat-header) {
+    display: none !important;
+}
+
+#chat-panel.minimized {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    cursor: pointer !important;
+}
+
+#chat-panel.minimized #chat-header {
+    width: 100% !important;
+    height: 100% !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#chat-panel.minimized .dock-title-text,
+#chat-panel.minimized #chat-toggle-icon,
+#chat-panel.minimized #chat-mute-btn {
+    display: none !important;
+}
+
+
 
 
 
