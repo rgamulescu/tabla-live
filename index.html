@@ -3255,28 +3255,28 @@ function toggleChatPanel() {
     const p = document.getElementById('chat-panel');
     if (!p) return;
     const isMin = p.classList.toggle('minimized');
-    window.userMinimizedChat = isMin; // Reținem intenția explicită a utilizatorului
+    window.userMinimizedChat = isMin;
 
     const icon = document.getElementById('chat-toggle-icon');
     if (icon) icon.innerText = isMin ? '▸' : '▾';
 
-    if (isMin) {
-        p.style.removeProperty('width');
-        p.style.removeProperty('height');
-        p.style.removeProperty('left');
-        p.style.removeProperty('top');
-        p.style.removeProperty('right');
-        p.style.removeProperty('bottom');
-        p.style.removeProperty('display');
-        p.style.removeProperty('flex-direction');
-    } else {
-        p.style.setProperty('display', 'flex', 'important');
-        p.style.setProperty('flex-direction', 'column', 'important');
-    }
+    // Curățăm orice dimensiuni/coordonate de resize ca panoul să se încadreze mereu în ecran
+    p.style.removeProperty('width');
+    p.style.removeProperty('height');
+    p.style.removeProperty('left');
+    p.style.removeProperty('top');
+    p.style.removeProperty('right');
+    p.style.removeProperty('bottom');
+    p.style.removeProperty('display');
+    p.style.removeProperty('flex-direction');
 
     renderSlackSidebar();
     updateChatUnreadBadge();
 }
+
+
+
+
 
 // Gardian: dacă utilizatorul a strâns chat-ul, blocăm orice script care încearcă să-l redeschidă la focus/hover
 (function guardChatMinimizedState() {
