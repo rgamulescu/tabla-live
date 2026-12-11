@@ -1637,37 +1637,42 @@ let peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGues
             });
         }
 
-        async function startLocalMedia() {
-            if (localStream) return true;
-            const audioConstraints = {
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: true
-            };
-            try {
-                localStream = await navigator.mediaDevices.getUserMedia({
-                    video: true,
-                    audio: audioConstraints
-                });
-            } catch (err) {
-                try {
-                    localStream = await navigator.mediaDevices.getUserMedia({
-                        video: false,
-                        audio: audioConstraints
-                    });
-                    isCamOn = false;
-                } catch (err2) { return false; }
-            }
+ async function startLocalMedia() {
+    if (localStream) return true;
+    const audioConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+    };
+    try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: audioConstraints
+        });
+    } catch (err) {
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+                video: false,
+                audio: audioConstraints
+            });
+            isCamOn = false;
+        } catch (err2) { return false; }
+    }
 
-        if (!isAdmin && !canGuestSpeak) {
-             isMicOn = false;
-             localStream.getAudioTracks().forEach(t => { t.enabled = false; });
-         }
+    if (!isAdmin && !canGuestSpeak) {
+        isMicOn = false;
+        localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+    }
+    if (!isAdmin && !canGuestCam) {
+        isCamOn = false;
+        localStream.getVideoTracks().forEach(t => { t.enabled = false; });
+    }
 
-            document.getElementById('local-video').srcObject = localStream;
-            updateMediaButtons();
-            return true;
-        }
+    document.getElementById('local-video').srcObject = localStream;
+    updateMediaButtons();
+    return true;
+}
+
 
         function updateMediaButtons() {
             const btnMic = document.getElementById('btn-mic');
