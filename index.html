@@ -839,78 +839,66 @@ body.guest-session #btn-raise-hand {
     transform: scale(1.15);
 }
 
+/* Layout dinamic pe 1-3 rânduri în sidebar-ul Slack:
+   Rând 1 (dreapta-sus): Badge (doar dacă are mesaje necitite)
+   Rând 2 (toată lățimea): Numele complet
+   Rând 3 (jos): Status "scrie..." (doar când tastează) */
+.slack-ch-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    padding: 5px 8px !important;
+    position: relative !important;
+}
 
-
-/* Stil Slack curat: fără flash pe utilizatori, doar nume alb îngroșat + badge roșu în dreapta */
 .slack-ch-btn.has-unread {
     animation: none !important;
-    background: rgba(255, 255, 255, 0.08) !important;
+    background: rgba(255, 255, 255, 0.1) !important;
     color: #ffffff !important;
     font-weight: 800 !important;
 }
+
 .slack-ch-btn.has-unread .slack-dot-alert {
-    display: none !important; /* Eliminăm punctul galben care taie numele */
+    display: none !important;
 }
-.slack-ch-btn {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 6px !important;
-    padding: 5px 8px !important;
+
+/* Rândul 1: Badge aliniat în dreapta-sus */
+.slack-ch-btn .slack-badge {
+    order: 1 !important;
+    align-self: flex-end !important;
+    background: #e11d48 !important;
+    color: #ffffff !important;
+    font-size: 9.5px !important;
+    font-weight: 800 !important;
+    line-height: 1.1 !important;
+    padding: 1px 6px !important;
+    border-radius: 999px !important;
+    margin-bottom: -2px !important;
 }
-.slack-ch-name {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
+
+/* Rândul 2: Numele complet pe toată lățimea */
+.slack-ch-btn .slack-ch-name {
+    order: 2 !important;
+    width: 100% !important;
+    display: block !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
 }
-.slack-badge {
-    background: #e11d48 !important;
-    color: #ffffff !important;
+
+/* Rândul 3: Status "scrie..." dedesubt */
+.slack-ch-btn .slack-typing-sub {
+    order: 3 !important;
+    width: 100% !important;
     font-size: 10px !important;
-    font-weight: 800 !important;
-    padding: 1px 6px !important;
-    border-radius: 999px !important;
-    flex-shrink: 0 !important;
-    margin-left: auto !important;
-}
-
-
-
-/* Stil Slack curat: fără flash pe utilizatori, doar nume alb îngroșat + badge roșu în dreapta */
-.slack-ch-btn.has-unread {
-    animation: none !important;
-    background: rgba(255, 255, 255, 0.08) !important;
-    color: #ffffff !important;
-    font-weight: 800 !important;
-}
-.slack-ch-btn.has-unread .slack-dot-alert {
-    display: none !important; /* Eliminăm punctul galben care taie numele */
-}
-.slack-ch-btn {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 6px !important;
-    padding: 5px 8px !important;
-}
-.slack-ch-name {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-}
-.slack-badge {
-    background: #e11d48 !important;
-    color: #ffffff !important;
-    font-size: 10px !important;
-    font-weight: 800 !important;
-    padding: 1px 6px !important;
-    border-radius: 999px !important;
-    flex-shrink: 0 !important;
-    margin-left: auto !important;
+    font-weight: 600 !important;
+    font-style: italic !important;
+    color: #fde047 !important;
+    padding-left: 4px !important;
+    margin-top: 0 !important;
+    animation: typingPulse 1s infinite !important;
 }
 
 
@@ -2815,10 +2803,12 @@ updateConnectionStatusUI();
 
  
 
-        function updateHandsAlertUI() {
+ function updateHandsAlertUI() {
     const btn = document.getElementById('hands-alert-btn');
     const panelBox = document.getElementById('guests-panel-box');
     if (!btn) return;
+
+    syncSlackHandsUI(); // Actualizează instantaneu ✋ în sidebar-ul Slack
 
     const isAdminSession = (typeof isAdmin !== 'undefined' && isAdmin) || !new URLSearchParams(window.location.search).has('join');
     if (!isAdminSession) {
@@ -4339,6 +4329,32 @@ window.lowerGuestHand = function(peerId) {
     }
 };
 
+
+function syncSlackHandsUI() {
+    const dmList = document.getElementById('slack-dm-list');
+    if (!dmList) return;
+
+    // Construim o hartă nume -> are mâna ridicată (true/false)
+    const nameHasHand = new Map();
+    if (typeof raisedHands !== 'undefined' && typeof guestNames !== 'undefined') {
+        raisedHands.forEach(id => {
+            const gName = (guestNames.get(id) || '').trim();
+            if (gName) nameHasHand.set(gName, true);
+        });
+    }
+
+    dmList.querySelectorAll('.slack-ch-btn').forEach(btn => {
+        const nameEl = btn.querySelector('.slack-ch-name');
+        if (!nameEl) return;
+
+        // Curățăm prefixele vechi (👤 sau ✋) ca să obținem numele pur
+        const cleanName = nameEl.textContent.replace(/^[👤✋\s]+/, '').trim();
+        if (!cleanName) return;
+
+        const hasHand = nameHasHand.get(cleanName) === true;
+        nameEl.textContent = hasHand ? ('✋ ' + cleanName) : cleanName;
+    });
+}
 
 
      
