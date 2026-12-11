@@ -1951,21 +1951,24 @@ function kickAllGuests() {
         }
 
 
-
-
-
-
-
- let dummySimInterval = null;
+let dummySimInterval = null;
 
 function spawnDummyGuests() {
     if (!isAdmin) return;
+
+    // 1. Curățăm orice permisiuni anterioare pentru Dummy (totul pornește OPRIT!)
     const dummies = [
         { id: 'dummy-1', name: 'Ana Popescu', hand: true },
         { id: 'dummy-2', name: 'Mihai Ionescu', hand: false },
         { id: 'dummy-3', name: 'Elena Radu', hand: true }
     ];
+
     dummies.forEach((d) => {
+        allowedSpeakers.delete(d.id);
+        allowedCameras.delete(d.id);
+        activeSpeakersNow.delete(d.id);
+        if (activeDrawerId === d.id) activeDrawerId = null;
+
         connections.set(d.id, { open: false, isDummy: true, send: () => {}, close: () => {} });
         guestNames.set(d.id, d.name);
         remoteStreams.set(d.id, null);
@@ -1973,19 +1976,14 @@ function spawnDummyGuests() {
         if (d.hand) raisedHands.add(d.id);
     });
 
-    // Le activăm microfonul lui Mihai și Elenei ca să poată mima vorbitul
-    allowedSpeakers.add('dummy-2');
-    allowedSpeakers.add('dummy-3');
-    activeDrawerId = 'dummy-1';
-
     appendChatMessage('Ana Popescu', 'Bună ziua! Am o întrebare la exercițiul 2.', true);
     appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
     updateConnectionStatusUI();
 
-    // Pornim ciclul de simulare vizuală (vorbit + scris în timp real)
+    // 2. Pornim monitorul de simulare: mimează DOAR ce le permite Adminul!
     if (dummySimInterval) clearInterval(dummySimInterval);
     let tick = 0;
-        dummySimInterval = setInterval(() => {
+    dummySimInterval = setInterval(() => {
         if (!connections.has('dummy-1') && !connections.has('dummy-2') && !connections.has('dummy-3')) {
             clearInterval(dummySimInterval);
             dummySimInterval = null;
@@ -1993,32 +1991,36 @@ function spawnDummyGuests() {
         }
 
         tick++;
-        // Ana scrie în pașii 1, 2 DOAR dacă are drept de scris de la Admin
-        if (connections.has('dummy-1') && activeDrawerId === 'dummy-1' && (tick % 4 === 1 || tick % 4 === 2)) {
-            markGuestTyping('dummy-1');
-        }
+        dummies.forEach((d, idx) => {
+            if (!connections.has(d.id)) return;
 
-        // Mihai vorbește în pașii 2, 3 (doar dacă Adminul nu i-a oprit microfonul)
-        if (connections.has('dummy-2') && allowedSpeakers.has('dummy-2') && (tick % 4 === 2 || tick % 4 === 3)) {
-            activeSpeakersNow.add('dummy-2');
-        } else {
-            activeSpeakersNow.delete('dummy-2');
-        }
+            // Mimează SCRISUL doar dacă Adminul i-a activat creionul (activeDrawerId === d.id)
+            if (activeDrawerId === d.id && (tick % 3 === 1 || tick % 3 === 2)) {
+                markGuestTyping(d.id);
+            }
 
-        // Elena vorbește și scrie simultan în pasul 0 (doar dacă are permisiunile respective)
-        if (connections.has('dummy-3') && (tick % 4 === 0)) {
-            if (allowedSpeakers.has('dummy-3')) activeSpeakersNow.add('dummy-3');
-            if (activeDrawerId === 'dummy-3') markGuestTyping('dummy-3');
-        } else {
-            activeSpeakersNow.delete('dummy-3');
-        }
+            // Mimează VORBITUL doar dacă Adminul i-a deschis microfonul (allowedSpeakers.has(d.id))
+            if (allowedSpeakers.has(d.id) && ((tick + idx) % 4 === 1 || (tick + idx) % 4 === 2)) {
+                activeSpeakersNow.add(d.id);
+            } else {
+                activeSpeakersNow.delete(d.id);
+            }
+        });
 
         if (typeof buildCurrentRoster === 'function') {
             renderRosterEverywhere(buildCurrentRoster());
         }
-    }, 1200);
-
+    }, 1100);
 }
+
+
+
+
+
+
+
+
+ 
 
 
 
