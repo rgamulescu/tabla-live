@@ -1345,6 +1345,54 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Caseta plutitoare de Text cu mâner ✥ Mută și buton OK */
+#floating-text-box {
+    position: absolute;
+    display: none;
+    flex-direction: column;
+    z-index: 9999;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    border-radius: 6px;
+}
+#floating-text-drag {
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 5px 5px 0 0;
+    cursor: move;
+    width: fit-content;
+    user-select: none;
+}
+.floating-text-row {
+    display: flex;
+    align-items: stretch;
+}
+#floating-text-input {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.98);
+    border: 2px dashed #2563eb;
+    border-right: none;
+    border-radius: 0 0 0 5px;
+    padding: 4px 8px;
+    outline: none;
+    width: 45px;
+    min-width: 45px;
+}
+#floating-text-ok {
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 0 5px 5px 0;
+    padding: 0 12px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+}
+#floating-text-ok:hover { background: #15803d; }
+
 
 
     </style>
@@ -5582,18 +5630,217 @@ clearSnapOverlay();
 let boardTextMode = false;
 let activeFloatingInput = null;
 
-function activateBoardText() {
-    if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') {
-        commitSelection();
+
+(function initAdvancedFloatingText() {
+    const container = document.getElementById('board-container');
+    const board = document.getElementById('board');
+    if (!container || !board) return;
+
+    // 1. Creăm caseta plutitoare exact ca în modelul tău (#floating-text-box)
+    let box = document.getElementById('floating-text-box');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'floating-text-box';
+        box.innerHTML = `
+            <div id="floating-text-drag">✥ Mută</div>
+            <div class="floating-text-row">
+                <input id="floating-text-input" placeholder="...">
+                <button id="floating-text-ok" type="button">OK</button>
+            </div>
+        `;
+        container.appendChild(box);
     }
-    boardTextMode = true;
-    try { currentTool = 'text'; } catch (e) {}
-    document.querySelectorAll('#left-dock .tool-icon, #left-dock .dock-btn').forEach(b => b.classList.remove('active-tool'));
-    const btn = document.getElementById('tool-text');
-    if (btn) btn.classList.add('active-tool');
-    const b = document.getElementById('board');
-    if (b) b.style.cursor = 'text';
-}
+
+    const dragHandle = document.getElementById('floating-text-drag');
+    const txt = document.getElementById('floating-text-input');
+    const okBtn = document.getElementById('floating-text-ok');
+
+    let textModeActive = false;
+    let isDraggingBox = false;
+    let dragOffX = 0, dragOffY = 0;
+
+    // Activare din butonul 🔤 din trusă
+    window.activateBoardText = function() {
+        if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') {
+            commitSelection();
+        }
+        textModeActive = true;
+        try { currentTool = 'text'; } catch (e) {}
+        document.querySelectorAll('#left-dock .tool-icon, #left-dock .dock-btn').forEach(b => b.classList.remove('active-tool'));
+        const btn = document.getElementById('tool-text');
+        if (btn) btn.classList.add('active-tool');
+        board.style.cursor = 'text';
+    };
+
+    // Dezactivare când alegi altă unealtă din trusă
+    document.addEventListener('click', (e) => {
+        const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
+        if (otherTool && textModeActive) {
+            saveFloatingText(false);
+            textModeActive = false;
+            const btn = document.getElementById('tool-text');
+            if (btn) btn.classList.remove('active-tool');
+        }
+    }, true);
+
+    // Auto-redimensionare lățime input pe măsură ce scrii
+    txt.addEventListener('input', () => {
+        const mCtx = board.getContext('2d');
+        mCtx.font = txt.style.font || 'bold 22px system-ui, sans-serif';
+        const w = mCtx.measureText(txt.value || '...').width;
+        txt.style.width = Math.max(45, w + 18) + 'px';
+    });
+
+    // Mutarea casetei de mânerul albastru ✥ Mută
+    dragHandle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        isDraggingBox = true;
+        dragOffX = e.clientX - box.offsetLeft;
+        dragOffY = e.clientY - box.offsetTop;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!isDraggingBox) return;
+        const maxLeft = Math.max(0, container.clientWidth - box.offsetWidth);
+        const maxTop = Math.max(0, container.clientHeight - box.offsetHeight);
+        box.style.left = Math.min(maxLeft, Math.max(0, e.clientX - dragOffX)) + 'px';
+        box.style.top = Math.min(maxTop, Math.max(0, e.clientY - dragOffY)) + 'px';
+    });
+
+    window.addEventListener('pointerup', () => {
+        isDraggingBox = false;
+    });
+
+    function openBoxAt(clientX, clientY, initialVal = '') {
+        const rect = board.getBoundingClientRect();
+        const VW = board.width || 1600;
+        const VH = board.height || 900;
+        const scaleY = rect.height / VH;
+
+        const sliderVal = parseInt(document.getElementById('size-slider')?.value || '3', 10);
+        const virtualFontSize = Math.max(24, Math.min(72, 20 + sliderVal * 2));
+        const screenFontSize = Math.max(15, Math.round(virtualFontSize * scaleY));
+
+        const activeDot = document.querySelector('#left-dock .color-dot.active');
+        const color = activeDot ? activeDot.style.backgroundColor : '#000000';
+
+        txt.dataset.fontSize = virtualFontSize;
+        txt.dataset.color = color;
+        txt.style.font = `bold ${screenFontSize}px system-ui, -apple-system, sans-serif`;
+        txt.style.color = color;
+        txt.value = initialVal;
+
+        const leftPx = Math.max(4, Math.min(rect.width - 120, clientX - rect.left));
+        const topPx = Math.max(4, Math.min(rect.height - 60, clientY - rect.top - 26));
+        box.style.left = leftPx + 'px';
+        box.style.top = topPx + 'px';
+        box.style.display = 'flex';
+
+        txt.dispatchEvent(new Event('input'));
+        setTimeout(() => { txt.focus(); txt.select(); }, 10);
+    }
+
+    function saveFloatingText(autoSelectForMove = true) {
+        if (box.style.display !== 'flex') return;
+        const val = txt.value.trim();
+        const inputRect = txt.getBoundingClientRect();
+        const boardRect = board.getBoundingClientRect();
+
+        box.style.display = 'none';
+        txt.value = '';
+        if (!val) return;
+
+        const VW = board.width || 1600;
+        const VH = board.height || 900;
+        const scaleX = boardRect.width / VW;
+        const scaleY = boardRect.height / VH;
+
+        // Calculăm coordonatele exacte ale textului din interiorul input-ului pe canvas-ul virtual
+        const vx = (inputRect.left - boardRect.left + 8) / scaleX;
+        const vy = (inputRect.top - boardRect.top + 4) / scaleY;
+        const fontSize = parseInt(txt.dataset.fontSize, 10) || 28;
+        const color = txt.dataset.color || '#000000';
+
+        if (typeof pushHistoryState === 'function') pushHistoryState();
+        if (typeof conn !== 'undefined' && conn && conn.open) conn.send({ type: 'push_history' });
+
+        const ctx = board.getContext('2d');
+        const fontStr = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.save();
+        ctx.font = fontStr;
+        const textW = Math.ceil(ctx.measureText(val).width) + 14;
+        const textH = Math.ceil(fontSize * 1.35);
+        ctx.restore();
+
+        // Imprimăm textul și îl punem în chenarul albastru de mutare (selBox) ca să îl poți muta oricând!
+        if (autoSelectForMove && typeof selBox !== 'undefined' && typeof renderActiveSelection === 'function') {
+            selBaseSnapshot = ctx.getImageData(0, 0, VW, VH);
+            selImgCanvas = document.createElement('canvas');
+            selImgCanvas.width = textW;
+            selImgCanvas.height = textH;
+            const tCtx = selImgCanvas.getContext('2d');
+            tCtx.font = fontStr;
+            tCtx.fillStyle = color;
+            tCtx.textBaseline = 'top';
+            tCtx.fillText(val, 7, 4);
+
+            selBox = { x: Math.max(0, vx - 7), y: Math.max(0, vy - 4), w: textW, h: textH };
+            if (typeof selStartBox !== 'undefined') selStartBox = { ...selBox };
+            if (typeof selRotation !== 'undefined') selRotation = 0;
+
+            textModeActive = false;
+            const btn = document.getElementById('tool-text');
+            if (btn) btn.classList.remove('active-tool');
+            if (typeof setTool === 'function') setTool('select');
+            renderActiveSelection(true);
+        } else {
+            ctx.save();
+            ctx.font = fontStr;
+            ctx.fillStyle = color;
+            ctx.textBaseline = 'top';
+            ctx.fillText(val, vx, vy);
+            ctx.restore();
+            if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+            if (typeof syncCanvasToPartner === 'function') syncCanvasToPartner();
+        }
+    }
+
+    okBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        saveFloatingText(true);
+    });
+
+    txt.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveFloatingText(true);
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            box.style.display = 'none';
+            txt.value = '';
+        }
+    });
+
+    // Click pe tablă când modul Text (🔤) este activ
+    document.addEventListener('pointerdown', (e) => {
+        if (!textModeActive) return;
+        if (box.contains(e.target)) return;
+        if (!container.contains(e.target)) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        if (box.style.display === 'flex') {
+            saveFloatingText(true);
+        } else {
+            openBoxAt(e.clientX, e.clientY, '');
+        }
+    }, true);
+})();
+
+
 
 // Dezactivăm modul text când apeși pe orice alt buton din trusă
 document.addEventListener('click', (e) => {
