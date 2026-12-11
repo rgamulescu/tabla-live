@@ -1887,6 +1887,8 @@ function toggleGuestCam(peerId) {
     renderGuestsControlUI();
 }
 
+
+
 // Evidență în timp real pentru cine desenează / scrie acum
 const activeTypers = new Map(); // peerId -> timeoutId
 
@@ -1990,6 +1992,7 @@ function kickGuest(peerId, skipConfirm = false) {
     connections.delete(peerId);
     guestNames.delete(peerId);
     allowedSpeakers.delete(peerId);
+    allowedDrawers.delete(peerId);
     allowedCameras.delete(peerId);
     raisedHands.delete(peerId);
     if (activeDrawerId === peerId) activeDrawerId = null;
@@ -2046,20 +2049,46 @@ function revokeAllDrawers() {
 }
 
 
-function toggleAllGuestsDraw() {
-    if (!isAdmin || connections.size === 0) return;
-    if (activeDrawerId !== null) {
-        activeDrawerId = null;
-        connections.forEach((c) => {
-            if (c && c.open) c.send({ type: 'permission', canDraw: false, activeId: null });
-        });
+const allowedDrawers = new Set();
+
+function toggleGuestDraw(peerId) {
+    if (!isAdmin) return;
+    if (allowedDrawers.has(peerId)) {
+        allowedDrawers.delete(peerId);
+        if (activeDrawerId === peerId) activeDrawerId = null;
     } else {
-        const firstId = Array.from(connections.keys())[0];
-        if (firstId) setActiveDrawer(firstId);
-        return;
+        allowedDrawers.add(peerId);
+        activeDrawerId = peerId;
+        raisedHands.delete(peerId);
+    }
+    const canDraw = allowedDrawers.has(peerId);
+    const c = connections.get(peerId);
+    if (c && c.open) {
+        c.send({ type: 'permission', canDraw: canDraw, activeId: peerId });
     }
     renderGuestsControlUI();
 }
+
+function toggleAllGuestsDraw() {
+    if (!isAdmin || connections.size === 0) return;
+    const allOn = Array.from(connections.keys()).every(id => allowedDrawers.has(id));
+    const targetState = !allOn;
+
+    connections.forEach((c, id) => {
+        if (targetState) {
+            allowedDrawers.add(id);
+            raisedHands.delete(id);
+        } else {
+            allowedDrawers.delete(id);
+        }
+        if (c && c.open) {
+            try { c.send({ type: 'permission', canDraw: targetState, activeId: targetState ? id : null }); } catch(e) {}
+        }
+    });
+    activeDrawerId = targetState ? Array.from(connections.keys())[0] : null;
+    renderGuestsControlUI();
+}
+
 
 
 
@@ -2094,6 +2123,7 @@ function spawnDummyGuests() {
     ];
 
     dummies.forEach((d) => {
+        allowedDrawers.delete(d.id);
         allowedSpeakers.delete(d.id);
         allowedCameras.delete(d.id);
         activeSpeakersNow.delete(d.id);
@@ -2125,9 +2155,9 @@ function spawnDummyGuests() {
             if (!connections.has(d.id)) return;
 
             // Mimează SCRISUL PE TABLĂ doar dacă Adminul i-a activat creionul (activeDrawerId === d.id)
-            if (activeDrawerId === d.id && (tick % 3 === 1 || tick % 3 === 2)) {
-                markGuestTyping(d.id);
-            }
+ if (allowedDrawers.has(d.id) && (tick % 3 === 1 || tick % 3 === 2)) {
+    markGuestTyping(d.id);
+}
 
             // Mimează VORBITUL doar dacă Adminul i-a deschis microfonul (allowedSpeakers.has(d.id))
             if (allowedSpeakers.has(d.id) && ((tick + idx) % 4 === 1 || (tick + idx) % 4 === 2)) {
@@ -3899,7 +3929,7 @@ function renderRosterEverywhere(roster) {
     const hasGuests = (typeof connections !== 'undefined' && connections.size > 0);
     const allMicOn = hasGuests && Array.from(connections.keys()).every(id => allowedSpeakers.has(id));
     const allCamOn = hasGuests && Array.from(connections.keys()).every(id => allowedCameras.has(id));
-    const anyDrawOn = (typeof activeDrawerId !== 'undefined' && activeDrawerId !== null);
+ const allDrawOn = hasGuests && Array.from(connections.keys()).every(id => allowedDrawers.has(id));
 
     let html = '';
 
@@ -3911,7 +3941,7 @@ function renderRosterEverywhere(roster) {
         const hasHand = realId && typeof raisedHands !== 'undefined' && raisedHands.has(realId);
         const canSpeak = realId && typeof allowedSpeakers !== 'undefined' && allowedSpeakers.has(realId);
         const canCam = realId && typeof allowedCameras !== 'undefined' && allowedCameras.has(realId);
-        const hasDrawPerm = realId && typeof activeDrawerId !== 'undefined' && activeDrawerId === realId;
+const hasDrawPerm = realId && typeof allowedDrawers !== 'undefined' && allowedDrawers.has(realId);
         const isTypingNow = realId && typeof activeTypers !== 'undefined' && activeTypers.has(realId);
         const isSpeakingNow = realId && typeof activeSpeakersNow !== 'undefined' && activeSpeakersNow.has(realId);
 
@@ -3941,7 +3971,7 @@ if (isSpeakingNow && isTypingNow) {
                 '<div class="perm-grid-cols">' +
                     '<input type="checkbox" class="perm-chk" ' + (canSpeak ? 'checked' : '') + ' onchange="toggleGuestMic(\'' + realId + '\')" title="Mic: Verde = Permis, Roșu = Oprit">' +
                     '<input type="checkbox" class="perm-chk" ' + (canCam ? 'checked' : '') + ' onchange="toggleGuestCam(\'' + realId + '\')" title="Cam: Verde = Permis, Roșu = Oprit">' +
-                    '<input type="checkbox" class="perm-chk" ' + (hasDrawPerm ? 'checked' : '') + ' onchange="setActiveDrawer(\'' + realId + '\')" title="Scrie: Verde = Permis, Roșu = Oprit">' +
+                    '<input type="checkbox" class="perm-chk" ' + (hasDrawPerm ? 'checked' : '') + ' onchange="toggleGuestDraw(\'' + realId + '\')" title="Scrie: Verde = Permis, Roșu = Oprit">' +
                     '<input type="checkbox" class="exit-chk" onchange="kickGuest(\'' + realId + '\')" title="Exit: Elimină participantul">' +
                 '</div>';
         } else if (!adminMode && p.role !== 'admin') {
@@ -3974,7 +4004,7 @@ if (isSpeakingNow && isTypingNow) {
                 '<div class="perm-grid-cols">' +
                     '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
                     '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
-                    '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (anyDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
+                    '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
                     '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
                 '</div>' +
             '</div>';
@@ -4067,8 +4097,19 @@ function notifyChatTyping() {
 
 function showSlackUserTyping(peerId, channelTarget) {
     if (!peerId) return;
+    const senderName = (typeof guestNames !== 'undefined' && guestNames.get(peerId))
+        || (typeof peerNames !== 'undefined' && peerNames.get(peerId))
+        || 'Cineva';
+
     const safeId = 'slack-btn-' + String(peerId).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const btn = document.getElementById(safeId);
+    let btn = document.getElementById(safeId);
+
+    // Dacă butonul din Slack nu are ID-ul respectiv, îl căutăm după numele participantului
+    if (!btn) {
+        document.querySelectorAll('#slack-dm-list .slack-ch-btn').forEach(b => {
+            if (b.textContent.includes(senderName)) btn = b;
+        });
+    }
 
     if (btn) {
         let sub = btn.querySelector('.slack-typing-sub');
@@ -4086,7 +4127,6 @@ function showSlackUserTyping(peerId, channelTarget) {
         if (grpBtn) {
             let subGrp = grpBtn.querySelector('.slack-typing-sub');
             if (!subGrp) {
-                const senderName = (typeof guestNames !== 'undefined' && guestNames.get(peerId)) || 'Cineva';
                 subGrp = document.createElement('div');
                 subGrp.className = 'slack-typing-sub';
                 subGrp.innerText = senderName + ' scrie...';
@@ -4107,8 +4147,9 @@ function showSlackUserTyping(peerId, channelTarget) {
             if (subGrp) subGrp.remove();
         }
         chatTypersTimers.delete(peerId);
-    }, 1600));
+    }, 1800));
 }
+
 
 
 
