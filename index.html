@@ -1152,6 +1152,39 @@ body.guest-session #btn-raise-hand {
     opacity: 1 !important;
 }
 
+
+
+/* Când chat-ul este strâns (.minimized), îl ancorăm FIX în dreapta-sus deasupra butonului Participanți */
+#chat-panel.minimized > *:not(#chat-header) {
+    display: none !important;
+}
+
+#chat-panel.minimized {
+    position: fixed !important;
+    top: 230px !important; /* Ajustează această valoare dacă vrei mai sus/jos față de Participanți */
+    right: 12px !important;
+    left: auto !important;
+    bottom: auto !important;
+    z-index: 4500 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
+    padding: 0 !important;
+    background: #1e293b !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+    overflow: hidden !important;
+    cursor: pointer !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
 #chat-panel.minimized #chat-header {
     width: 100% !important;
     height: 100% !important;
@@ -1159,6 +1192,7 @@ body.guest-session #btn-raise-hand {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+    background: transparent !important;
 }
 
 #chat-panel.minimized .dock-title-text,
@@ -1166,8 +1200,6 @@ body.guest-session #btn-raise-hand {
 #chat-panel.minimized #chat-mute-btn {
     display: none !important;
 }
-
-
 
 
 
