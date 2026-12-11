@@ -1070,27 +1070,38 @@ body.guest-session #btn-raise-hand {
 }
 
 
-/* Dimensiuni minime și maxime pentru containerul Slack redimensionabil */
+
+/* Containerul Slack: flex vertical ca interiorul să umple 100% la redimensionare */
 #chat-panel-box:not(.minimized) {
+    display: flex !important;
+    flex-direction: column !important;
     min-width: 340px !important;
     min-height: 240px !important;
     max-width: 92vw !important;
     max-height: 88vh !important;
 }
 
-/* Mânere invizibile pe toate cele 4 laturi și 4 colțuri */
+/* Containerul interior (sidebar mov + mesaje) se întinde automat pe toată înălțimea */
+#chat-panel-box:not(.minimized) > div:not(.panel-header):not(.chat-resizer) {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+/* Mânere plasate ÎN INTERIORUL marginilor (vizibile pentru mouse chiar și cu overflow:hidden) */
 .chat-resizer {
     position: absolute;
-    z-index: 25;
+    z-index: 9999;
 }
-.chat-resizer-n { top: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.chat-resizer-s { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.chat-resizer-e { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.chat-resizer-w { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.chat-resizer-nw { top: -5px; left: -5px; width: 12px; height: 12px; cursor: nwse-resize; z-index: 26; }
-.chat-resizer-ne { top: -5px; right: -5px; width: 12px; height: 12px; cursor: nesw-resize; z-index: 26; }
-.chat-resizer-sw { bottom: -5px; left: -5px; width: 12px; height: 12px; cursor: nesw-resize; z-index: 26; }
-.chat-resizer-se { bottom: -5px; right: -5px; width: 12px; height: 12px; cursor: nwse-resize; z-index: 26; }
+.chat-resizer-n { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.chat-resizer-s { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.chat-resizer-e { right: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.chat-resizer-w { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.chat-resizer-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: 10000; }
+.chat-resizer-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; z-index: 10000; }
+.chat-resizer-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; z-index: 10000; }
+.chat-resizer-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: 10000; }
+
 
 
 
@@ -4734,10 +4745,14 @@ function togglePeerToPeerChat() {
 }
 
 
+
+
+
 (function initSlackPanelResizer() {
     const box = document.getElementById('chat-panel-box');
-    if (!box || box.dataset.resizerReady === '1') return;
-    box.dataset.resizerReady = '1';
+    if (!box) return;
+
+    box.querySelectorAll('.chat-resizer').forEach(el => el.remove());
 
     const dirs = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
     dirs.forEach(dir => {
@@ -4758,13 +4773,12 @@ function togglePeerToPeerChat() {
             const startLeft = rect.left;
             const startTop = rect.top;
 
-            // Convertim poziționarea la coordonate fixe top/left pentru calcul precis
-            box.style.right = 'auto';
-            box.style.bottom = 'auto';
-            box.style.left = startLeft + 'px';
-            box.style.top = startTop + 'px';
-            box.style.width = startW + 'px';
-            box.style.height = startH + 'px';
+            box.style.setProperty('right', 'auto', 'important');
+            box.style.setProperty('bottom', 'auto', 'important');
+            box.style.setProperty('left', startLeft + 'px', 'important');
+            box.style.setProperty('top', startTop + 'px', 'important');
+            box.style.setProperty('width', startW + 'px', 'important');
+            box.style.setProperty('height', startH + 'px', 'important');
 
             const minW = 340, minH = 240;
             const maxW = window.innerWidth * 0.92;
@@ -4776,23 +4790,23 @@ function togglePeerToPeerChat() {
 
                 if (dir.includes('e')) {
                     const newW = Math.min(maxW, Math.max(minW, startW + dx));
-                    box.style.width = newW + 'px';
+                    box.style.setProperty('width', newW + 'px', 'important');
                 }
                 if (dir.includes('s')) {
                     const newH = Math.min(maxH, Math.max(minH, startH + dy));
-                    box.style.height = newH + 'px';
+                    box.style.setProperty('height', newH + 'px', 'important');
                 }
                 if (dir.includes('w')) {
                     const rawW = startW - dx;
                     const clampedW = Math.min(maxW, Math.max(minW, rawW));
-                    box.style.width = clampedW + 'px';
-                    box.style.left = (startLeft + (startW - clampedW)) + 'px';
+                    box.style.setProperty('width', clampedW + 'px', 'important');
+                    box.style.setProperty('left', (startLeft + (startW - clampedW)) + 'px', 'important');
                 }
                 if (dir.includes('n')) {
                     const rawH = startH - dy;
                     const clampedH = Math.min(maxH, Math.max(minH, rawH));
-                    box.style.height = clampedH + 'px';
-                    box.style.top = (startTop + (startH - clampedH)) + 'px';
+                    box.style.setProperty('height', clampedH + 'px', 'important');
+                    box.style.setProperty('top', (startTop + (startH - clampedH)) + 'px', 'important');
                 }
             }
 
