@@ -1003,22 +1003,29 @@ body.guest-session #btn-raise-hand {
     white-space: nowrap !important;
 }
 
-/* Rândul 3 jos în Slack: textul "scrie..." dedesubtul numelui, aliniat la stânga */
+/* Poziționare absolută în stânga-jos (garantat sub numele utilizatorului) */
+#slack-sidebar .slack-ch-btn {
+    position: relative !important;
+}
+
 #slack-sidebar .slack-typing-sub {
-    order: 3 !important;
+    position: absolute !important;
+    bottom: 3px !important;
+    left: 8px !important;
+    right: 8px !important;
     height: 12px !important;
     line-height: 12px !important;
     font-size: 10px !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
     font-style: italic !important;
     color: #fde047 !important;
-    width: 100% !important;
-    display: block !important;
     text-align: left !important;
-    padding-left: 0 !important;
+    pointer-events: none !important;
     margin: 0 !important;
+    padding: 0 !important;
     animation: typingPulse 1s infinite !important;
 }
+
 
 
     </style>
