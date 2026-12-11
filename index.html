@@ -3818,6 +3818,11 @@ function showAccessBlockedScreen(title, message) {
     }
 }
 
+// Ascundem butoanele dedicate exclusiv elevilor (ex: Ridică mâna) atunci când ești Admin
+const isGuestSession = new URLSearchParams(window.location.search).has('join');
+document.querySelectorAll('.guest-only').forEach(el => {
+    el.style.display = isGuestSession ? 'inline-block' : 'none';
+});
 
 
      
