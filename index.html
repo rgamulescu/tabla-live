@@ -1605,7 +1605,8 @@
             if (emit && conn && conn.open) conn.send({ type: 'shape', shape, x0, y0, x1, y1, color, size });
         }
 
-        let canGuestSpeak = false, isHandRaised = false;
+        let canGuestSpeak = false, canGuestCam = false, isHandRaised = false;
+
         const allowedSpeakers = new Set();
         const raisedHands = new Set();
 
@@ -1680,23 +1681,27 @@
             updateMediaButtons();
         }
 
-        async function toggleCam() {
-            if (!localStream || localStream.getVideoTracks().length === 0) {
-                try {
-                    const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
-                    const newTrack = camStream.getVideoTracks().at(0);
-                    if (!localStream) localStream = camStream;
-                    else localStream.addTrack(newTrack);
-                    document.getElementById('local-video').srcObject = localStream;
-                    isCamOn = true;
-                    updateMediaButtons();
-                    return;
-                } catch (err) { return alert("Camera este folosită de alt tab sau alt program."); }
-            }
-            isCamOn = !isCamOn;
-            localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+async function toggleCam() {
+    if (!isAdmin && !canGuestCam) {
+        return alert("Camera este oprită de către Administrator. Apasă '✋ Ridică mâna' pentru a cere permisiunea.");
+    }
+    if (!localStream || localStream.getVideoTracks().length === 0) {
+        try {
+            const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            const newTrack = camStream.getVideoTracks().at(0);
+            if (!localStream) localStream = camStream;
+            else localStream.addTrack(newTrack);
+            document.getElementById('local-video').srcObject = localStream;
+            isCamOn = true;
             updateMediaButtons();
-        }
+            return;
+        } catch (err) { return alert("Camera este folosită de alt tab sau alt program."); }
+    }
+    isCamOn = !isCamOn;
+    localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+    updateMediaButtons();
+}
+
 
         function setActiveDrawer(peerId) {
             if (!isAdmin) return;
@@ -2009,6 +2014,9 @@ function kickAllGuests() {
                     const host = document.getElementById('host-name').value.trim() || 'Admin';
                     c.send({ type: 'hello', name: host });
                     c.send({ type: 'permission', canDraw: (c.peer === activeDrawerId), activeId: activeDrawerId });
+                    c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(c.peer) });
+                    c.send({ type: 'cam_perm', canCam: allowedCameras.has(c.peer) });
+
                     c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
                 } else {
                     const guestName = prompt("Introdu numele tău pentru sesiune:", "Invitat") || "Invitat";
@@ -2058,11 +2066,13 @@ if (data.type === 'mic_perm') {
     return;
 }
 if (data.type === 'cam_perm') {
+    canGuestCam = data.canCam;
     isCamOn = data.canCam;
     if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
     updateMediaButtons();
     return;
 }
+
 if (data.type === 'kick_guest') {
     alert('Administratorul a încheiat participarea ta în această sesiune.');
     try { c.close(); } catch(e) {}
