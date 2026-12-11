@@ -632,10 +632,11 @@
             display: flex !important;
         }
 
-        /* Lățime confortabilă pentru panoul Participanți când este deschis (ca să încapă butoanele de statut) */
-        #guests-panel-box:not(.minimized) {
-            width: 240px !important;
-        }
+      /* Lățime confortabilă pentru panoul Participanți când este deschis */
+    #guests-panel-box:not(.minimized) {
+    width: 280px !important;
+}
+
 
 
 
@@ -1732,6 +1733,96 @@
             renderGuestsControlUI();
         }
 
+        // Evidență locală pentru camera participanților (implicit pornită)
+const allowedCameras = new Set();
+
+function toggleGuestCam(peerId) {
+    if (!isAdmin) return;
+    const isCurrentlyOn = !allowedCameras.has(peerId) ? false : true;
+    // Dacă nu era în set, o considerăm oprită la click; dacă era, o pornim
+    if (allowedCameras.has(peerId)) allowedCameras.delete(peerId);
+    else allowedCameras.add(peerId);
+
+    const canCam = allowedCameras.has(peerId);
+    const c = connections.get(peerId);
+    if (c && c.open) c.send({ type: 'cam_perm', canCam: canCam });
+    renderGuestsControlUI();
+}
+
+function kickGuest(peerId, skipConfirm = false) {
+    if (!isAdmin) return;
+    const name = guestNames.get(peerId) || 'acest participant';
+    if (!skipConfirm && !confirm('Sigur vrei să elimini pe ' + name + ' din sesiune?')) return;
+
+    const c = connections.get(peerId);
+    if (c && c.open) {
+        try { c.send({ type: 'kick_guest' }); } catch(e) {}
+        setTimeout(() => { try { c.close(); } catch(e) {} }, 150);
+    }
+
+    // Curățăm datele locale (funcționează și pentru Dummy!)
+    connections.delete(peerId);
+    guestNames.delete(peerId);
+    allowedSpeakers.delete(peerId);
+    allowedCameras.delete(peerId);
+    raisedHands.delete(peerId);
+    if (activeDrawerId === peerId) activeDrawerId = null;
+
+    // Eliminăm eventualele carduri video/dummy și DM-uri din UI
+    const videoCard = document.getElementById('video-' + peerId) || document.getElementById('dummy-card-' + peerId);
+    if (videoCard) videoCard.remove();
+    document.querySelectorAll('#other-guests .mini-video-box, #other-guests .video-box').forEach(box => {
+        if (box.innerText.includes(name)) box.remove();
+    });
+    document.querySelectorAll('#slack-dm-list .slack-ch-btn').forEach(btn => {
+        if (btn.innerText.includes(name)) btn.remove();
+    });
+
+    renderGuestsControlUI();
+    if (typeof updateVideoLayout === 'function') updateVideoLayout();
+}
+
+// --- ACȚIUNI GLOBALE (PENTRU TOȚI PARTICIPANȚII DEODATĂ) ---
+function toggleAllGuestsMic() {
+    if (!isAdmin || connections.size === 0) return;
+    const anyOn = Array.from(connections.keys()).some(id => allowedSpeakers.has(id));
+    const targetState = !anyOn;
+    connections.forEach((c, id) => {
+        if (targetState) allowedSpeakers.add(id);
+        else allowedSpeakers.delete(id);
+        if (c && c.open) c.send({ type: 'mic_perm', canSpeak: targetState });
+    });
+    renderGuestsControlUI();
+}
+
+function toggleAllGuestsCam() {
+    if (!isAdmin || connections.size === 0) return;
+    const anyOn = Array.from(connections.keys()).some(id => allowedCameras.has(id));
+    const targetState = !anyOn;
+    connections.forEach((c, id) => {
+        if (targetState) allowedCameras.add(id);
+        else allowedCameras.delete(id);
+        if (c && c.open) c.send({ type: 'cam_perm', canCam: targetState });
+    });
+    renderGuestsControlUI();
+}
+
+function revokeAllDrawers() {
+    if (!isAdmin) return;
+    activeDrawerId = null;
+    connections.forEach((c) => {
+        if (c && c.open) c.send({ type: 'permission', canDraw: false, activeId: null });
+    });
+    renderGuestsControlUI();
+}
+
+function kickAllGuests() {
+    if (!isAdmin || connections.size === 0) return;
+    if (!confirm('Sigur vrei să scoți TOȚI participanții din sesiune?')) return;
+    const allIds = Array.from(connections.keys());
+    allIds.forEach(id => kickGuest(id, true));
+}
+
         function toggleRaiseHand() {
             if (isAdmin) return;
             isHandRaised = !isHandRaised;
@@ -1904,6 +1995,19 @@ if (data.type === 'mic_perm') {
     updateMediaButtons();
     return;
 }
+if (data.type === 'cam_perm') {
+    isCamOn = data.canCam;
+    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = isCamOn; });
+    updateMediaButtons();
+    return;
+}
+if (data.type === 'kick_guest') {
+    alert('Administratorul a încheiat participarea ta în această sesiune.');
+    try { c.close(); } catch(e) {}
+    window.location.href = window.location.pathname;
+    return;
+}
+
 if (data.type === 'raise_hand') {
     if (data.raised) raisedHands.add(c.peer);
     else raisedHands.delete(c.peer);
@@ -3395,7 +3499,6 @@ applyRoleUIState();
         || localStorage.getItem('tabla_user_name')
         || '';
 
-    // Construim o hartă nume -> id real din connections (inclusiv pentru Dummy)
     const nameToPeerId = new Map();
     if (typeof connections !== 'undefined' && typeof guestNames !== 'undefined') {
         let idx = 1;
@@ -3406,39 +3509,68 @@ applyRoleUIState();
         });
     }
 
-    rosterBox.innerHTML = roster.map(p => {
+    const adminMode = (typeof isAdmin !== 'undefined' && isAdmin);
+    const hasGuests = (typeof connections !== 'undefined' && connections.size > 0);
+    const anyMicOn = hasGuests && Array.from(connections.keys()).some(id => allowedSpeakers.has(id));
+    const anyCamOn = hasGuests && Array.from(connections.keys()).some(id => allowedCameras.has(id));
+    const anyDrawer = (typeof activeDrawerId !== 'undefined' && activeDrawerId !== null);
+
+    let html = '';
+
+    roster.forEach(p => {
         const isMe = myCurrentName && p.name === myCurrentName;
         const suffix = isMe ? ' <span style="color:#2563eb; font-weight:700;">(Tu)</span>' : '';
 
-        // Determinăm ID-ul real al invitatului (pentru butoanele Admin)
         const realId = nameToPeerId.get(p.name) || (p.id && !p.id.startsWith('dummy_') ? p.id : null);
         const hasHand = realId && typeof raisedHands !== 'undefined' && raisedHands.has(realId);
         const canSpeak = realId && typeof allowedSpeakers !== 'undefined' && allowedSpeakers.has(realId);
+        const canCam = realId && typeof allowedCameras !== 'undefined' && allowedCameras.has(realId);
         const isActive = realId && typeof activeDrawerId !== 'undefined' && activeDrawerId === realId;
 
         const badge = p.role === 'admin'
             ? '👑'
             : (hasHand ? '<span class="hand-badge">✋</span>' : '👤');
 
-        // Dacă suntem Admin și rândul este al unui invitat conectat (real sau dummy), afișăm controalele în dreapta
         let controlsHtml = '';
-        if (typeof isAdmin !== 'undefined' && isAdmin && p.role !== 'admin' && realId) {
+        if (adminMode && p.role !== 'admin' && realId) {
             controlsHtml =
                 '<div style="display:flex; align-items:center; gap:3px; flex-shrink:0; margin-left:auto;">' +
                     '<button onclick="renameGuest(\'' + realId + '\')" title="Redenumește" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
-                    '<button onclick="toggleGuestMic(\'' + realId + '\')" title="Permite/Blochează microfon" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
-                    '<button onclick="setActiveDrawer(\'' + realId + '\')" title="Permite/Oprește scrisul pe tablă" style="padding:2px 6px; border:none; border-radius:4px; font-size:10.5px; font-weight:700; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
+                    '<button onclick="toggleGuestMic(\'' + realId + '\')" title="Mic On/Off" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
+                    '<button onclick="toggleGuestCam(\'' + realId + '\')" title="Cameră On/Off" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; cursor:pointer; background:' + (canCam ? '#16a34a' : '#64748b') + '; color:white;">' + (canCam ? '📷' : '🚫') + '</button>' +
+                    '<button onclick="setActiveDrawer(\'' + realId + '\')" title="Permite/Oprește scrisul" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; font-weight:700; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️' : '✏️') + '</button>' +
+                    '<button onclick="kickGuest(\'' + realId + '\')" title="Exit participant (Elimină)" style="padding:2px 5px; border:none; border-radius:4px; font-size:10.5px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪</button>' +
                 '</div>';
         }
 
-        return '<div style="display:flex; align-items:center; justify-content:space-between; gap:5px; padding:5px 7px; background:' + (isActive ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (isActive ? '#86efac' : '#cbd5e1') + '; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">' +
+        html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:5px; padding:5px 7px; background:' + (isActive ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (isActive ? '#86efac' : '#cbd5e1') + '; border-radius:6px; font-size:11.5px; font-weight:600; color:#1e293b;">' +
             '<div style="display:flex; align-items:center; gap:5px; min-width:0; overflow:hidden;">' +
                 '<span style="flex-shrink:0;">' + badge + '</span>' +
                 '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + p.name + '">' + p.name + suffix + '</span>' +
             '</div>' +
             controlsHtml +
         '</div>';
-    }).join('');
+
+        // Imediat sub Admin, afișăm bara de acțiuni globale pentru TOȚI participanții
+        if (p.role === 'admin' && adminMode && hasGuests) {
+            html += '<div style="display:flex; align-items:center; justify-content:space-between; gap:4px; padding:4px 7px; background:#e2e8f0; border:1px solid #94a3b8; border-radius:6px; font-size:10.5px; font-weight:700; color:#334155;">' +
+                '<span>⚡ Toți (' + connections.size + ')</span>' +
+                '<div style="display:flex; align-items:center; gap:3px;">' +
+                    '<span style="width:22px; display:inline-block;"></span>' +
+                    '<label title="Mic Toți On/Off" style="display:inline-flex; align-items:center; gap:1px; cursor:pointer; background:' + (anyMicOn ? '#16a34a' : '#64748b') + '; color:white; padding:2px 4px; border-radius:4px;">' +
+                        '<input type="checkbox" ' + (anyMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()" style="margin:0; cursor:pointer; width:11px; height:11px;">🎤' +
+                    '</label>' +
+                    '<label title="Cameră Toți On/Off" style="display:inline-flex; align-items:center; gap:1px; cursor:pointer; background:' + (anyCamOn ? '#16a34a' : '#64748b') + '; color:white; padding:2px 4px; border-radius:4px;">' +
+                        '<input type="checkbox" ' + (anyCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()" style="margin:0; cursor:pointer; width:11px; height:11px;">📷' +
+                    '</label>' +
+                    '<button onclick="revokeAllDrawers()" title="Oprește scrisul pentru toți" style="padding:2px 5px; border:none; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; background:' + (anyDrawer ? '#f59e0b' : '#94a3b8') + '; color:white;">🚫✏️</button>' +
+                    '<button onclick="kickAllGuests()" title="Exit All (Scoate toți participanții)" style="padding:2px 5px; border:none; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer; background:#dc2626; color:white;">🚪All</button>' +
+                '</div>' +
+            '</div>';
+        }
+    });
+
+    rosterBox.innerHTML = html;
 
     const dmList = document.getElementById('slack-dm-list');
     if (isGuestUrl && dmList) {
