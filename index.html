@@ -1304,6 +1304,49 @@ body.guest-session #btn-raise-hand {
 }
 
 
+
+/* Animație alunecare pentru panoul de Slide-uri */
+#slides-panel {
+    transition: transform 0.25s ease, left 0.25s ease !important;
+}
+
+#slides-panel.collapsed {
+    transform: translateX(-140px) !important;
+}
+
+/* Butonul mic ▶ care apare când slide-urile sunt ascunse */
+#show-slides-btn {
+    position: fixed;
+    left: 10px;
+    top: 52px;
+    z-index: 29;
+    background: white;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+    display: none;
+}
+#show-slides-btn:hover { background: #f1f5f9; }
+
+/* Când slide-urile sunt ascunse (collapsed sau hidden), trusa de unelte vine la margine (după butonul ▶) */
+#slides-panel.collapsed ~ #left-dock,
+#slides-panel.hidden ~ #left-dock {
+    left: 44px !important;
+}
+
+#slides-panel.collapsed ~ #show-dock-btn,
+#slides-panel.hidden ~ #show-dock-btn {
+    left: 44px !important;
+}
+
+
+
+
     </style>
 
 </head>
@@ -5185,6 +5228,49 @@ function togglePeerToPeerChat() {
 
 
 
+(function initCollapsibleSlidesPanel() {
+    const slidesPanel = document.getElementById('slides-panel');
+    const leftDock = document.getElementById('left-dock');
+    const showDockBtn = document.getElementById('show-dock-btn');
+    if (!slidesPanel || document.getElementById('hide-slides-btn')) return;
+
+    // 1. Creăm butonul ◀ în partea de sus a panoului de Slide-uri
+    const hideBtn = document.createElement('button');
+    hideBtn.id = 'hide-slides-btn';
+    hideBtn.type = 'button';
+    hideBtn.title = 'Ascunde Slide-uri';
+    hideBtn.innerHTML = '◀';
+    hideBtn.style.cssText = 'width:100%;height:26px;border:none;border-radius:6px;background:#f1f5f9;color:#334155;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+    hideBtn.onmouseenter = () => hideBtn.style.background = '#e2e8f0';
+    hideBtn.onmouseleave = () => hideBtn.style.background = '#f1f5f9';
+    slidesPanel.insertBefore(hideBtn, slidesPanel.firstChild);
+
+    // 2. Creăm butonul ▶ care rămâne în stânga-sus când slide-urile sunt ascunse
+    const showBtn = document.createElement('button');
+    showBtn.id = 'show-slides-btn';
+    showBtn.type = 'button';
+    showBtn.title = 'Arată Slide-uri';
+    showBtn.innerHTML = '📑 ▶';
+    document.body.appendChild(showBtn);
+
+    function updateDockOffset(isCollapsed) {
+        const targetLeft = isCollapsed ? '54px' : '132px';
+        if (leftDock) leftDock.style.setProperty('left', targetLeft, 'important');
+        if (showDockBtn) showDockBtn.style.setProperty('left', targetLeft, 'important');
+    }
+
+    hideBtn.addEventListener('click', () => {
+        slidesPanel.classList.add('collapsed');
+        showBtn.style.display = 'block';
+        updateDockOffset(true);
+    });
+
+    showBtn.addEventListener('click', () => {
+        slidesPanel.classList.remove('collapsed');
+        showBtn.style.display = 'none';
+        updateDockOffset(false);
+    });
+})();
 
 
 
