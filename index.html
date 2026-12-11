@@ -1975,7 +1975,7 @@ function spawnDummyGuests() {
     // Pornim ciclul de simulare vizuală (vorbit + scris în timp real)
     if (dummySimInterval) clearInterval(dummySimInterval);
     let tick = 0;
-    dummySimInterval = setInterval(() => {
+        dummySimInterval = setInterval(() => {
         if (!connections.has('dummy-1') && !connections.has('dummy-2') && !connections.has('dummy-3')) {
             clearInterval(dummySimInterval);
             dummySimInterval = null;
@@ -1983,8 +1983,8 @@ function spawnDummyGuests() {
         }
 
         tick++;
-        // Ana scrie în pașii 1, 2
-        if (connections.has('dummy-1') && (tick % 4 === 1 || tick % 4 === 2)) {
+        // Ana scrie în pașii 1, 2 DOAR dacă are drept de scris de la Admin
+        if (connections.has('dummy-1') && activeDrawerId === 'dummy-1' && (tick % 4 === 1 || tick % 4 === 2)) {
             markGuestTyping('dummy-1');
         }
 
@@ -1995,10 +1995,10 @@ function spawnDummyGuests() {
             activeSpeakersNow.delete('dummy-2');
         }
 
-        // Elena vorbește și scrie simultan în pasul 0
+        // Elena vorbește și scrie simultan în pasul 0 (doar dacă are permisiunile respective)
         if (connections.has('dummy-3') && (tick % 4 === 0)) {
             if (allowedSpeakers.has('dummy-3')) activeSpeakersNow.add('dummy-3');
-            markGuestTyping('dummy-3');
+            if (activeDrawerId === 'dummy-3') markGuestTyping('dummy-3');
         } else {
             activeSpeakersNow.delete('dummy-3');
         }
@@ -2007,6 +2007,7 @@ function spawnDummyGuests() {
             renderRosterEverywhere(buildCurrentRoster());
         }
     }, 1200);
+
 }
 
 
@@ -3599,20 +3600,22 @@ function checkAdminPendingGuests() {
     getAllDataConnections().forEach(dc => {
         const pid = dc.peer;
         if (!dc.open || !pid) return;
+
         // Ignorăm participanții simulați (Dummy)
-        if (String(pid).startsWith('dummy')) {
+        if (dc.isDummy || String(pid).startsWith('dummy')) {
             approvedGuests.add(pid);
             return;
         }
         if (approvedGuests.has(pid)) return;
 
-        const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
+        // Preluăm DOAR numele real asociat acestui peerId (fără #spotlight-label!)
         const gName = (typeof guestNames !== 'undefined' && guestNames.get(pid))
             || (typeof peerNames !== 'undefined' && peerNames.get(pid))
-            || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
+            || 'Invitat nou';
         showAdmitRequestToast(pid, gName, dc);
     });
 }
+
 
 
 
