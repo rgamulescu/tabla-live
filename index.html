@@ -3248,15 +3248,19 @@ updateConnectionStatusUI();
             }
         }
 
- function toggleChatPanel() {
+
+window.userMinimizedChat = false;
+
+function toggleChatPanel() {
     const p = document.getElementById('chat-panel');
     if (!p) return;
     const isMin = p.classList.toggle('minimized');
+    window.userMinimizedChat = isMin; // Reținem intenția explicită a utilizatorului
+
     const icon = document.getElementById('chat-toggle-icon');
     if (icon) icon.innerText = isMin ? '▸' : '▾';
 
     if (isMin) {
-        // Când este strâns (💬), ștergem orice dimensiune/poziție de redimensionare
         p.style.removeProperty('width');
         p.style.removeProperty('height');
         p.style.removeProperty('left');
@@ -3273,6 +3277,25 @@ updateConnectionStatusUI();
     renderSlackSidebar();
     updateChatUnreadBadge();
 }
+
+// Gardian: dacă utilizatorul a strâns chat-ul, blocăm orice script care încearcă să-l redeschidă la focus/hover
+(function guardChatMinimizedState() {
+    const p = document.getElementById('chat-panel');
+    if (!p) return;
+    const obs = new MutationObserver(() => {
+        if (window.userMinimizedChat && !p.classList.contains('minimized')) {
+            p.classList.add('minimized');
+            p.style.removeProperty('display');
+            p.style.removeProperty('width');
+            p.style.removeProperty('height');
+        }
+    });
+    obs.observe(p, { attributes: true, attributeFilter: ['class'] });
+})();
+
+
+
+
 
 (function initChatPanelResizer() {
     const p = document.getElementById('chat-panel');
