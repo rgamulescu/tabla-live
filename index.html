@@ -902,6 +902,28 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Rândul 1 din Slack: ✋ în stânga-sus, badge-ul în dreapta-sus */
+.slack-top-row {
+    order: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin-bottom: 1px !important;
+}
+.slack-hand-left {
+    font-size: 11px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+}
+.slack-top-row .slack-badge {
+    margin-left: auto !important;
+    margin-bottom: 0 !important;
+}
+
+
     </style>
 
 </head>
@@ -4334,7 +4356,6 @@ function syncSlackHandsUI() {
     const dmList = document.getElementById('slack-dm-list');
     if (!dmList) return;
 
-    // Construim o hartă nume -> are mâna ridicată (true/false)
     const nameHasHand = new Map();
     if (typeof raisedHands !== 'undefined' && typeof guestNames !== 'undefined') {
         raisedHands.forEach(id => {
@@ -4347,14 +4368,46 @@ function syncSlackHandsUI() {
         const nameEl = btn.querySelector('.slack-ch-name');
         if (!nameEl) return;
 
-        // Curățăm prefixele vechi (👤 sau ✋) ca să obținem numele pur
+        // Curățăm orice prefix vechi (👤 sau ✋) din numele afișat
         const cleanName = nameEl.textContent.replace(/^[👤✋\s]+/, '').trim();
         if (!cleanName) return;
+        nameEl.textContent = cleanName;
 
         const hasHand = nameHasHand.get(cleanName) === true;
-        nameEl.textContent = hasHand ? ('✋ ' + cleanName) : cleanName;
+        const badgeEl = btn.querySelector('.slack-badge');
+        const hasVisibleBadge = badgeEl && badgeEl.style.display !== 'none' && badgeEl.textContent.trim() !== '';
+
+        let topRow = btn.querySelector('.slack-top-row');
+        if (!topRow) {
+            topRow = document.createElement('div');
+            topRow.className = 'slack-top-row';
+            btn.insertBefore(topRow, btn.firstChild);
+        }
+
+        // Mutăm badge-ul existent în interiorul rândului superior (dreapta-sus)
+        if (badgeEl && badgeEl.parentElement !== topRow) {
+            topRow.appendChild(badgeEl);
+        }
+
+        // Gestionăm mânuța ✋ în stânga-sus
+        let handEl = topRow.querySelector('.slack-hand-left');
+        if (hasHand) {
+            if (!handEl) {
+                handEl = document.createElement('span');
+                handEl.className = 'slack-hand-left';
+                handEl.title = 'Mână ridicată';
+                handEl.textContent = '✋';
+                topRow.insertBefore(handEl, topRow.firstChild);
+            }
+        } else if (handEl) {
+            handEl.remove();
+        }
+
+        // Afișăm rândul de sus DOAR dacă există ✋ sau un badge vizibil
+        topRow.style.display = (hasHand || hasVisibleBadge) ? 'flex' : 'none';
     });
 }
+
 
 // Sincronizare automată în Slack: elimină 👤 și pune ✋ doar pentru cei cu mâna ridicată
 setInterval(() => {
