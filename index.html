@@ -673,6 +673,16 @@
     margin-left: 4px;
 }
 
+.speaking-indicator-txt {
+    font-size: 10px;
+    font-weight: 700;
+    color: #0284c7;
+    font-style: italic;
+    animation: typingPulse 1s infinite;
+    margin-left: 4px;
+}
+
+
 
 /* Ascunde butonul "Ridică mâna" când ești Admin */
 body:not(.guest-session) #btn-raise-hand {
@@ -3882,7 +3892,16 @@ function renderRosterEverywhere(roster) {
             ? '👑'
             : (hasHand ? '<span class="hand-badge">✋</span>' : '👤');
 
-        const statusNote = isTypingNow ? '<span class="typing-indicator-txt">scrie...</span>' : '';
+
+let statusNote = '';
+if (isSpeakingNow && isTypingNow) {
+    statusNote = '<span class="speaking-indicator-txt">vorbește</span> <span class="typing-indicator-txt">&amp; scrie...</span>';
+} else if (isSpeakingNow) {
+    statusNote = '<span class="speaking-indicator-txt">vorbește...</span>';
+} else if (isTypingNow) {
+    statusNote = '<span class="typing-indicator-txt">scrie...</span>';
+}
+
 
         let controlsHtml = '';
         if (adminMode && p.role !== 'admin' && realId) {
