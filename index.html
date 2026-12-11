@@ -4356,6 +4356,10 @@ function syncSlackHandsUI() {
     });
 }
 
+// Sincronizare automată în Slack: elimină 👤 și pune ✋ doar pentru cei cu mâna ridicată
+setInterval(() => {
+    if (typeof syncSlackHandsUI === 'function') syncSlackHandsUI();
+}, 800);
 
      
     </script>
