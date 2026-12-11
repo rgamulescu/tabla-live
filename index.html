@@ -674,6 +674,14 @@
 }
 
 
+/* Ascunde butonul "Ridică mâna" când ești Admin */
+body:not(.guest-session) #btn-raise-hand {
+    display: none !important;
+}
+body.guest-session #btn-raise-hand {
+    display: inline-block !important;
+}
+
 
     </style>
 
@@ -1938,7 +1946,9 @@ function kickAllGuests() {
 
 
 
- function spawnDummyGuests() {
+ let dummySimInterval = null;
+
+function spawnDummyGuests() {
     if (!isAdmin) return;
     const dummies = [
         { id: 'dummy-1', name: 'Ana Popescu', hand: true },
@@ -1952,10 +1962,53 @@ function kickAllGuests() {
         if (typeof approvedGuests !== 'undefined') approvedGuests.add(d.id);
         if (d.hand) raisedHands.add(d.id);
     });
+
+    // Le activăm microfonul lui Mihai și Elenei ca să poată mima vorbitul
+    allowedSpeakers.add('dummy-2');
+    allowedSpeakers.add('dummy-3');
+    activeDrawerId = 'dummy-1';
+
     appendChatMessage('Ana Popescu', 'Bună ziua! Am o întrebare la exercițiul 2.', true);
     appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
     updateConnectionStatusUI();
+
+    // Pornim ciclul de simulare vizuală (vorbit + scris în timp real)
+    if (dummySimInterval) clearInterval(dummySimInterval);
+    let tick = 0;
+    dummySimInterval = setInterval(() => {
+        if (!connections.has('dummy-1') && !connections.has('dummy-2') && !connections.has('dummy-3')) {
+            clearInterval(dummySimInterval);
+            dummySimInterval = null;
+            return;
+        }
+
+        tick++;
+        // Ana scrie în pașii 1, 2
+        if (connections.has('dummy-1') && (tick % 4 === 1 || tick % 4 === 2)) {
+            markGuestTyping('dummy-1');
+        }
+
+        // Mihai vorbește în pașii 2, 3 (doar dacă Adminul nu i-a oprit microfonul)
+        if (connections.has('dummy-2') && allowedSpeakers.has('dummy-2') && (tick % 4 === 2 || tick % 4 === 3)) {
+            activeSpeakersNow.add('dummy-2');
+        } else {
+            activeSpeakersNow.delete('dummy-2');
+        }
+
+        // Elena vorbește și scrie simultan în pasul 0
+        if (connections.has('dummy-3') && (tick % 4 === 0)) {
+            if (allowedSpeakers.has('dummy-3')) activeSpeakersNow.add('dummy-3');
+            markGuestTyping('dummy-3');
+        } else {
+            activeSpeakersNow.delete('dummy-3');
+        }
+
+        if (typeof buildCurrentRoster === 'function') {
+            renderRosterEverywhere(buildCurrentRoster());
+        }
+    }, 1200);
 }
+
 
 
 
@@ -2065,6 +2118,15 @@ function kickAllGuests() {
                 }
             });
             c.on('data', (data) => {
+                if (data && data.type === 'join_rejected') {
+    showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
+    return;
+}
+if (data && data.type === 'kick_guest') {
+    showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
+    return;
+}
+
                 if (data.type === 'join_approved') {
     const overlay = document.getElementById('waiting-room-overlay');
     if (overlay) {
@@ -2073,11 +2135,7 @@ function kickAllGuests() {
     }
     return;
 }
-if (data.type === 'join_rejected') {
-    alert('Accesul în sesiune a fost respins de către administrator.');
-    window.location.href = window.location.pathname;
-    return;
-}
+
 
                 if (data.type === 'draw' || data.type === 'screen_draw' || data.type === 'shape' || data.type === 'text') {
                  markGuestTyping(c.peer);
@@ -2126,16 +2184,8 @@ if (data.type === 'cam_perm') {
     return;
 }
 
-if (data.type === 'join_rejected') {
-    showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
-    try { c.close(); } catch(e) {}
-    return;
-}
-if (data.type === 'kick_guest') {
-    showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
-    try { c.close(); } catch(e) {}
-    return;
-}
+
+
 
 
 if (data.type === 'raise_hand') {
@@ -3518,26 +3568,27 @@ updateConnectionStatusUI();
         }, 350);
     };
 
-    document.getElementById('rej-' + peerId).onclick = () => {
-        approvedGuests.add(peerId);
-        card.remove();
-        let tries = 0;
-        const sendReject = setInterval(() => {
+   document.getElementById('rej-' + peerId).onclick = () => {
+    approvedGuests.add(peerId);
+    card.remove();
+    let tries = 0;
+    const sendReject = setInterval(() => {
+        getAllDataConnections().forEach(dc => {
+            if (dc.open && dc.peer === peerId) {
+                try { dc.send({ type: 'join_rejected' }); } catch (e) {}
+            }
+        });
+        if (++tries >= 5) {
+            clearInterval(sendReject);
             getAllDataConnections().forEach(dc => {
-                if (dc.open && dc.peer === peerId) {
-                    try { dc.send({ type: 'join_rejected' }); } catch (e) {}
+                if (dc.peer === peerId) {
+                    try { dc.close(); } catch (e) {}
                 }
             });
-            if (++tries >= 4) {
-                clearInterval(sendReject);
-                getAllDataConnections().forEach(dc => {
-                    if (dc.peer === peerId) {
-                        try { dc.close(); } catch (e) {}
-                    }
-                });
-            }
-        }, 200);
-    };
+        }
+    }, 150);
+};
+
 }
 
 
@@ -3823,6 +3874,10 @@ const isGuestSession = new URLSearchParams(window.location.search).has('join');
 document.querySelectorAll('.guest-only').forEach(el => {
     el.style.display = isGuestSession ? 'inline-block' : 'none';
 });
+
+if (new URLSearchParams(window.location.search).has('join')) {
+    document.body.classList.add('guest-session');
+}
 
 
      
