@@ -1003,14 +1003,18 @@ body.guest-session #btn-raise-hand {
     white-space: nowrap !important;
 }
 
-/* Rândul 3 jos: spațiu rezervat permanent pentru "scrie..." (fără să miște butonul) */
+/* Rândul 3 jos în Slack: textul "scrie..." dedesubtul numelui, aliniat la stânga */
 #slack-sidebar .slack-typing-sub {
+    order: 3 !important;
     height: 12px !important;
     line-height: 12px !important;
     font-size: 10px !important;
     font-weight: 600 !important;
     font-style: italic !important;
     color: #fde047 !important;
+    width: 100% !important;
+    display: block !important;
+    text-align: left !important;
     padding-left: 0 !important;
     margin: 0 !important;
     animation: typingPulse 1s infinite !important;
@@ -2300,7 +2304,7 @@ function toggleAllGuestsDraw() {
     connections.forEach((c, id) => {
         if (targetState) {
             allowedDrawers.add(id);
-            raisedHands.delete(id);
+            
         } else {
             allowedDrawers.delete(id);
         }
@@ -2390,8 +2394,8 @@ function spawnDummyGuests() {
             }
         });
 
-        // Mimează SCRISUL ÎN CHAT (Slack) pentru Mihai Ionescu din 5 în 5 secunde
-        if (connections.has('dummy-2') && tick % 5 === 0 && typeof showSlackUserTyping === 'function') {
+         // Mimează SCRISUL ÎN CHAT (Slack) pentru Mihai Ionescu mai des (pașii 1 și 2 din 4)
+        if (connections.has('dummy-2') && (tick % 4 === 1 || tick % 4 === 2) && typeof showSlackUserTyping === 'function') {
             showSlackUserTyping('dummy-2', 'dm');
         }
 
@@ -2626,11 +2630,17 @@ if (data.type === 'cam_perm') {
 
 
 if (data.type === 'raise_hand') {
-    if (data.raised) raisedHands.add(c.peer);
-    else raisedHands.delete(c.peer);
+    if (data.raised) {
+        raisedHands.add(c.peer);
+        if (typeof playNotificationSound === 'function') playNotificationSound();
+    } else {
+        raisedHands.delete(c.peer);
+    }
     renderGuestsControlUI();
+    if (typeof broadcastRosterStatus === 'function') broadcastRosterStatus();
     return;
 }
+
 if (data.type === 'chat') {
     if (isAdmin) {
         if (data.target === 'all') {
@@ -4487,6 +4497,7 @@ function notifyChatTyping() {
     }
 }
 
+
 function showSlackUserTyping(peerId, channelTarget) {
     if (!peerId) return;
     const senderName = (typeof guestNames !== 'undefined' && guestNames.get(peerId))
@@ -4496,10 +4507,10 @@ function showSlackUserTyping(peerId, channelTarget) {
     const safeId = 'slack-btn-' + String(peerId).replace(/[^a-zA-Z0-9_-]/g, '_');
     let btn = document.getElementById(safeId);
 
-    // Dacă butonul din Slack nu are ID-ul respectiv, îl căutăm după numele participantului
+    // Dacă butonul nu are ID-ul respectiv, îl căutăm după numele participantului
     if (!btn) {
         document.querySelectorAll('#slack-dm-list .slack-ch-btn').forEach(b => {
-            if (b.textContent.includes(senderName)) btn = b;
+            if (b.id !== 'slack-btn-admin' && b.textContent.includes(senderName)) btn = b;
         });
     }
 
@@ -4509,11 +4520,11 @@ function showSlackUserTyping(peerId, channelTarget) {
             sub = document.createElement('div');
             sub.className = 'slack-typing-sub';
             sub.innerText = 'scrie...';
-            btn.appendChild(sub);
+            btn.appendChild(sub); // Îl adaugă la final (order: 3 -> rândul de jos)
         }
+        btn.classList.add('is-active-status');
     }
 
-    // Dacă mesajul e în # Grup, afișăm indicatorul și sub butonul # Grup
     if (channelTarget === 'all') {
         const grpBtn = document.getElementById('slack-btn-all');
         if (grpBtn) {
@@ -4541,6 +4552,8 @@ function showSlackUserTyping(peerId, channelTarget) {
         chatTypersTimers.delete(peerId);
     }, 1800));
 }
+
+
 
 window.lowerGuestHand = function(peerId) {
     if (!peerId) return;
