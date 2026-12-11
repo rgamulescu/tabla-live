@@ -1124,13 +1124,18 @@ body.guest-session #btn-raise-hand {
 
 
 
-
-/* Când chat-ul este strâns (.minimized), ascundem interiorul și păstrăm DOAR pătrățelul 💬 de 44x44px */
+/* Când chat-ul este strâns (.minimized), îl ancorăm FIX în dreapta-sus deasupra butonului Participanți */
 #chat-panel.minimized > *:not(#chat-header) {
     display: none !important;
 }
 
 #chat-panel.minimized {
+    position: fixed !important;
+    top: 52px !important;
+    right: 12px !important;
+    left: auto !important;
+    bottom: auto !important;
+    z-index: 4500 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1143,6 +1148,8 @@ body.guest-session #btn-raise-hand {
     padding: 0 !important;
     overflow: hidden !important;
     cursor: pointer !important;
+    visibility: visible !important;
+    opacity: 1 !important;
 }
 
 #chat-panel.minimized #chat-header {
@@ -1159,6 +1166,7 @@ body.guest-session #btn-raise-hand {
 #chat-panel.minimized #chat-mute-btn {
     display: none !important;
 }
+
 
 
 
