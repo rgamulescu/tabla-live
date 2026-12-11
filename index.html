@@ -960,6 +960,62 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Ecusonul din stânga-sus să rămână pe un singur rând */
+#role-badge {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+}
+
+/* Butoane Slack cu înălțime FIXĂ (fără sărituri obositoare sus-jos) */
+#slack-sidebar .slack-ch-btn {
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    padding: 4px 8px !important;
+    margin-bottom: 4px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+}
+
+/* Rândul 1 sus: înălțime fixă 14px (rezervat pentru ✋ stânga și badge dreapta) */
+#slack-sidebar .slack-top-row {
+    height: 14px !important;
+    min-height: 14px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+/* Rândul 2 mijloc: numele utilizatorului */
+#slack-sidebar .slack-ch-name {
+    height: 16px !important;
+    line-height: 16px !important;
+    font-size: 12px !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* Rândul 3 jos: spațiu rezervat permanent pentru "scrie..." (fără să miște butonul) */
+#slack-sidebar .slack-typing-sub {
+    height: 12px !important;
+    line-height: 12px !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    font-style: italic !important;
+    color: #fde047 !important;
+    padding-left: 0 !important;
+    margin: 0 !important;
+    animation: typingPulse 1s infinite !important;
+}
+
 
     </style>
 
@@ -4517,11 +4573,18 @@ function syncSlackHandsUI() {
     }
 
     dmList.querySelectorAll('.slack-ch-btn').forEach(btn => {
+        // Nu modificăm butonul Admin (păstrăm intactă coroana 👑)
+        if (btn.id === 'slack-btn-admin') {
+            const adminNameEl = btn.querySelector('.slack-ch-name');
+            if (adminNameEl) adminNameEl.textContent = '👑 Admin';
+            return;
+        }
+
         const nameEl = btn.querySelector('.slack-ch-name');
         if (!nameEl) return;
 
-        // Curățăm orice prefix vechi (👤 sau ✋) din numele afișat
-        const cleanName = nameEl.textContent.replace(/^[👤✋\s]+/, '').trim();
+        // Flag-ul /u (Unicode) previne coruperea emoji-urilor la curățare
+        const cleanName = nameEl.textContent.replace(/^[👤✋\s]+/u, '').trim();
         if (!cleanName) return;
         nameEl.textContent = cleanName;
 
@@ -4529,19 +4592,19 @@ function syncSlackHandsUI() {
         const badgeEl = btn.querySelector('.slack-badge');
         const hasVisibleBadge = badgeEl && badgeEl.style.display !== 'none' && badgeEl.textContent.trim() !== '';
 
+        // Rândul 1 există MEREU (înălțime fixă 14px) ca să nu sară textul
         let topRow = btn.querySelector('.slack-top-row');
         if (!topRow) {
             topRow = document.createElement('div');
             topRow.className = 'slack-top-row';
             btn.insertBefore(topRow, btn.firstChild);
         }
+        topRow.style.display = 'flex';
 
-        // Mutăm badge-ul existent în interiorul rândului superior (dreapta-sus)
         if (badgeEl && badgeEl.parentElement !== topRow) {
             topRow.appendChild(badgeEl);
         }
 
-        // Gestionăm mânuța ✋ în stânga-sus
         let handEl = topRow.querySelector('.slack-hand-left');
         if (hasHand) {
             if (!handEl) {
@@ -4555,13 +4618,11 @@ function syncSlackHandsUI() {
             handEl.remove();
         }
 
-        // Afișăm rândul de sus DOAR dacă există ✋ sau un badge vizibil
-        topRow.style.display = (hasHand || hasVisibleBadge) ? 'flex' : 'none';
         const isTyping = !!btn.querySelector('.slack-typing-sub');
         btn.classList.toggle('is-active-status', hasHand || hasVisibleBadge || isTyping);
-
     });
 }
+
 
 
 // Sincronizare automată în Slack: elimină 👤 și pune ✋ doar pentru cei cu mâna ridicată
