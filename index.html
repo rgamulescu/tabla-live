@@ -777,6 +777,23 @@ body.guest-session #btn-raise-hand {
     color: white;
 }
 
+/* Indicator "scrie..." în sidebar-ul Slack (sub numele utilizatorului) */
+.slack-ch-btn {
+    flex-wrap: wrap !important;
+}
+.slack-typing-sub {
+    width: 100%;
+    font-size: 10px;
+    font-weight: 600;
+    font-style: italic;
+    color: #fde047; /* Galben cald, foarte vizibil pe fundalul mov Slack */
+    padding-left: 16px;
+    margin-top: 1px;
+    animation: typingPulse 1s infinite;
+}
+
+
+
     </style>
 
 </head>
@@ -992,7 +1009,7 @@ body.guest-session #btn-raise-hand {
                 <div id="slack-channel-topbar">📢 # Grup (Toți participanții)</div>
                 <div id="chat-messages"></div>
                 <div id="chat-input-box">
-                    <input type="text" id="chat-input" placeholder="Mesaj în # Grup..." onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+ <input type="text" id="chat-input" placeholder="Mesaj în # Grup..." oninput="notifyChatTyping()" onkeypress="if(event.key==='Enter') sendChatMessage()" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
                     <button onclick="sendChatMessage()" style="background:#1164a3; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Trimite</button>
                 </div>
             </div>
@@ -2093,7 +2110,7 @@ function spawnDummyGuests() {
     appendChatMessage('Mihai Ionescu', 'Salutare tuturor!', false);
     updateConnectionStatusUI();
 
-    // 2. Pornim monitorul de simulare: mimează DOAR ce le permite Adminul!
+    // 2. Pornim monitorul de simulare: mimează DOAR ce le permite Adminul + chat typing
     if (dummySimInterval) clearInterval(dummySimInterval);
     let tick = 0;
     dummySimInterval = setInterval(() => {
@@ -2107,7 +2124,7 @@ function spawnDummyGuests() {
         dummies.forEach((d, idx) => {
             if (!connections.has(d.id)) return;
 
-            // Mimează SCRISUL doar dacă Adminul i-a activat creionul (activeDrawerId === d.id)
+            // Mimează SCRISUL PE TABLĂ doar dacă Adminul i-a activat creionul (activeDrawerId === d.id)
             if (activeDrawerId === d.id && (tick % 3 === 1 || tick % 3 === 2)) {
                 markGuestTyping(d.id);
             }
@@ -2120,11 +2137,17 @@ function spawnDummyGuests() {
             }
         });
 
+        // Mimează SCRISUL ÎN CHAT (Slack) pentru Mihai Ionescu din 5 în 5 secunde
+        if (connections.has('dummy-2') && tick % 5 === 0 && typeof showSlackUserTyping === 'function') {
+            showSlackUserTyping('dummy-2', 'dm');
+        }
+
         if (typeof buildCurrentRoster === 'function') {
             renderRosterEverywhere(buildCurrentRoster());
         }
     }, 1100);
 }
+
 
 
 
@@ -2344,6 +2367,15 @@ if (data.type === 'chat') {
     } else {
         if (data.target === 'all') pushMessageToThread('all', data.sender, data.text, false, true);
         else pushMessageToThread('admin', data.sender, data.text, true, true);
+    }
+    return;
+}
+
+
+if (data.type === 'chat_typing') {
+    showSlackUserTyping(c.peer, data.target || 'all');
+    if (isAdmin && data.target === 'all' && typeof broadcastExcept === 'function') {
+        broadcastExcept(c.peer, { type: 'chat_typing', target: 'all', senderId: c.peer });
     }
     return;
 }
@@ -4008,6 +4040,76 @@ document.querySelectorAll('.guest-only').forEach(el => {
 if (new URLSearchParams(window.location.search).has('join')) {
     document.body.classList.add('guest-session');
 }
+
+
+let lastChatTypingSent = 0;
+const chatTypersTimers = new Map(); // peerId -> timeoutId
+
+function notifyChatTyping() {
+    const now = Date.now();
+    if (now - lastChatTypingSent < 900) return; // Trimite cel mult o dată la 0.9s
+    lastChatTypingSent = now;
+
+    const target = (typeof activeChatChannel !== 'undefined' && activeChatChannel) ? activeChatChannel : 'all';
+    const payload = { type: 'chat_typing', target: target };
+
+    if (typeof isAdmin !== 'undefined' && isAdmin) {
+        if (target === 'all') {
+            connections.forEach(c => { if (c && c.open) try { c.send(payload); } catch(e) {} });
+        } else {
+            const c = connections.get(target);
+            if (c && c.open) try { c.send(payload); } catch(e) {}
+        }
+    } else if (typeof conn !== 'undefined' && conn && conn.open) {
+        try { conn.send(payload); } catch(e) {}
+    }
+}
+
+function showSlackUserTyping(peerId, channelTarget) {
+    if (!peerId) return;
+    const safeId = 'slack-btn-' + String(peerId).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const btn = document.getElementById(safeId);
+
+    if (btn) {
+        let sub = btn.querySelector('.slack-typing-sub');
+        if (!sub) {
+            sub = document.createElement('div');
+            sub.className = 'slack-typing-sub';
+            sub.innerText = 'scrie...';
+            btn.appendChild(sub);
+        }
+    }
+
+    // Dacă mesajul e în # Grup, afișăm indicatorul și sub butonul # Grup
+    if (channelTarget === 'all') {
+        const grpBtn = document.getElementById('slack-btn-all');
+        if (grpBtn) {
+            let subGrp = grpBtn.querySelector('.slack-typing-sub');
+            if (!subGrp) {
+                const senderName = (typeof guestNames !== 'undefined' && guestNames.get(peerId)) || 'Cineva';
+                subGrp = document.createElement('div');
+                subGrp.className = 'slack-typing-sub';
+                subGrp.innerText = senderName + ' scrie...';
+                grpBtn.appendChild(subGrp);
+            }
+        }
+    }
+
+    if (chatTypersTimers.has(peerId)) clearTimeout(chatTypersTimers.get(peerId));
+    chatTypersTimers.set(peerId, setTimeout(() => {
+        if (btn) {
+            const sub = btn.querySelector('.slack-typing-sub');
+            if (sub) sub.remove();
+        }
+        const grpBtn = document.getElementById('slack-btn-all');
+        if (grpBtn) {
+            const subGrp = grpBtn.querySelector('.slack-typing-sub');
+            if (subGrp) subGrp.remove();
+        }
+        chatTypersTimers.delete(peerId);
+    }, 1600));
+}
+
 
 
      
