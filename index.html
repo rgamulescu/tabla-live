@@ -1274,6 +1274,22 @@ body.guest-session #btn-raise-hand {
 }
 
 
+
+/* Inversăm ordinea în stânga: Slide-urile la margine (order: 1), Toolbar-ul chiar lângă tablă (order: 2) */
+#slides-panel,
+#slides-sidebar,
+[id*="slides"] {
+    order: 1 !important;
+}
+
+#toolbar,
+#tools-panel,
+[id*="toolbar"] {
+    order: 2 !important;
+}
+
+
+
     </style>
 
 </head>
