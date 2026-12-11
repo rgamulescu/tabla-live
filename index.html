@@ -1450,9 +1450,24 @@ body.guest-session #btn-raise-hand {
         function closeMenus() {
             document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('open'));
         }
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.menu-group')) closeMenus();
-        });
+    header.addEventListener('click', () => {
+        setTimeout(() => {
+            if (chatBox.classList.contains('minimized') || chatBox.offsetWidth < 120) {
+                chatBox.style.removeProperty('width');
+                chatBox.style.removeProperty('height');
+                chatBox.style.removeProperty('left');
+                chatBox.style.removeProperty('top');
+                chatBox.style.removeProperty('right');
+                chatBox.style.removeProperty('bottom');
+                chatBox.style.removeProperty('display');
+                chatBox.style.removeProperty('flex-direction');
+            } else {
+                chatBox.style.setProperty('display', 'flex', 'important');
+                chatBox.style.setProperty('flex-direction', 'column', 'important');
+            }
+        }, 30);
+    });
+
 
         function toggleLeftDock() {
             const dock = document.getElementById('left-dock');
