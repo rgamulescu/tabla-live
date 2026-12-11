@@ -1381,6 +1381,8 @@ body.guest-session #btn-raise-hand {
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
                 <button class="drop-item" onclick="saveAllSlidesPNG(); closeMenus()">📚 Salvează PNG (Toate slide-urile)</button>
+                <button id="btn-snap-toggle" class="drop-item" onclick="toggleSnapMode(); closeMenus()">🧲 Auto-Snap Capete/Mijloc (F3): ON</button>
+                <button id="btn-otrack-toggle" class="drop-item" onclick="toggleOTrackMode(); closeMenus()">📐 Snap Guides / OTrack (F11): ON</button>
             </div>
         </div>
 
@@ -5270,6 +5272,303 @@ function togglePeerToPeerChat() {
         showBtn.style.display = 'none';
         updateDockOffset(false);
     });
+})();
+
+
+/* ==========================================================================
+   MODUL AUTOCAD OSNAP (F3) + ARCHICAD SMART GUIDES / OTRACK (F11 / Q / HOVER)
+   ========================================================================== */
+(function initCadSnapAndOTrack() {
+    const board = document.getElementById('board');
+    const container = document.getElementById('board-container') || (board && board.parentElement);
+    if (!board || !container) return;
+
+    // 1. Creăm automat canvas-ul transparent de ghidaje deasupra tablei
+    let snapOverlay = document.getElementById('snap-overlay');
+    if (!snapOverlay) {
+        snapOverlay = document.createElement('canvas');
+        snapOverlay.id = 'snap-overlay';
+        snapOverlay.width = board.width || 1600;
+        snapOverlay.height = board.height || 900;
+        snapOverlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;';
+        container.appendChild(snapOverlay);
+    }
+    const snapCtx = snapOverlay.getContext('2d');
+    const VW = () => board.width || 1600;
+    const VH = () => board.height || 900;
+
+    window.snapEnabled = true;
+    window.otrackEnabled = true;
+
+    let currentSnapIndicator = null;
+    let activeGuides = [];
+    let forcedRefPoint = null;
+    let hoverSnapTimer = null;
+    let hoverLastCandidate = null;
+    let lastVirtualX = 0, lastVirtualY = 0;
+
+    // Stocăm punctele și segmentele pe fiecare slide
+    const slideSnapData = new Map();
+    function getSlideData() {
+        const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+        if (!slideSnapData.has(idx)) {
+            slideSnapData.set(idx, { points: [], segments: [] });
+        }
+        return slideSnapData.get(idx);
+    }
+
+    function addSnapPoint(x, y, type) {
+        const data = getSlideData();
+        if (!data.points.some(p => Math.hypot(p.x - x, p.y - y) < 3)) {
+            data.points.push({ x, y, type });
+        }
+    }
+
+    // Înregistrează automat punctele de snap pentru orice formă desenată
+    window.registerCadShape = function(shape, x0, y0, x1, y1) {
+        const data = getSlideData();
+        if (shape === 'line' || shape === 'arrow') {
+            addSnapPoint(x0, y0, 'end');
+            addSnapPoint(x1, y1, 'end');
+            addSnapPoint((x0 + x1) / 2, (y0 + y1) / 2, 'mid');
+            data.segments.push({ x0, y0, x1, y1 });
+        } else if (shape === 'rect') {
+            addSnapPoint(x0, y0, 'end'); addSnapPoint(x1, y0, 'end');
+            addSnapPoint(x1, y1, 'end'); addSnapPoint(x0, y1, 'end');
+            addSnapPoint((x0 + x1) / 2, y0, 'mid'); addSnapPoint(x1, (y0 + y1) / 2, 'mid');
+            addSnapPoint((x0 + x1) / 2, y1, 'mid'); addSnapPoint(x0, (y0 + y1) / 2, 'mid');
+        } else if (shape === 'triangle') {
+            const midX = (x0 + x1) / 2;
+            addSnapPoint(midX, y0, 'end'); addSnapPoint(x1, y1, 'end'); addSnapPoint(x0, y1, 'end');
+            addSnapPoint((midX + x1) / 2, (y0 + y1) / 2, 'mid');
+            addSnapPoint((x0 + x1) / 2, y1, 'mid');
+            addSnapPoint((midX + x0) / 2, (y0 + y1) / 2, 'mid');
+            data.segments.push({ x0: midX, y0, x1, y1 }, { x0: x1, y0: y1, x1: x0, y1 }, { x0, y0: y1, x1: midX, y1: y0 });
+        } else if (shape === 'circle') {
+            const r = Math.hypot(x1 - x0, y1 - y0);
+            addSnapPoint(x0, y0, 'end');
+            addSnapPoint(x0 + r, y0, 'mid'); addSnapPoint(x0 - r, y0, 'mid');
+            addSnapPoint(x0, y0 + r, 'mid'); addSnapPoint(x0, y0 - r, 'mid');
+        }
+    };
+
+    // Conectăm automat funcția existentă drawShape ca să înregistreze punctele fără a modifica restul codului
+    if (typeof window.drawShape === 'function' && !window.drawShape._cadWrapped) {
+        const origDrawShape = window.drawShape;
+        window.drawShape = function(shape, x0, y0, x1, y1, color, size, emit) {
+            origDrawShape.apply(this, arguments);
+            // Înregistrăm definitiv doar când forma e finalizată (emit === true sau la eliberarea mouse-ului)
+            if (emit) window.registerCadShape(shape, x0, y0, x1, y1);
+        };
+        window.drawShape._cadWrapped = true;
+    }
+
+    function clearSnapOverlay() {
+        snapCtx.clearRect(0, 0, VW(), VH());
+    }
+
+    function drawSnapVisuals() {
+        clearSnapOverlay();
+        if (!window.snapEnabled) return;
+
+        // A. Linii punctate de ghidaj OTrack (AutoCAD / ArchiCAD)
+        if (window.otrackEnabled && activeGuides.length > 0) {
+            snapCtx.save();
+            snapCtx.strokeStyle = '#16a34a';
+            snapCtx.lineWidth = 1.6;
+            snapCtx.setLineDash([6, 5]);
+            activeGuides.forEach(g => {
+                snapCtx.beginPath();
+                snapCtx.moveTo(g.x0, g.y0);
+                snapCtx.lineTo(g.x1, g.y1);
+                snapCtx.stroke();
+
+                // Cruce mică pe punctul de referință sursă
+                snapCtx.setLineDash([]);
+                snapCtx.beginPath();
+                snapCtx.moveTo(g.refX - 5, g.refY); snapCtx.lineTo(g.refX + 5, g.refY);
+                snapCtx.moveTo(g.refX, g.refY - 5); snapCtx.lineTo(g.refX, g.refY + 5);
+                snapCtx.stroke();
+                snapCtx.setLineDash([6, 5]);
+            });
+            snapCtx.restore();
+        }
+
+        // B. Punctul activ de referință (Hover 350ms sau Tasta Q)
+        if (forcedRefPoint) {
+            snapCtx.save();
+            snapCtx.strokeStyle = '#0284c7';
+            snapCtx.lineWidth = 2;
+            snapCtx.beginPath();
+            snapCtx.arc(forcedRefPoint.x, forcedRefPoint.y, 7, 0, Math.PI * 2);
+            snapCtx.stroke();
+            snapCtx.restore();
+        }
+
+        // C. Indicator verde OSNAP: Pătrat = Endpoint, Triunghi = Midpoint
+        if (currentSnapIndicator) {
+            const pt = currentSnapIndicator;
+            snapCtx.save();
+            snapCtx.strokeStyle = '#16a34a';
+            snapCtx.lineWidth = 3;
+            snapCtx.setLineDash([]);
+            if (pt.type === 'mid') {
+                snapCtx.beginPath();
+                snapCtx.moveTo(pt.x, pt.y - 10);
+                snapCtx.lineTo(pt.x + 9, pt.y + 8);
+                snapCtx.lineTo(pt.x - 9, pt.y + 8);
+                snapCtx.closePath();
+                snapCtx.stroke();
+            } else {
+                snapCtx.strokeRect(pt.x - 8, pt.y - 8, 16, 16);
+            }
+            snapCtx.restore();
+        }
+    }
+
+    // Suprapunem calculul de coordonate inteligente peste getVirtualCoords existent
+    const origGetVirtualCoords = typeof window.getVirtualCoords === 'function' ? window.getVirtualCoords : null;
+    window.getVirtualCoords = function(e, useSnap = false) {
+        const rect = board.getBoundingClientRect();
+        let rawX = (e.clientX - rect.left) * (VW() / rect.width);
+        let rawY = (e.clientY - rect.top) * (VH() / rect.height);
+        lastVirtualX = rawX;
+        lastVirtualY = rawY;
+        currentSnapIndicator = null;
+        activeGuides = [];
+
+        const tool = (typeof currentTool !== 'undefined') ? currentTool : '';
+        const isShape = ['line', 'arrow', 'rect', 'circle', 'triangle'].includes(tool);
+
+        if ((useSnap || isShape) && window.snapEnabled) {
+            const data = getSlideData();
+            const pts = [...data.points];
+            if (forcedRefPoint) pts.push(forcedRefPoint);
+
+            // 1. OSNAP direct pe Endpoint / Midpoint
+            let best = null, minDist = 20;
+            for (const p of pts) {
+                const d = Math.hypot(p.x - rawX, p.y - rawY);
+                if (d < minDist) { minDist = d; best = p; }
+            }
+
+            if (best) {
+                currentSnapIndicator = best;
+                // Hover 350ms peste un punct -> îl reține automat ca referință OTrack
+                if (!hoverLastCandidate || hoverLastCandidate.x !== best.x || hoverLastCandidate.y !== best.y) {
+                    hoverLastCandidate = { x: best.x, y: best.y, type: 'end' };
+                    clearTimeout(hoverSnapTimer);
+                    hoverSnapTimer = setTimeout(() => {
+                        forcedRefPoint = hoverLastCandidate;
+                        drawSnapVisuals();
+                    }, 350);
+                }
+                drawSnapVisuals();
+                return { x: best.x, y: best.y };
+            } else {
+                clearTimeout(hoverSnapTimer);
+                hoverLastCandidate = null;
+            }
+
+            // 2. OTrack / Smart Guides (0°, 90°, 45°, 135° + prelungirea dreptelor înclinate)
+            if (window.otrackEnabled) {
+                let snapX = null, refX = null, minDx = 12;
+                let snapY = null, refY = null, minDy = 12;
+
+                for (const p of pts) {
+                    const dx = Math.abs(p.x - rawX);
+                    const dy = Math.abs(p.y - rawY);
+                    if (dx < minDx) { minDx = dx; snapX = p.x; refX = p; }
+                    if (dy < minDy) { minDy = dy; snapY = p.y; refY = p; }
+                }
+
+                if (snapX !== null) rawX = snapX;
+                if (snapY !== null) rawY = snapY;
+                if (refX) activeGuides.push({ x0: refX.x, y0: refX.y, x1: rawX, y1: rawY, refX: refX.x, refY: refX.y });
+                if (refY) activeGuides.push({ x0: refY.x, y0: refY.y, x1: rawX, y1: rawY, refX: refY.x, refY: refY.y });
+
+                // Ghidaje diagonale 45° / 135° din punctul de referință activ (Hover sau Q)
+                if (activeGuides.length === 0 && forcedRefPoint) {
+                    const dx = rawX - forcedRefPoint.x;
+                    const dy = rawY - forcedRefPoint.y;
+                    if (Math.abs(Math.abs(dx) - Math.abs(dy)) < 12 && Math.hypot(dx, dy) > 15) {
+                        const avg = (Math.abs(dx) + Math.abs(dy)) / 2;
+                        rawX = forcedRefPoint.x + (dx >= 0 ? avg : -avg);
+                        rawY = forcedRefPoint.y + (dy >= 0 ? avg : -avg);
+activeGuides.push({ x0: forcedRefPoint.x, y0: forcedRefPoint.y, x1: rawX, y1: rawY, refX: forcedRefPoint.x, refY: forcedRefPoint.y });
+}
+}
+// Prelungire înclinată (Extension Tracking pe liniile/săgețile existente)
+if (activeGuides.length === 0) {
+for (const s of data.segments) {
+const vx = s.x1 - s.x0, vy = s.y1 - s.y0;
+const len = Math.hypot(vx, vy);
+if (len < 15) continue;
+const ux = vx / len, uy = vy / len;
+const proj = (rawX - s.x0) * ux + (rawY - s.y0) * uy;
+const perpDist = Math.abs((rawX - s.x0) * uy - (rawY - s.y0) * ux);
+if (perpDist < 12 && (proj < -10 || proj > len + 10)) {
+rawX = s.x0 + proj * ux;
+rawY = s.y0 + proj * uy;
+const anchor = proj < 0 ? { x: s.x0, y: s.y0 } : { x: s.x1, y: s.y1 };
+activeGuides.push({ x0: anchor.x, y0: anchor.y, x1: rawX, y1: rawY, refX: anchor.x, refY: anchor.y });
+break;
+}
+}
+}
+}
+drawSnapVisuals();
+} else {
+clearSnapOverlay();
+}
+return { x: rawX, y: rawY };
+};
+// Reținem capetele oricărei forme finalizate la pointerup
+let shapeStart = null;
+board.addEventListener('pointerdown', (e) => {
+const tool = (typeof currentTool !== 'undefined') ? currentTool : '';
+if (['line', 'arrow', 'rect', 'circle', 'triangle'].includes(tool)) {
+shapeStart = window.getVirtualCoords(e, true);
+}
+}, true);
+board.addEventListener('pointerup', (e) => {
+const tool = (typeof currentTool !== 'undefined') ? currentTool : '';
+if (shapeStart && ['line', 'arrow', 'rect', 'circle', 'triangle'].includes(tool)) {
+const endPt = window.getVirtualCoords(e, true);
+if (Math.hypot(endPt.x - shapeStart.x, endPt.y - shapeStart.y) > 5) {
+window.registerCadShape(tool, shapeStart.x, shapeStart.y, endPt.x, endPt.y);
+}
+}
+shapeStart = null;
+clearSnapOverlay();
+}, true);
+window.toggleSnapMode = function() {
+window.snapEnabled = !window.snapEnabled;
+const btn = document.getElementById('btn-snap-toggle');
+if (btn) btn.innerText = '🧲 Auto-Snap Capete/Mijloc (F3): ' + (window.snapEnabled ? 'ON' : 'OFF');
+if (!window.snapEnabled) clearSnapOverlay();
+};
+window.toggleOTrackMode = function() {
+window.otrackEnabled = !window.otrackEnabled;
+const btn = document.getElementById('btn-otrack-toggle');
+if (btn) btn.innerText = '📐 Snap Guides / OTrack (F11): ' + (window.otrackEnabled ? 'ON' : 'OFF');
+if (!window.otrackEnabled) clearSnapOverlay();
+};
+document.addEventListener('keydown', (e) => {
+if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+if (e.key === 'F3') { e.preventDefault(); window.toggleSnapMode(); }
+else if (e.key === 'F11') { e.preventDefault(); window.toggleOTrackMode(); }
+else if (e.key.toLowerCase() === 'q') {
+e.preventDefault();
+forcedRefPoint = currentSnapIndicator
+? { x: currentSnapIndicator.x, y: currentSnapIndicator.y, type: 'end' }
+: { x: lastVirtualX, y: lastVirtualY, type: 'end' };
+drawSnapVisuals();
+} else if (e.key === 'Escape' && forcedRefPoint) {
+forcedRefPoint = null;
+clearSnapOverlay();
+}
+});
 })();
 
 
