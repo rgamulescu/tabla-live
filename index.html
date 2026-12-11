@@ -2026,6 +2026,20 @@ function kickAllGuests() {
                 }
             });
             c.on('data', (data) => {
+                if (data.type === 'join_approved') {
+    const overlay = document.getElementById('waiting-room-overlay');
+    if (overlay) {
+        overlay.dataset.approved = '1';
+        overlay.style.display = 'none';
+    }
+    return;
+}
+if (data.type === 'join_rejected') {
+    alert('Accesul în sesiune a fost respins de către administrator.');
+    window.location.href = window.location.pathname;
+    return;
+}
+
                 if (data.type === 'draw' || data.type === 'screen_draw' || data.type === 'shape' || data.type === 'text') {
                  markGuestTyping(c.peer);
                 }
@@ -3460,19 +3474,27 @@ updateConnectionStatusUI();
             };
         }
 
-        function checkAdminPendingGuests() {
-            const isGuestUrl = new URLSearchParams(window.location.search).has('join');
-            if (isGuestUrl) return;
+function checkAdminPendingGuests() {
+    const isGuestUrl = new URLSearchParams(window.location.search).has('join');
+    if (isGuestUrl) return;
 
-            getAllDataConnections().forEach(dc => {
-                const pid = dc.peer;
-                if (!dc.open || !pid || approvedGuests.has(pid)) return;
-                const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
-                const gName = (typeof peerNames !== 'undefined' && peerNames.get(pid))
-                    || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
-                showAdmitRequestToast(pid, gName, dc);
-            });
+    getAllDataConnections().forEach(dc => {
+        const pid = dc.peer;
+        if (!dc.open || !pid) return;
+        // Ignorăm participanții simulați (Dummy)
+        if (String(pid).startsWith('dummy_')) {
+            approvedGuests.add(pid);
+            return;
         }
+        if (approvedGuests.has(pid)) return;
+
+        const spotName = document.getElementById('spotlight-label')?.innerText?.trim();
+        const gName = (typeof guestNames !== 'undefined' && guestNames.get(pid))
+            || (typeof peerNames !== 'undefined' && peerNames.get(pid))
+            || (spotName && spotName !== 'Participant activ' && spotName !== 'Invitat' ? spotName : 'Invitat');
+        showAdmitRequestToast(pid, gName, dc);
+    });
+}
 
 
 
