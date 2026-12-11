@@ -841,6 +841,79 @@ body.guest-session #btn-raise-hand {
 
 
 
+/* Stil Slack curat: fără flash pe utilizatori, doar nume alb îngroșat + badge roșu în dreapta */
+.slack-ch-btn.has-unread {
+    animation: none !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}
+.slack-ch-btn.has-unread .slack-dot-alert {
+    display: none !important; /* Eliminăm punctul galben care taie numele */
+}
+.slack-ch-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 5px 8px !important;
+}
+.slack-ch-name {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+.slack-badge {
+    background: #e11d48 !important;
+    color: #ffffff !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    padding: 1px 6px !important;
+    border-radius: 999px !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+}
+
+
+
+/* Stil Slack curat: fără flash pe utilizatori, doar nume alb îngroșat + badge roșu în dreapta */
+.slack-ch-btn.has-unread {
+    animation: none !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}
+.slack-ch-btn.has-unread .slack-dot-alert {
+    display: none !important; /* Eliminăm punctul galben care taie numele */
+}
+.slack-ch-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 5px 8px !important;
+}
+.slack-ch-name {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+.slack-badge {
+    background: #e11d48 !important;
+    color: #ffffff !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    padding: 1px 6px !important;
+    border-radius: 999px !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+}
+
+
     </style>
 
 </head>
@@ -2740,7 +2813,9 @@ updateConnectionStatusUI();
             } catch (e) {}
         }
 
- function updateHandsAlertUI() {
+ 
+
+        function updateHandsAlertUI() {
     const btn = document.getElementById('hands-alert-btn');
     const panelBox = document.getElementById('guests-panel-box');
     if (!btn) return;
@@ -2756,16 +2831,16 @@ updateConnectionStatusUI();
 
     if (count > 0) {
         const names = Array.from(raisedHands).map(id => guestNames.get(id) || 'Participant').join(', ');
-        btn.style.background = '#dc2626'; // Roșu când sunt mâini ridicate
+        btn.style.background = '#dc2626';
         btn.style.color = '#ffffff';
-        btn.innerText = '✋ ' + count + (count === 1 ? ' mână ridicată' : ' mâini ridicate') + ' (' + names + ')';
-        btn.title = 'Click pentru a vedea: ' + names;
+        btn.innerText = '✋ ' + count + (count === 1 ? ' mână ridicată' : ' mâini ridicate');
+        btn.title = 'Mâini ridicate: ' + names;
 
         if (panelBox && panelBox.classList.contains('minimized')) {
             panelBox.classList.add('has-alert');
         }
     } else {
-        btn.style.background = '#f59e0b'; // Galben când sunt 0 mâini ridicate
+        btn.style.background = '#f59e0b';
         btn.style.color = '#1e293b';
         btn.innerText = '✋ 0 mâini ridicate';
         btn.title = 'Nicio mână ridicată momentan';
@@ -2773,6 +2848,7 @@ updateConnectionStatusUI();
         if (panelBox) panelBox.classList.remove('has-alert');
     }
 }
+
 
  
  
