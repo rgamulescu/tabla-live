@@ -750,10 +750,7 @@
                 <div style="padding: 4px 8px;">
                     <input type="text" id="host-name" placeholder="Numele tău" oninput="saveHostName()" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px;">
                 </div>
-                <div id="guests-control-list" class="admin-only" style="display:flex; flex-direction:column; gap:4px; padding: 2px 4px;">
-                <span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>
-                </div>
-
+     
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
                 <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
@@ -1724,41 +1721,16 @@ async function toggleCam() {
             }
         }
 
- function renderGuestsControlUI() {
+ 
+        function renderGuestsControlUI() {
     if (!isAdmin) return;
-    const list = document.getElementById('guests-control-list');
-    if (list) {
-        if (connections.size === 0) {
-            list.innerHTML = '<span style="font-size:11px; color:#64748b; padding:4px;">Niciun invitat conectat încă</span>';
-        } else {
-            list.innerHTML = '';
-            let idx = 1;
-            connections.forEach((c, id) => {
-                const row = document.createElement('div');
-                row.className = 'guest-row';
-                const name = guestNames.get(id) || ('Invitat ' + idx);
-                const isActive = (activeDrawerId === id);
-                const canSpeak = allowedSpeakers.has(id);
-                const hasHand = raisedHands.has(id);
-
-                row.innerHTML = '<span>' + (hasHand ? '<span class="hand-badge">✋</span> ' : '👤 ') + '<b>' + name + '</b></span>' +
-                    '<div style="display:flex; gap:3px;">' +
-                    '<button onclick="renameGuest(\'' + id + '\')" title="Redenumește" style="padding:3px 5px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:#e2e8f0; color:#1e293b;">🏷️</button>' +
-                    '<button onclick="toggleGuestMic(\'' + id + '\')" title="Permite/Blochează microfon" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; cursor:pointer; background:' + (canSpeak ? '#16a34a' : '#64748b') + '; color:white;">' + (canSpeak ? '🎤' : '🔇') + '</button>' +
-                    '<button onclick="setActiveDrawer(\'' + id + '\')" style="padding:3px 6px; border:none; border-radius:4px; font-size:11px; font-weight:600; cursor:pointer; background:' + (isActive ? '#16a34a' : '#2563eb') + '; color:white;">' + (isActive ? '✏️ Scrie' : '✏️') + '</button>' +
-                    '</div>';
-                list.appendChild(row);
-                idx++;
-            });
-        }
-    }
-    // Actualizăm sincron și panoul Participanți din dreapta
     if (typeof buildCurrentRoster === 'function') {
         renderRosterEverywhere(buildCurrentRoster());
     }
     updateHandsAlertUI();
     updateAdminChatTargets();
 }
+
 
 
         function toggleGuestMic(peerId) {
@@ -1807,6 +1779,71 @@ function markGuestTyping(peerId) {
     activeTypers.set(peerId, timer);
 
     if (isNew && typeof buildCurrentRoster === 'function') {
+        renderRosterEverywhere(buildCurrentRoster());
+    }
+}
+
+
+// Detectare voce în timp real (Web Audio API)
+const activeSpeakersNow = new Set(); // peerIds care vorbesc efectiv acum
+const audioAnalyzers = new Map();    // peerId -> { ctx, analyser, dataArray }
+let voiceMonitorInterval = null;
+
+function attachVoiceDetector(peerId, stream) {
+    if (!peerId || !stream || audioAnalyzers.has(peerId)) return;
+    const audioTracks = stream.getAudioTracks();
+    if (!audioTracks || audioTracks.length === 0) return;
+
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        audioAnalyzers.set(peerId, { ctx: audioCtx, analyser, dataArray });
+    } catch (e) {}
+
+    if (!voiceMonitorInterval) {
+        voiceMonitorInterval = setInterval(pollVoiceActivity, 180);
+    }
+}
+
+function pollVoiceActivity() {
+    let changed = false;
+
+    // Atașăm detectorul pentru orice stream nou apărut în remoteStreams
+    if (typeof remoteStreams !== 'undefined') {
+        remoteStreams.forEach((stream, peerId) => {
+            if (stream && !audioAnalyzers.has(peerId)) {
+                attachVoiceDetector(peerId, stream);
+            }
+        });
+    }
+
+    audioAnalyzers.forEach((item, peerId) => {
+        if (item.ctx.state === 'suspended') {
+            item.ctx.resume().catch(() => {});
+        }
+        item.analyser.getByteFrequencyData(item.dataArray);
+        let sum = 0;
+        for (let i = 0; i < item.dataArray.length; i++) sum += item.dataArray[i];
+        const avgVolume = sum / item.dataArray.length;
+
+        // Pragul de voce (peste zgomotul de fond)
+        const isSpeaking = avgVolume > 14 && (typeof allowedSpeakers !== 'undefined' && allowedSpeakers.has(peerId));
+        if (isSpeaking && !activeSpeakersNow.has(peerId)) {
+            activeSpeakersNow.add(peerId);
+            changed = true;
+        } else if (!isSpeaking && activeSpeakersNow.has(peerId)) {
+            activeSpeakersNow.delete(peerId);
+            changed = true;
+        }
+    });
+
+    if (changed && typeof buildCurrentRoster === 'function') {
         renderRosterEverywhere(buildCurrentRoster());
     }
 }
@@ -2089,12 +2126,17 @@ if (data.type === 'cam_perm') {
     return;
 }
 
-if (data.type === 'kick_guest') {
-    alert('Administratorul a încheiat participarea ta în această sesiune.');
+if (data.type === 'join_rejected') {
+    showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
     try { c.close(); } catch(e) {}
-    window.location.href = window.location.pathname;
     return;
 }
+if (data.type === 'kick_guest') {
+    showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
+    try { c.close(); } catch(e) {}
+    return;
+}
+
 
 if (data.type === 'raise_hand') {
     if (data.raised) raisedHands.add(c.peer);
@@ -3631,11 +3673,14 @@ applyRoleUIState();
         const hasDrawPerm = realId && typeof activeDrawerId !== 'undefined' && activeDrawerId === realId;
         const isTypingNow = realId && typeof activeTypers !== 'undefined' && activeTypers.has(realId);
 
-        // Separăm vizual cine VORBEȘTE (contur albastru) de cine SCRIE ACTIV (contur verde)
+               const isSpeakingNow = realId && typeof activeSpeakersNow !== 'undefined' && activeSpeakersNow.has(realId);
+
+        // Separăm vizual cine VORBEȘTE EFECTIV (contur albastru) de cine SCRIE ACTIV (contur verde)
         let rowStateClass = '';
-        if (canSpeak && isTypingNow) rowStateClass = 'participant-row-both';
+        if (isSpeakingNow && isTypingNow) rowStateClass = 'participant-row-both';
         else if (isTypingNow) rowStateClass = 'participant-row-drawing';
-        else if (canSpeak) rowStateClass = 'participant-row-speaking';
+        else if (isSpeakingNow) rowStateClass = 'participant-row-speaking';
+
 
         const badge = p.role === 'admin'
             ? '👑'
@@ -3707,6 +3752,28 @@ applyRoleUIState();
                 dmList.appendChild(btn);
             }
         });
+    }
+}
+
+
+function showAccessBlockedScreen(title, message) {
+    // Dezactivăm canvas-ul și toate uneltele de desen
+    if (typeof canGuestDraw !== 'undefined') canGuestDraw = false;
+    const board = document.getElementById('board');
+    if (board) board.style.pointerEvents = 'none';
+
+    const overlay = document.getElementById('waiting-room-overlay');
+    if (overlay) {
+        overlay.dataset.approved = '0';
+        overlay.style.display = 'flex';
+        overlay.innerHTML = `
+            <div style="background:#1e293b; border:2px solid #dc2626; border-radius:16px; padding:32px 28px; max-width:420px; box-shadow:0 20px 40px rgba(0,0,0,0.5); text-align:center;">
+                <div style="font-size:44px; margin-bottom:12px;">🚫</div>
+                <h2 style="margin:0 0 8px; font-size:20px; color:#f8fafc;">${title}</h2>
+                <p style="margin:0 0 18px; font-size:14px; color:#cbd5e1; line-height:1.5;">${message}</p>
+                <button onclick="window.location.reload()" style="background:#334155; color:#f8fafc; border:1px solid #475569; padding:8px 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">🔄 Solicită din nou accesul</button>
+            </div>
+        `;
     }
 }
 
