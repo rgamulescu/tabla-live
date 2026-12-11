@@ -1203,6 +1203,34 @@ body.guest-session #btn-raise-hand {
 
 
 
+/* Adaptare compactă când fereastra Chat Sesiune este micșorată spre minim */
+#chat-panel:not(.minimized) #slack-sidebar {
+    min-width: 85px !important;
+    max-width: 36% !important;
+}
+
+#chat-panel:not(.minimized) #slack-channel-topbar {
+    padding: 4px 6px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+#chat-panel:not(.minimized) #chat-input {
+    min-width: 45px !important;
+    padding: 4px 6px !important;
+    font-size: 11.5px !important;
+}
+
+#chat-panel:not(.minimized) #chat-input + button {
+    padding: 4px 7px !important;
+    font-size: 11.5px !important;
+    flex-shrink: 0 !important;
+}
+
+
+
 
     </style>
 
@@ -3427,7 +3455,8 @@ function toggleChatPanel() {
 
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        const minW = 340, minH = 240;
+       const minW = 220, minH = 140;
+
         const maxW = window.innerWidth * 0.92;
         const maxH = window.innerHeight * 0.88;
 
