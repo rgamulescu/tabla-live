@@ -966,48 +966,54 @@ body.guest-session #btn-raise-hand {
     flex-shrink: 0 !important;
 }
 
-/* Butoane Slack cu înălțime FIXĂ (fără sărituri obositoare sus-jos) */
+
+
+
+
+/* Caseta Slack pe 3 rânduri FIXE, fără suprapunere */
 #slack-sidebar .slack-ch-btn {
-    height: 52px !important;
-    min-height: 52px !important;
-    max-height: 52px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    align-items: stretch !important;
-    padding: 4px 8px !important;
+    position: relative !important;
+    display: block !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    max-height: 54px !important;
+    padding: 0 !important;
     margin-bottom: 4px !important;
     box-sizing: border-box !important;
     overflow: hidden !important;
 }
 
-/* Rândul 1 sus: înălțime fixă 14px (rezervat pentru ✋ stânga și badge dreapta) */
+/* Rândul 1 (Sus): ✋ stânga + badge dreapta */
 #slack-sidebar .slack-top-row {
+    position: absolute !important;
+    top: 4px !important;
+    left: 8px !important;
+    right: 8px !important;
     height: 14px !important;
-    min-height: 14px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    width: 100% !important;
     margin: 0 !important;
 }
 
-/* Rândul 2 mijloc: numele utilizatorului */
+/* Rândul 2 (Mijloc): Numele utilizatorului */
 #slack-sidebar .slack-ch-name {
+    position: absolute !important;
+    top: 20px !important;
+    left: 8px !important;
+    right: 8px !important;
     height: 16px !important;
     line-height: 16px !important;
     font-size: 12px !important;
-    width: 100% !important;
+    text-align: left !important;
+    display: block !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
+    margin: 0 !important;
 }
 
-/* Poziționare absolută în stânga-jos (garantat sub numele utilizatorului) */
-#slack-sidebar .slack-ch-btn {
-    position: relative !important;
-}
-
+/* Rândul 3 (Jos): Textul "scrie..." */
 #slack-sidebar .slack-typing-sub {
     position: absolute !important;
     bottom: 3px !important;
@@ -1025,6 +1031,11 @@ body.guest-session #btn-raise-hand {
     padding: 0 !important;
     animation: typingPulse 1s infinite !important;
 }
+
+
+
+
+
 
 
 
