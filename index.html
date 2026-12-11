@@ -1345,26 +1345,61 @@ body.guest-session #btn-raise-hand {
 }
 
 
-/* Caseta plutitoare de Text cu mâner ✥ Mută și buton OK */
+
+/* Mini-Editor plutitor de Text */
 #floating-text-box {
     position: absolute;
     display: none;
     flex-direction: column;
     z-index: 9999;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-    border-radius: 6px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+    border-radius: 7px;
+    background: transparent;
+}
+.floating-text-header {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    background: #1e293b;
+    padding: 3px 6px;
+    border-radius: 6px 6px 0 0;
+    width: fit-content;
 }
 #floating-text-drag {
     background: #2563eb;
     color: #ffffff;
     font-size: 11px;
     font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 5px 5px 0 0;
+    padding: 2px 7px;
+    border-radius: 4px;
     cursor: move;
-    width: fit-content;
     user-select: none;
 }
+.ft-btn {
+    background: #334155;
+    color: #f8fafc;
+    border: none;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+.ft-btn:hover { background: #475569; }
+#floating-text-case.upper-active { background: #f59e0b; color: #1e293b; }
+#floating-text-case.lower-active { background: #0284c7; color: #ffffff; }
+#floating-text-del { background: #dc2626; color: #fff; }
+#floating-text-del:hover { background: #b91c1c; }
+.ft-color {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.ft-color.active { transform: scale(1.25); box-shadow: 0 0 0 1.5px #facc15; }
 .floating-text-row {
     display: flex;
     align-items: stretch;
@@ -1375,17 +1410,20 @@ body.guest-session #btn-raise-hand {
     background: rgba(255, 255, 255, 0.98);
     border: 2px dashed #2563eb;
     border-right: none;
-    border-radius: 0 0 0 5px;
-    padding: 4px 8px;
+    border-radius: 0 0 0 6px;
+    padding: 5px 8px;
     outline: none;
-    width: 45px;
-    min-width: 45px;
+    resize: none;
+    overflow: hidden;
+    line-height: 1.25;
+    min-width: 110px;
+    min-height: 36px;
 }
 #floating-text-ok {
     background: #16a34a;
     color: #ffffff;
     border: none;
-    border-radius: 0 5px 5px 0;
+    border-radius: 0 6px 6px 0;
     padding: 0 12px;
     font-weight: 700;
     font-size: 12px;
@@ -1394,25 +1432,8 @@ body.guest-session #btn-raise-hand {
 #floating-text-ok:hover { background: #15803d; }
 
 
-.floating-text-header {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-}
-#floating-text-case {
-    background: #1e293b;
-    color: #ffffff;
-    border: none;
-    font-size: 11px;
-    font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 5px 5px 0 0;
-    cursor: pointer;
-    user-select: none;
-}
-#floating-text-case:hover { background: #334155; }
-#floating-text-case.upper-active { background: #f59e0b; color: #1e293b; }
-#floating-text-case.lower-active { background: #0284c7; color: #ffffff; }
+
+
 
 
     </style>
@@ -5654,14 +5675,13 @@ let activeFloatingInput = null;
 
 
 /* ==========================================================================
-   SISTEM TEXT INTERACTIV (MUTARE DIRECTĂ PE TEXT + EDITARE + ✥ MUTĂ + OK)
+   MINI-EDITOR TEXT MULTILINE (✥ MUTĂ + AA/aa + A-/A+ + CULORI + 🗑️ + OK)
    ========================================================================== */
 (function initInteractiveBoardTexts() {
     const container = document.getElementById('board-container');
     const board = document.getElementById('board');
     if (!container || !board) return;
 
-    // 1. Strat transparent dedicat textelor (deasupra canvas-ului, nu șterge desenele!)
     let textLayer = document.getElementById('text-overlay-canvas');
     if (!textLayer) {
         textLayer = document.createElement('canvas');
@@ -5675,65 +5695,43 @@ let activeFloatingInput = null;
     const VW = () => board.width || 1600;
     const VH = () => board.height || 900;
 
-        // 2. Caseta plutitoare (✥ Mută + buton AA/aa + input auto-resize + OK)
     let box = document.getElementById('floating-text-box');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'floating-text-box';
-        box.innerHTML = `
-            <div class="floating-text-header">
-                <div id="floating-text-drag">✥ Mută</div>
-                <button id="floating-text-case" type="button" title="Schimbă MAJUSCULE (AA) / minuscule (aa)">Aa</button>
-            </div>
-            <div class="floating-text-row">
-                <input id="floating-text-input" placeholder="...">
-                <button id="floating-text-ok" type="button">OK</button>
-            </div>
-        `;
-        container.appendChild(box);
-    }
+    if (box) box.remove(); // Reconstruim cu noua bară de mini-editor
+    box = document.createElement('div');
+    box.id = 'floating-text-box';
+    box.innerHTML = `
+        <div class="floating-text-header">
+            <div id="floating-text-drag">✥ Mută</div>
+            <button id="floating-text-case" class="ft-btn" type="button" title="Majuscule / Minuscule">Aa</button>
+            <button id="ft-size-down" class="ft-btn" type="button" title="Micșorează textul">A-</button>
+            <span id="ft-size-val" style="color:#cbd5e1;font-size:10px;font-weight:700;padding:0 2px;">28</span>
+            <button id="ft-size-up" class="ft-btn" type="button" title="Mărește textul">A+</button>
+            <span class="ft-color active" data-col="#000000" style="background:#000000;" title="Negru"></span>
+            <span class="ft-color" data-col="#ef4444" style="background:#ef4444;" title="Roșu"></span>
+            <span class="ft-color" data-col="#2563eb" style="background:#2563eb;" title="Albastru"></span>
+            <span class="ft-color" data-col="#16a34a" style="background:#16a34a;" title="Verde"></span>
+            <button id="floating-text-del" class="ft-btn" type="button" title="Șterge acest text">🗑️</button>
+        </div>
+        <div class="floating-text-row">
+            <textarea id="floating-text-input" rows="1" placeholder="Scrie (Enter = rând nou, Ctrl+Enter = OK)..."></textarea>
+            <button id="floating-text-ok" type="button" title="Salvează pe tablă (Ctrl+Enter)">OK</button>
+        </div>
+    `;
+    container.appendChild(box);
 
     const dragHandle = document.getElementById('floating-text-drag');
     const caseBtn = document.getElementById('floating-text-case');
+    const sizeDownBtn = document.getElementById('ft-size-down');
+    const sizeUpBtn = document.getElementById('ft-size-up');
+    const sizeValSpan = document.getElementById('ft-size-val');
+    const delBtn = document.getElementById('floating-text-del');
     const txt = document.getElementById('floating-text-input');
     const okBtn = document.getElementById('floating-text-ok');
 
-    // Ciclu: Normal (Aa) -> MAJUSCULE (AA) -> minuscule (aa)
     let caseMode = 'normal';
+    let currentVirtualSize = 28;
+    let currentTextColor = '#000000';
 
-    function updateCaseButtonUI() {
-        caseBtn.classList.remove('upper-active', 'lower-active');
-        if (caseMode === 'upper') {
-            caseBtn.innerText = 'AA';
-            caseBtn.classList.add('upper-active');
-        } else if (caseMode === 'lower') {
-            caseBtn.innerText = 'aa';
-            caseBtn.classList.add('lower-active');
-        } else {
-            caseBtn.innerText = 'Aa';
-        }
-    }
-
-    caseBtn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-    });
-
-    caseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (caseMode === 'normal') caseMode = 'upper';
-        else if (caseMode === 'upper') caseMode = 'lower';
-        else caseMode = 'normal';
-
-        updateCaseButtonUI();
-        if (caseMode === 'upper') txt.value = txt.value.toUpperCase();
-        else if (caseMode === 'lower') txt.value = txt.value.toLowerCase();
-
-        txt.dispatchEvent(new Event('input'));
-        txt.focus();
-    });
-
-    // Stocăm textele per slide: { val, x, y, fontSize, color }
     const slideTexts = new Map();
     function getTexts() {
         const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
@@ -5747,37 +5745,45 @@ let activeFloatingInput = null;
     let didMoveText = false;
     let offX = 0, offY = 0, startDownX = 0, startDownY = 0;
 
+    function measureMultiline(val, fontSize) {
+        tCtx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+        const lines = val.split('\n');
+        let maxW = 20;
+        lines.forEach(line => {
+            const w = tCtx.measureText(line || ' ').width;
+            if (w > maxW) maxW = w;
+        });
+        const lineHeight = fontSize * 1.25;
+        return { w: maxW, h: lines.length * lineHeight, lines, lineHeight };
+    }
+
     function renderTextsLayer() {
         tCtx.clearRect(0, 0, VW(), VH());
-        const list = getTexts();
-        list.forEach(t => {
-            const fontStr = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
+        getTexts().forEach(t => {
+            const m = measureMultiline(t.val, t.fontSize);
             tCtx.save();
-            tCtx.font = fontStr;
+            tCtx.font = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
             tCtx.fillStyle = t.color;
             tCtx.textBaseline = 'top';
-            tCtx.fillText(t.val, t.x, t.y);
+            m.lines.forEach((line, i) => {
+                tCtx.fillText(line, t.x, t.y + i * m.lineHeight);
+            });
 
-            // Chenar discret albastru doar când modul 🔤 Text este activ
             if (textMode) {
-                const w = tCtx.measureText(t.val).width;
                 tCtx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
                 tCtx.lineWidth = 1.5;
-                tCtx.strokeRect(t.x - 6, t.y - 4, w + 12, t.fontSize * 1.25 + 6);
+                tCtx.strokeRect(t.x - 6, t.y - 4, m.w + 12, m.h + 6);
             }
             tCtx.restore();
         });
     }
 
-
     function hitTestText(vx, vy) {
         const list = getTexts();
         for (let i = list.length - 1; i >= 0; i--) {
             const t = list[i];
-            tCtx.font = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
-            const w = tCtx.measureText(t.val).width;
-            const h = t.fontSize * 1.25;
-            if (vx >= t.x - 8 && vx <= t.x + w + 8 && vy >= t.y - 6 && vy <= t.y + h + 6) {
+            const m = measureMultiline(t.val, t.fontSize);
+            if (vx >= t.x - 8 && vx <= t.x + m.w + 8 && vy >= t.y - 6 && vy <= t.y + m.h + 6) {
                 return t;
             }
         }
@@ -5792,11 +5798,89 @@ let activeFloatingInput = null;
         };
     }
 
-    // Activare mod Text din butonul 🔤
-    window.activateBoardText = function() {
-        if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') {
-            commitSelection();
+    function syncTextareaAppearance() {
+        const r = board.getBoundingClientRect();
+        const scaleY = r.height / VH();
+        const screenFont = Math.max(14, Math.round(currentVirtualSize * scaleY));
+        txt.style.font = `bold ${screenFont}px system-ui, -apple-system, sans-serif`;
+        txt.style.color = currentTextColor;
+        sizeValSpan.innerText = currentVirtualSize;
+
+        // Auto-redimensionare lățime & înălțime pe măsura liniilor scrise
+        tCtx.font = txt.style.font;
+        const lines = (txt.value || 'Scrie...').split('\n');
+        let maxLineW = 110;
+        lines.forEach(l => {
+            const w = tCtx.measureText(l).width;
+            if (w > maxLineW) maxLineW = w;
+        });
+        txt.style.width = Math.min(r.width - 80, Math.max(120, maxLineW + 22)) + 'px';
+        txt.style.height = 'auto';
+        txt.style.height = Math.max(36, txt.scrollHeight) + 'px';
+    }
+
+    // Controalele din mini-editor (păstrează focusul în textarea)
+    box.querySelector('.floating-text-header').addEventListener('pointerdown', (e) => {
+        if (e.target.id !== 'floating-text-drag') {
+            e.preventDefault();
+            e.stopPropagation();
         }
+    });
+
+    caseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (caseMode === 'normal') caseMode = 'upper';
+        else if (caseMode === 'upper') caseMode = 'lower';
+        else caseMode = 'normal';
+
+        caseBtn.classList.remove('upper-active', 'lower-active');
+        if (caseMode === 'upper') { caseBtn.innerText = 'AA'; caseBtn.classList.add('upper-active'); txt.value = txt.value.toUpperCase(); }
+        else if (caseMode === 'lower') { caseBtn.innerText = 'aa'; caseBtn.classList.add('lower-active'); txt.value = txt.value.toLowerCase(); }
+        else { caseBtn.innerText = 'Aa'; }
+        syncTextareaAppearance();
+        txt.focus();
+    });
+
+    sizeDownBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentVirtualSize = Math.max(14, currentVirtualSize - 4);
+        syncTextareaAppearance();
+        txt.focus();
+    });
+
+    sizeUpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentVirtualSize = Math.min(96, currentVirtualSize + 4);
+        syncTextareaAppearance();
+        txt.focus();
+    });
+
+    box.querySelectorAll('.ft-color').forEach(dot => {
+        dot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            box.querySelectorAll('.ft-color').forEach(d => d.classList.remove('active'));
+            dot.classList.add('active');
+            currentTextColor = dot.dataset.col;
+            syncTextareaAppearance();
+            txt.focus();
+        });
+    });
+
+    delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        box.style.display = 'none';
+        txt.value = '';
+        renderTextsLayer();
+    });
+
+    txt.addEventListener('input', () => {
+        if (caseMode === 'upper' && txt.value !== txt.value.toUpperCase()) txt.value = txt.value.toUpperCase();
+        else if (caseMode === 'lower' && txt.value !== txt.value.toLowerCase()) txt.value = txt.value.toLowerCase();
+        syncTextareaAppearance();
+    });
+
+    window.activateBoardText = function() {
+        if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') commitSelection();
         const sb = document.getElementById('sel-bar');
         if (sb) sb.style.display = 'none';
 
@@ -5809,7 +5893,6 @@ let activeFloatingInput = null;
         renderTextsLayer();
     };
 
-    // Dezactivare la click pe altă unealtă din trusă
     document.addEventListener('click', (e) => {
         const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
         if (otherTool && textMode) {
@@ -5821,132 +5904,105 @@ let activeFloatingInput = null;
         }
     }, true);
 
-     txt.addEventListener('input', () => {
-        if (caseMode === 'upper' && txt.value !== txt.value.toUpperCase()) txt.value = txt.value.toUpperCase();
-        else if (caseMode === 'lower' && txt.value !== txt.value.toLowerCase()) txt.value = txt.value.toLowerCase();
-
-        tCtx.font = txt.style.font || 'bold 24px system-ui, sans-serif';
-        const w = tCtx.measureText(txt.value || '...').width;
-        txt.style.width = Math.max(45, w + 18) + 'px';
-    });
-
-
-    function openBox(clientX, clientY, val = '', customFontSize = null, customColor = null) {
-        const r = board.getBoundingClientRect();
-        const scaleY = r.height / VH();
-        const sliderVal = parseInt(document.getElementById('size-slider')?.value || '3', 10);
-        const vSize = customFontSize || Math.max(24, Math.min(72, 20 + sliderVal * 2));
-        const sSize = Math.max(15, Math.round(vSize * scaleY));
-        const activeDot = document.querySelector('#left-dock .color-dot.active');
-        const col = customColor || (activeDot ? activeDot.style.backgroundColor : '#000000');
-
-        txt.dataset.fontSize = vSize;
-        txt.dataset.color = col;
-        txt.style.font = `bold ${sSize}px system-ui, -apple-system, sans-serif`;
-        txt.style.color = col;
-        txt.value = val;
-
-        box.style.left = Math.max(4, Math.min(r.width - 110, clientX - r.left)) + 'px';
-        box.style.top = Math.max(4, Math.min(r.height - 60, clientY - r.top - 26)) + 'px';
-        box.style.display = 'flex';
-        txt.dispatchEvent(new Event('input'));
-        setTimeout(() => { txt.focus(); txt.select(); }, 10);
-    }
-
-    function editExistingText(t) {
-        const list = getTexts();
-        const idx = list.indexOf(t);
-        if (idx > -1) list.splice(idx, 1);
-        renderTextsLayer();
-
-        const r = board.getBoundingClientRect();
-        const screenX = r.left + t.x * (r.width / VW()) - 6;
-        const screenY = r.top + t.y * (r.height / VH()) + 22;
-        openBox(screenX, screenY, t.val, t.fontSize, t.color);
-    }
-
-    function saveBoxText() {
-        if (box.style.display !== 'flex') return;
-        const val = txt.value.trim();
-        const inRect = txt.getBoundingClientRect();
-        const bRect = board.getBoundingClientRect();
-
-        box.style.display = 'none';
-        txt.value = '';
-
-        if (val) {
-            const vx = (inRect.left - bRect.left + 8) * (VW() / bRect.width);
-            const vy = (inRect.top - bRect.top + 4) * (VH() / bRect.height);
-            getTexts().push({
-                val,
-                x: vx,
-                y: vy,
-                fontSize: parseInt(txt.dataset.fontSize, 10) || 28,
-                color: txt.dataset.color || '#000000'
-            });
-        }
-        renderTextsLayer();
-    }
-
-    okBtn.addEventListener('click', (e) => { e.stopPropagation(); saveBoxText(); });
-    txt.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); saveBoxText(); }
-        if (e.key === 'Escape') { e.preventDefault(); box.style.display = 'none'; txt.value = ''; renderTextsLayer(); }
-    });
-
-    // Mutarea casetei de mânerul ✥ Mută
-    dragHandle.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); e.stopPropagation();
-        dragBox = true;
-        offX = e.clientX - box.offsetLeft;
-        offY = e.clientY - box.offsetTop;
-    });
-
-    // Interacțiunea pe tablă când modul 🔤 Text este activ
-    document.addEventListener('pointerdown', (e) => {
-        if (!textMode) return;
-        if (box.contains(e.target) || !container.contains(e.target)) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        const pt = toVirtual(e.clientX, e.clientY);
-        startDownX = pt.x;
-        startDownY = pt.y;
-        didMoveText = false;
-
-        if (box.style.display === 'flex') {
-            saveBoxText();
-            const hit = hitTestText(pt.x, pt.y);
-            if (hit) editExistingText(hit);
-            return;
-        }
-
-        const hit = hitTestText(pt.x, pt.y);
-        if (hit) {
-            draggedText = hit;
-            offX = pt.x - hit.x;
-            offY = pt.y - hit.y;
-            board.style.cursor = 'grabbing';
-        }
-    }, true);
-
-    window.addEventListener('pointermove', (e) => {
-        if (dragBox) {
-            box.style.left = Math.max(0, Math.min(container.clientWidth - box.offsetWidth, e.clientX - offX)) + 'px';
-            box.style.top = Math.max(0, Math.min(container.clientHeight - box.offsetHeight, e.clientY - offY)) + 'px';
-            return;
-        }
-        if (!textMode) return;
-
-        const pt = toVirtual(e.clientX, e.clientY);
-        if (draggedText) {
-            if (Math.hypot(pt.x - startDownX, pt.y - startDownY) > 4) didMoveText = true;
-            draggedText.x = pt.x - offX;
-            draggedText.y = pt.y - offY;
-            renderTextsLayer();
-        } else if (container.contains(e.target)) {
+function openBox(clientX, clientY, val = '', customSize = null, customCol = null) {
+const r = board.getBoundingClientRect();
+if (customSize) currentVirtualSize = customSize;
+if (customCol) {
+currentTextColor = customCol;
+box.querySelectorAll('.ft-color').forEach(d => d.classList.toggle('active', d.dataset.col === customCol));
+}
+txt.value = val;
+box.style.left = Math.max(4, Math.min(r.width - 180, clientX - r.left)) + 'px';
+box.style.top = Math.max(4, Math.min(r.height - 80, clientY - r.top - 30)) + 'px';
+box.style.display = 'flex';
+syncTextareaAppearance();
+setTimeout(() => { txt.focus(); txt.select(); }, 10);
+}
+function editExistingText(t) {
+const list = getTexts();
+const idx = list.indexOf(t);
+if (idx > -1) list.splice(idx, 1);
+renderTextsLayer();
+const r = board.getBoundingClientRect();
+openBox(r.left + t.x * (r.width / VW()) - 6, r.top + t.y * (r.height / VH()) + 26, t.val, t.fontSize, t.color);
+}
+function saveBoxText() {
+if (box.style.display !== 'flex') return;
+const val = txt.value.replace(/\s+$/, '');
+const inRect = txt.getBoundingClientRect();
+const bRect = board.getBoundingClientRect();
+box.style.display = 'none';
+txt.value = '';
+if (val.trim()) {
+const vx = (inRect.left - bRect.left + 8) * (VW() / bRect.width);
+const vy = (inRect.top - bRect.top + 5) * (VH() / bRect.height);
+getTexts().push({
+val,
+x: vx,
+y: vy,
+fontSize: currentVirtualSize,
+color: currentTextColor
+});
+}
+renderTextsLayer();
+}
+okBtn.addEventListener('click', (e) => { e.stopPropagation(); saveBoxText(); });
+txt.addEventListener('keydown', (e) => {
+e.stopPropagation();
+// Enter simplu = rând nou (multiline), Ctrl+Enter = Salvează pe tablă!
+if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+e.preventDefault();
+saveBoxText();
+} else if (e.key === 'Escape') {
+e.preventDefault();
+box.style.display = 'none';
+txt.value = '';
+renderTextsLayer();
+}
+});
+dragHandle.addEventListener('pointerdown', (e) => {
+e.preventDefault(); e.stopPropagation();
+dragBox = true;
+offX = e.clientX - box.offsetLeft;
+offY = e.clientY - box.offsetTop;
+});
+document.addEventListener('pointerdown', (e) => {
+if (!textMode) return;
+if (box.contains(e.target) || !container.contains(e.target)) return;
+e.preventDefault();
+e.stopImmediatePropagation();
+const pt = toVirtual(e.clientX, e.clientY);
+startDownX = pt.x;
+startDownY = pt.y;
+didMoveText = false;
+if (box.style.display === 'flex') {
+saveBoxText();
+const hit = hitTestText(pt.x, pt.y);
+if (hit) editExistingText(hit);
+return;
+}
+const hit = hitTestText(pt.x, pt.y);
+if (hit) {
+draggedText = hit;
+offX = pt.x - hit.x;
+offY = pt.y - hit.y;
+board.style.cursor = 'grabbing';
+}
+}, true);
+window.addEventListener('pointermove', (e) => {
+if (dragBox) {
+box.style.left = Math.max(0, Math.min(container.clientWidth - box.offsetWidth, e.clientX - offX)) + 'px';
+box.style.top = Math.max(0, Math.min(container.clientHeight - box.offsetHeight, e.clientY - offY)) + 'px';
+return;
+}
+if (!textMode) return;
+const pt = toVirtual(e.clientX, e.clientY);
+if (draggedText) {
+if (Math.hypot(pt.x - startDownX, pt.y - startDownY) > 4) didMoveText = true;
+draggedText.x = pt.x - offX;
+draggedText.y = pt.y - offY;
+renderTextsLayer();
+} else if (container.contains(e.target)) {
 board.style.cursor = hitTestText(pt.x, pt.y) ? 'grab' : 'text';
 }
 }, true);
@@ -5964,7 +6020,6 @@ if (!box.contains(e.target) && container.contains(e.target) && box.style.display
 openBox(e.clientX, e.clientY, '');
 }
 }, true);
-// Re-desenăm textele slide-ului când schimbi slide-ul
 if (typeof window.switchSlide === 'function' && !window.switchSlide._textWrapped) {
 const origSwitch = window.switchSlide;
 window.switchSlide = function() {
@@ -5975,6 +6030,9 @@ setTimeout(renderTextsLayer, 40);
 window.switchSlide._textWrapped = true;
 }
 })();
+
+
+
 
 
 
