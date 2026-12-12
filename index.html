@@ -3128,11 +3128,11 @@ function initPeer(forceNewId = false) {
         }
     });
 
-const connectTimeout = setTimeout(() => {
-        if (peer && !peer.open) {
+    const connectTimeout = setTimeout(() => {
+        if (peer && !peer.open && !peer.destroyed) {
             initPeer(false);
         }
-    }, 6000);
+    }, 10000);
 
     peer.on('open', (id) => {
         clearTimeout(connectTimeout);
@@ -3210,38 +3210,40 @@ const connectTimeout = setTimeout(() => {
             });
             c.on('data', (data) => {
                 if (data && data.type === 'join_rejected') {
-    showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
-    return;
-}
+                    showAccessBlockedScreen('Acces respins', 'Administratorul a respins cererea ta de intrare în această sesiune.');
+                    return;
+                }
 
-if (data.type === 'peer_chat_perm') {
-    allowPeerChat = !!data.allowed;
-    return;
-}
+                if (data.type === 'peer_chat_perm') {
+                    allowPeerChat = !!data.allowed;
+                    return;
+                }
 
-if (data && data.type === 'kick_guest') {
-    showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
-    return;
-}
+                if (data && data.type === 'kick_guest') {
+                    showAccessBlockedScreen('Sesiune încheiată', 'Administratorul a încheiat participarea ta în această sesiune.');
+                    return;
+                }
 
-                if (data.type === 'join_approved') {
-    const overlay = document.getElementById('waiting-room-overlay');
-    if (overlay) {
-        overlay.dataset.approved = '1';
-        overlay.style.display = 'none';
-    }
-    return;
-}
+                if (data && data.type === 'join_approved') {
+                    const overlay = document.getElementById('waiting-room-overlay');
+                    if (overlay) {
+                        overlay.dataset.approved = '1';
+                        overlay.style.display = 'none';
+                    }
+                    return;
+                }
 
-if (data.type === 'hand_lowered') {
-    isHandRaised = false;
-    const btn = document.getElementById('btn-raise-hand');
-    if (btn) {
-        btn.innerText = '✋ Ridică mâna';
-        btn.style.background = '#f59e0b';
-    }
-    return;
-}
+
+
+                if (data.type === 'hand_lowered') {
+                    isHandRaised = false;
+                    const btn = document.getElementById('btn-raise-hand');
+                    if (btn) {
+                        btn.innerText = '✋ Ridică mâna';
+                        btn.style.background = '#f59e0b';
+                    }
+                    return;
+                }
 
 
 
@@ -3270,145 +3272,139 @@ if (data.type === 'hand_lowered') {
                     clearScreenAnnotations(false); 
                     return; 
                 } 
-if (data.type === 'screen_state') {
-    screenBox.style.display = data.active ? 'flex' : 'none';
-    document.body.classList.toggle('split-screen-active', !!data.active);
-    fitBoardToScreen();
-    return;
-}
-
-if (data.type === 'mic_perm') {
-    canGuestSpeak = !!data.canSpeak;
-    isMicOn = !!data.canSpeak;
-    if (localStream) {
-        localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
-    }
-    updateMediaButtons();
-    return;
-}
-if (data.type === 'cam_perm') {
-    canGuestCam = !!data.canCam;
-    isCamOn = !!data.canCam;
-    if (isCamOn) {
-        if (!localStream || localStream.getVideoTracks().length === 0) {
-            toggleCam(); // Pornește automat camera dacă nu fusese inițializată
-        } else {
-            localStream.getVideoTracks().forEach(t => { t.enabled = true; });
-        }
-    } else if (localStream) {
-        localStream.getVideoTracks().forEach(t => { t.enabled = false; });
-    }
-    updateMediaButtons();
-    return;
-}
-
-
-
-
-
-
-
-
-if (data.type === 'raise_hand') {
-    if (data.raised) {
-        raisedHands.add(c.peer);
-        if (typeof playNotificationSound === 'function') playNotificationSound();
-    } else {
-        raisedHands.delete(c.peer);
-    }
-    renderGuestsControlUI();
-    if (typeof broadcastRosterStatus === 'function') broadcastRosterStatus();
-    return;
-}
-
-if (data.type === 'chat') {
-    if (isAdmin) {
-        if (data.target === 'all') {
-            pushMessageToThread('all', data.sender, data.text, false, true);
-            broadcastExcept(c.peer, data);
-        } else if (String(data.target).startsWith('dm:')) {
-            if (!allowPeerChat) return;
-            // Mesaj privat între doi elevi -> Adminul îl redirecționează destinatarului
-            const recipientName = String(data.target).slice(3).trim();
-            connections.forEach((destConn, destId) => {
-                const destName = (guestNames.get(destId) || '').trim();
-                if (destConn && destConn.open && destName === recipientName) {
-                    try {
-                        destConn.send({
-                            type: 'chat',
-                            target: 'dm:' + data.sender, // La destinatar se deschide thread-ul cu expeditorul
-                            sender: data.sender,
-                            text: data.text
-                        });
-                    } catch (e) {}
+                if (data.type === 'screen_state') {
+                    screenBox.style.display = data.active ? 'flex' : 'none';
+                    document.body.classList.toggle('split-screen-active', !!data.active);
+                    fitBoardToScreen();
+                    return;
                 }
-            });
-        } else {
-            // Mesaj privat adresat direct Adminului
-            pushMessageToThread(c.peer, data.sender, data.text, true, true);
-        }
-    } else {
-        // La elev: # Grup, mesaj de la Admin, sau mesaj de la un coleg (dm:NumeColeg)
-        if (data.target === 'all') {
-            pushMessageToThread('all', data.sender, data.text, false, true);
-        } else if (String(data.target).startsWith('dm:')) {
-            pushMessageToThread(data.target, data.sender, data.text, true, true);
-        } else {
-            pushMessageToThread('admin', data.sender, data.text, true, true);
-        }
-    }
-    return;
-}
+
+                if (data.type === 'mic_perm') {
+                    canGuestSpeak = !!data.canSpeak;
+                    isMicOn = !!data.canSpeak;
+                    if (localStream) {
+                        localStream.getAudioTracks().forEach(t => { t.enabled = isMicOn; });
+                    }
+                    updateMediaButtons();
+                    return;
+                }
+                if (data.type === 'cam_perm') {
+                    canGuestCam = !!data.canCam;
+                    isCamOn = !!data.canCam;
+                    if (isCamOn) {
+                        if (!localStream || localStream.getVideoTracks().length === 0) {
+                            toggleCam(); // Pornește automat camera dacă nu fusese inițializată
+                        } else {
+                            localStream.getVideoTracks().forEach(t => { t.enabled = true; });
+                        }
+                    } else if (localStream) {
+                        localStream.getVideoTracks().forEach(t => { t.enabled = false; });
+                    }
+                    updateMediaButtons();
+                    return;
+                }
+
+
+                if (data.type === 'raise_hand') {
+                    if (data.raised) {
+                        raisedHands.add(c.peer);
+                        if (typeof playNotificationSound === 'function') playNotificationSound();
+                        } else {
+                            raisedHands.delete(c.peer);
+                        }
+                    renderGuestsControlUI();
+                    if (typeof broadcastRosterStatus === 'function') broadcastRosterStatus();
+                    return;
+                }
+
+                if (data.type === 'chat') {
+                    if (isAdmin) {
+                        if (data.target === 'all') {
+                            pushMessageToThread('all', data.sender, data.text, false, true);
+                            broadcastExcept(c.peer, data);
+                        } else if (String(data.target).startsWith('dm:')) {
+                            if (!allowPeerChat) return;
+                                // Mesaj privat între doi elevi -> Adminul îl redirecționează destinatarului
+                                const recipientName = String(data.target).slice(3).trim();
+                                connections.forEach((destConn, destId) => {
+                                const destName = (guestNames.get(destId) || '').trim();
+                                if (destConn && destConn.open && destName === recipientName) {
+                                    try {
+                                        destConn.send({
+                                        type: 'chat',
+                                        target: 'dm:' + data.sender, // La destinatar se deschide thread-ul cu expeditorul
+                                        sender: data.sender,
+                                        text: data.text
+                                    });
+                                    } catch (e) {}
+                                }
+                            });
+                } else {
+                        // Mesaj privat adresat direct Adminului
+                        pushMessageToThread(c.peer, data.sender, data.text, true, true);
+                }
+                } else {
+                    // La elev: # Grup, mesaj de la Admin, sau mesaj de la un coleg (dm:NumeColeg)
+                    if (data.target === 'all') {
+                        pushMessageToThread('all', data.sender, data.text, false, true);
+                    } else if (String(data.target).startsWith('dm:')) {
+                        pushMessageToThread(data.target, data.sender, data.text, true, true);
+                    } else {
+                        pushMessageToThread('admin', data.sender, data.text, true, true);
+                    }
+                }
+                return;
+            }
 
 
 
-if (data.type === 'chat_typing') {
-    showSlackUserTyping(c.peer, data.target || 'all');
-    if (isAdmin && data.target === 'all' && typeof broadcastExcept === 'function') {
-        broadcastExcept(c.peer, { type: 'chat_typing', target: 'all', senderId: c.peer });
-    }
-    return;
-}
+            if (data.type === 'chat_typing') {
+                showSlackUserTyping(c.peer, data.target || 'all');
+                if (isAdmin && data.target === 'all' && typeof broadcastExcept === 'function') {
+                    broadcastExcept(c.peer, { type: 'chat_typing', target: 'all', senderId: c.peer });
+                }
+                return;
+            }
 
 
                 
-if (isAdmin) {
-if (c.peer !== activeDrawerId) return;
-broadcastExcept(c.peer, data);
-}
-if (data.type === 'draw') {
-drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
-} else if (data.type === 'shape') {
-drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
-} else if (data.type === 'push_history') { pushHistoryState(); }
-else if (data.type === 'undo') { undoAction(false); }
-else if (data.type === 'redo') { redoAction(false); }
-else if (data.type === 'new_slide') {
-saveCurrentCanvasToSlide();
-slides.push(makeSlide());
-switchSlide(slides.length - 1, false);
-} else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
-else if (data.type === 'sync_all_slides') {
-slides = data.slides;
-currentSlideIndex = data.currentIndex;
-const target = slides.at(currentSlideIndex);
-setBackgroundImage(target.bgSrc, false);
-restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
-} else if (data.type === 'sync_canvas') {
-restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
-} else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
-else if (data.type === 'clear_all') { clearAllSlides(false); }
-else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
-else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
-});
-c.on('close', () => {
-connections.delete(c.peer);
-remoteStreams.delete(c.peer);
-guestNames.delete(c.peer);
-if (activeDrawerId === c.peer) activeDrawerId = null;
-updateConnectionStatusUI();
-});
-}
+            if (isAdmin) {
+                if (c.peer !== activeDrawerId) return;
+                broadcastExcept(c.peer, data);
+            }
+            if (data.type === 'draw') {
+                drawLine(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false, data.erase);
+            } else if (data.type === 'shape') {
+                drawShape(data.shape, data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+            } else if (data.type === 'push_history') { pushHistoryState(); }
+            else if (data.type === 'undo') { undoAction(false); }
+            else if (data.type === 'redo') { redoAction(false); }
+            else if (data.type === 'new_slide') {
+                saveCurrentCanvasToSlide();
+                slides.push(makeSlide());
+                switchSlide(slides.length - 1, false);
+            } else if (data.type === 'switch_slide') { switchSlide(data.index, false); }
+            else if (data.type === 'sync_all_slides') {
+                slides = data.slides;
+                currentSlideIndex = data.currentIndex;
+                const target = slides.at(currentSlideIndex);
+                setBackgroundImage(target.bgSrc, false);
+                restoreCanvasFromDataUrl(target.drawing, () => renderSlidesUI());
+            } else if (data.type === 'sync_canvas') {
+                restoreCanvasFromDataUrl(data.img, saveCurrentCanvasToSlide);
+            } else if (data.type === 'clear_slide') { clearCurrentSlide(false); }
+            else if (data.type === 'clear_all') { clearAllSlides(false); }
+            else if (data.type === 'image') { setBackgroundImage(data.src, false); saveCurrentCanvasToSlide(); }
+            else if (data.type === 'paper_type') { setPaperType(data.paper, false); }
+        });
+        c.on('close', () => {
+        connections.delete(c.peer);
+        remoteStreams.delete(c.peer);
+        guestNames.delete(c.peer);
+        if (activeDrawerId === c.peer) activeDrawerId = null;
+            updateConnectionStatusUI();
+        });
+    }
 function setupCallEvents(call) {
 call.on('stream', (stream) => {
 remoteStreams.set(call.peer, stream);
@@ -3418,8 +3414,42 @@ call.on('close', () => {
 remoteStreams.delete(call.peer);
 updateVideoLayout();
 });
+
+            // 2. La deschiderea canalului trimitem salutul fără să înghețăm conexiunea cu prompt()
+            c.on('open', () => {
+                connections.set(c.peer, c);
+                updateConnectionStatusUI();
+
+                if (isAdmin) {
+                    saveCurrentCanvasToSlide();
+                    const host = document.getElementById('host-name').value.trim() || 'Admin';
+                    c.send({ type: 'hello', name: host });
+                    c.send({ type: 'permission', canDraw: (c.peer === activeDrawerId), activeId: activeDrawerId });
+                    c.send({ type: 'mic_perm', canSpeak: allowedSpeakers.has(c.peer) });
+                    c.send({ type: 'cam_perm', canCam: allowedCameras.has(c.peer) });
+                    c.send({ type: 'peer_chat_perm', allowed: allowPeerChat });
+                    c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
+                } else {
+                    const savedName = localStorage.getItem('myGuestName') || 'Invitat';
+                    c.send({ type: 'hello', name: savedName });
+
+                    setTimeout(() => {
+                        const guestName = prompt("Introdu numele tău pentru sesiune:", savedName) || savedName;
+                        localStorage.setItem('myGuestName', guestName);
+                        localStorage.setItem('tabla_user_name', guestName);
+                        const roleBadge = document.getElementById('role-badge');
+                        if (roleBadge) roleBadge.innerText = '👤 ' + guestName;
+                        if (c.open) {
+                            c.send({ type: 'hello', name: guestName });
+                        }
+                    }, 150);
+                }
+            });
+
+
+
 }
-function endCall() {
+            function endCall() {
 connections.forEach(c => c.close());
 connections.clear();
 remoteStreams.clear();
