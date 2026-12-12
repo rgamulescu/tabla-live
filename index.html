@@ -2995,14 +2995,17 @@ function spawnDummyGuests() {
 
         function initPeer() {
             peer = new Peer();
-            peer.on('open', (id) => {
-                document.getElementById('my-id').innerText = id;
+                        peer.on('open', (id) => {
+                window.currentRoomId = id;
+                const myIdEl = document.getElementById('my-id');
+                if (myIdEl) myIdEl.textContent = id;
                 document.getElementById('status').innerText = "Gata de invitație";
                 if (roomToJoin && roomToJoin !== id) {
                     document.getElementById('status').innerText = "Se conectează...";
                     setTimeout(() => connectToId(roomToJoin), 800);
                 }
             });
+
             peer.on('disconnected', () => {
                 document.getElementById('status').innerText = "Se reconectează...";
                 setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
@@ -3434,25 +3437,19 @@ updateConnectionStatusUI();
   
 
 
-        function getInviteUrl() {
-    const el = document.getElementById('my-id');
-    const domId = (el?.dataset?.id || el?.getAttribute('data-peer-id') || el?.innerText || '').trim();
-    
-    const myId = (typeof peer !== 'undefined' && peer && peer.id) ? peer.id
-               : (typeof myPeer !== 'undefined' && myPeer && myPeer.id) ? myPeer.id
-               : (typeof hostPeer !== 'undefined' && hostPeer && hostPeer.id) ? hostPeer.id
-               : (typeof myPeerId !== 'undefined' && myPeerId) ? myPeerId
-               : (typeof localPeerId !== 'undefined' && localPeerId) ? localPeerId
-               : domId;
+function getInviteUrl() {
+    const domId = (document.getElementById('my-id')?.textContent || '').trim();
+    const myId = window.currentRoomId || (typeof peer !== 'undefined' && peer && peer.id ? peer.id : domId);
 
     if (!myId || myId.includes('pregătește') || myId.includes('...')) {
-        alert('Sesiunea încă se conectează la server. Așteaptă 2 secunde să apară ID-ul și încearcă din nou!');
+        alert('Sesiunea încă se conectează la server. Așteaptă 2 secunde să apară "Gata de invitație" și încearcă din nou!');
         return '';
     }
 
     const base = window.location.href.split('?')[0];
     return base + '?join=' + encodeURIComponent(myId);
 }
+
 
 
 function copyInviteLink() {
