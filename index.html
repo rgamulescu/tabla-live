@@ -3207,16 +3207,23 @@ function initPeer(forceNewId = false) {
                     c.send({ type: 'peer_chat_perm', allowed: allowPeerChat });
 
                     c.send({ type: 'sync_all_slides', slides: slides, currentIndex: currentSlideIndex });
-                } else {
-                    const guestName = prompt("Introdu numele tău pentru sesiune:", "Invitat") || "Invitat";
-                    localStorage.setItem('myGuestName', guestName);
-                    localStorage.setItem('tabla_user_name', guestName);
+                 } else {
+                    const gName = localStorage.getItem('myGuestName') || 'Invitat';
                     const roleBadge = document.getElementById('role-badge');
-                    if (roleBadge) roleBadge.innerText = '👤 ' + guestName;
-
-
-                    c.send({ type: 'hello', name: localStorage.getItem('myGuestName') || 'Invitat' });
+                    if (roleBadge) roleBadge.innerText = '👤 ' + gName;
+                    
+                    c.send({ type: 'hello', name: gName });
+                    c.send({ type: 'join_request', name: gName });
+                    
+                    setTimeout(() => {
+                        if (c.open) {
+                            c.send({ type: 'hello', name: gName });
+                            c.send({ type: 'join_request', name: gName });
+                        }
+                    }, 600);
                 }
+
+
             });
             c.on('data', (data) => {
                 if (data && data.type === 'join_rejected') {
