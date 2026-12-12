@@ -2374,14 +2374,22 @@ body.guest-mode #live-session-rocker {
                     dotsBtn.className = 'slide-dots-btn';
                     dotsBtn.innerText = '⋮';
                     dotsBtn.title = 'Opțiuni slide (Duplică / Mută / Șterge)';
-                     dotsBtn.onclick = (e) => {
+                    dotsBtn.onclick = (e) => {
                         e.stopPropagation();
+                        // 1. Citim coordonatele cât timp butonul încă există pe ecran!
+                        const r = dotsBtn.getBoundingClientRect();
+                        const menuX = r.right + 4;
+                        const menuY = r.top;
+
+                        // 2. Comutăm pe slide-ul respectiv (care re-randează lista)
                         if (currentSlideIndex !== idx && typeof switchSlide === 'function') {
                             switchSlide(idx, false);
                         }
-                        const r = dotsBtn.getBoundingClientRect();
-                        openSlideContextMenu(r.right + 4, r.top, idx);
+
+                        // 3. Deschidem meniul exact la coordonatele salvate
+                        openSlideContextMenu(menuX, menuY, idx);
                     };
+
 
                     item.appendChild(dotsBtn);
                 }
