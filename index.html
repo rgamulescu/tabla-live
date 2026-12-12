@@ -2841,7 +2841,7 @@ function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
   const _isGuestInit = new URLSearchParams(window.location.search).has('join');
 var peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGuestInit;
 
-        const connections = new Map();
+        var connections = new Map();
         const remoteStreams = new Map();
         const guestNames = new Map();
         let activeDrawerId = null;
