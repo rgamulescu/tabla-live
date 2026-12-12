@@ -2227,7 +2227,7 @@ body.guest-mode #live-session-rocker {
             }
 
             currentSlideIndex = Math.max(0, slides.indexOf(activeSlideObj));
-            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, true);
+            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, false);
             syncSlidesAfterStructureChange();
         }
 
@@ -2250,7 +2250,7 @@ body.guest-mode #live-session-rocker {
             }
 
             currentSlideIndex = idx + 1;
-            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, true);
+            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, false);
             syncSlidesAfterStructureChange();
         }
 
@@ -2270,7 +2270,7 @@ body.guest-mode #live-session-rocker {
                 currentSlideIndex--;
             }
 
-            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, true);
+            if (typeof switchSlide === 'function') switchSlide(currentSlideIndex, false);
             syncSlidesAfterStructureChange();
         }
 
