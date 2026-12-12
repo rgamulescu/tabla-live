@@ -3144,10 +3144,19 @@ function initPeer(forceNewId = false) {
             statusEl.innerText = "Gata de invitație";
         }
 
-        if (roomToJoin && roomToJoin !== id) {
+         if (roomToJoin && roomToJoin !== id) {
             if (statusEl) statusEl.innerText = "Se conectează...";
-            setTimeout(() => connectToId(roomToJoin), 500);
+            setTimeout(() => {
+                const savedName = localStorage.getItem('myGuestName') || 'Invitat';
+                const guestName = prompt("Introdu numele tău pentru sesiune:", savedName) || savedName;
+                localStorage.setItem('myGuestName', guestName);
+                localStorage.setItem('tabla_user_name', guestName);
+                const roleBadge = document.getElementById('role-badge');
+                if (roleBadge) roleBadge.innerText = '👤 ' + guestName;
+                connectToId(roomToJoin);
+            }, 300);
         }
+
     });
 
     peer.on('disconnected', () => {
@@ -3205,7 +3214,7 @@ function initPeer(forceNewId = false) {
                     if (roleBadge) roleBadge.innerText = '👤 ' + guestName;
 
 
-                    c.send({ type: 'hello', name: guestName });
+                    c.send({ type: 'hello', name: localStorage.getItem('myGuestName') || 'Invitat' });
                 }
             });
             c.on('data', (data) => {
