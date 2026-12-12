@@ -1481,6 +1481,16 @@ body.guest-session #btn-raise-hand {
 }
 
 
+/* Aliniere curată la stânga pentru toate opțiunile din meniurile dropdown */
+.drop-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    gap: 10px !important;
+    width: 100% !important;
+}
+
 
 
 
@@ -1531,7 +1541,7 @@ body.guest-session #btn-raise-hand {
             <div class="dropdown-content">
                 <button class="drop-item admin-only" onclick="createNewSlide(); closeMenus()">➕ Slide nou</button>
                 <button class="drop-item admin-only" onclick="document.getElementById('img-upload').click(); closeMenus()">🖼️ Încarcă imagine pe tablă</button>
-                <button id="btn-open-pdf" onclick="document.getElementById('pdf-doc-input').click(); if(typeof closeMenus==='function') closeMenus();">📂 Deschide Fișier (PDF / Document)</button>
+                <button id="btn-open-pdf" class="drop-item admin-only" onclick="document.getElementById('pdf-doc-input').click(); closeMenus()">📂 Deschide Fișier (PDF / Document)</button>
 
                 <div class="drop-sep"></div>
                 <button class="drop-item" onclick="saveCurrentSlidePNG(); closeMenus()">💾 Salvează PNG (Slide curent)</button>
