@@ -5119,16 +5119,38 @@ function autoSaveSessionBackup(reason = 'manual') {
     document.getElementById('acc-' + peerId).onclick = () => {
         approvedGuests.add(peerId);
         card.remove();
+
+        const sendApprovalNow = () => {
+            const payload = { type: 'join_approved' };
+            // 1. Trimitem direct pe conexiunea care a făcut cererea (senderConn)
+            if (typeof senderConn !== 'undefined' && senderConn && senderConn.open) {
+                try { senderConn.send(payload); } catch (e) {}
+            }
+            // 2. Trimitem și din Map-ul `connections`
+            if (typeof connections !== 'undefined' && connections && connections.has(peerId)) {
+                const c = connections.get(peerId);
+                if (c && c.open) {
+                    try { c.send(payload); } catch (e) {}
+                }
+            }
+            // 3. Și prin getAllDataConnections() dacă există
+            if (typeof getAllDataConnections === 'function') {
+                getAllDataConnections().forEach(dc => {
+                    if (dc && dc.open && dc.peer === peerId) {
+                        try { dc.send(payload); } catch (e) {}
+                    }
+                });
+            }
+        };
+
+        sendApprovalNow();
         let tries = 0;
         const sendConfirm = setInterval(() => {
-            getAllDataConnections().forEach(dc => {
-                if (dc.open && dc.peer === peerId) {
-                    try { dc.send({ type: 'join_approved' }); } catch (e) {}
-                }
-            });
-            if (++tries >= 8) clearInterval(sendConfirm);
-        }, 350);
+            sendApprovalNow();
+            if (++tries >= 6) clearInterval(sendConfirm);
+        }, 300);
     };
+
 
    document.getElementById('rej-' + peerId).onclick = () => {
     approvedGuests.add(peerId);
