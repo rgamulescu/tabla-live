@@ -1481,15 +1481,27 @@ body.guest-session #btn-raise-hand {
 }
 
 
-/* Aliniere curată la stânga pentru toate opțiunile din meniurile dropdown */
+/* Forțează alinierea la stânga în toate meniurile dropdown */
+.dropdown-content,
+.dropdown-menu,
+[id*="dropdown"] {
+    align-items: stretch !important;
+    text-align: left !important;
+}
+
+button.drop-item,
 .drop-item {
     display: flex !important;
+    flex-direction: row !important;
     align-items: center !important;
     justify-content: flex-start !important;
     text-align: left !important;
-    gap: 10px !important;
     width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 8px 14px !important;
+    gap: 10px !important;
 }
+
 
 
 
