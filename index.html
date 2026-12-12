@@ -2651,6 +2651,19 @@ let peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGues
 
     document.getElementById('local-video').srcObject = localStream;
     updateMediaButtons();
+
+    // Trimitem fluxul video/audio către toți participanții deja conectați
+    if (typeof peer !== 'undefined' && peer && typeof connections !== 'undefined') {
+        connections.forEach((conn, peerId) => {
+            if (peerId && typeof setupCallEvents === 'function') {
+                try {
+                    const call = peer.call(peerId, localStream);
+                    if (call) setupCallEvents(call);
+                } catch (e) {}
+            }
+        });
+    }
+
     return true;
 }
 
@@ -5181,6 +5194,13 @@ function showAdmitRequestToast(peerId, guestName, connection) {
         };
 
         sendApprovalNow();
+                if (typeof localStream !== 'undefined' && localStream && typeof peer !== 'undefined' && peer) {
+            try {
+                const call = peer.call(peerId, localStream);
+                if (call && typeof setupCallEvents === 'function') setupCallEvents(call);
+            } catch (e) {}
+        }
+
         let tries = 0;
         const sendConfirm = setInterval(() => {
             sendApprovalNow();
