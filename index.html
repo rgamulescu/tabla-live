@@ -4774,7 +4774,7 @@ function autoSaveSessionBackup(reason = 'manual') {
 
  
 
-        rocker.addEventListener('click', (e) => {
+    rocker.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
 
@@ -4784,7 +4784,6 @@ function autoSaveSessionBackup(reason = 'manual') {
         // 1. Click pe OFF -> ieși din sesiunea live, salvezi și continui offline
         if (clickedOff) {
             if (!window._isLiveSessionOn) return;
-            if (!confirm('Treci în modul OFFLINE (OFF)?\n\nSlide-urile sunt salvate, elevii se deconectează, iar tu poți lucra în continuare pe tabla curentă.')) return;
 
             saveCurrentSessionSilently();
 
@@ -4804,16 +4803,13 @@ function autoSaveSessionBackup(reason = 'manual') {
             return;
         }
 
-        // 2. Click pe ON -> funcționează doar când statusul este "Gata de invitație"
+        // 2. Click pe ON -> pornește imediat Sesiunea Live Nouă
         if (clickedOn) {
             if (window._isLiveSessionOn) return;
 
             if (!isServerReadyForLive()) {
-                alert('Conexiunea la server încă nu este pregătită ("Se pregătește..."). Așteaptă să apară "Gata de invitație".');
                 return;
             }
-
-            if (!confirm('Pornești o SESIUNE LIVE NOUĂ (ON)?\n\nMunca ta offline este salvată, iar tabla se va curăța pentru noua sesiune.')) return;
 
             saveCurrentSessionSilently();
             resetBoardForNewLiveSession();
@@ -4822,6 +4818,8 @@ function autoSaveSessionBackup(reason = 'manual') {
             if (typeof initPeer === 'function') initPeer(true);
         }
     }, true);
+
+
 
  
 })();
