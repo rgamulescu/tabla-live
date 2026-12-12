@@ -6333,6 +6333,9 @@ window.switchSlide._textWrapped = true;
         } catch (err) {}
     }
 
+    // =========================================================================
+    // 1. SINCRONIZARE LIVE CĂTRE ELEVI PRIN `connections` (PeerJS)
+    // =========================================================================
     window.broadcastTextsToGuests = function() {
         const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
         const payload = {
@@ -6341,14 +6344,13 @@ window.switchSlide._textWrapped = true;
             texts: getTexts()
         };
 
-        if (typeof conn !== 'undefined' && conn) {
-            sendPayloadToChannel(conn, payload);
-        }
-        if (typeof guests !== 'undefined' && guests) {
-            const list = Array.isArray(guests) ? guests : Object.values(guests);
-            list.forEach(g => {
-                if (!g) return;
-                sendPayloadToChannel(g.conn || g.dc || g.channel || g, payload);
+        // Folosim exact Map/Set-ul tău `connections` din aplicație
+        if (typeof connections !== 'undefined' && connections) {
+            connections.forEach((val, key) => {
+                const ch = (val && typeof val.send === 'function') ? val : (key && typeof key.send === 'function' ? key : (val && val.conn));
+                if (ch && ch.open) {
+                    try { ch.send(payload); } catch (e) {}
+                }
             });
         }
     };
@@ -6371,26 +6373,21 @@ window.switchSlide._textWrapped = true;
 
         if (typeof c.on === 'function') {
             c.on('data', (d) => window.applyReceivedInteractiveTexts(d));
-        } else if (typeof c.addEventListener === 'function') {
-            c.addEventListener('message', (ev) => window.applyReceivedInteractiveTexts(ev.data));
         }
-
         if (typeof isAdmin === 'undefined' || isAdmin) {
-            setTimeout(() => window.broadcastTextsToGuests(), 600);
+            setTimeout(() => window.broadcastTextsToGuests(), 800);
         }
     }
 
     setInterval(() => {
-        if (typeof conn !== 'undefined' && conn) attachTextListenerToConn(conn);
-        if (typeof guests !== 'undefined' && guests) {
-            const list = Array.isArray(guests) ? guests : Object.values(guests);
-            list.forEach(g => {
-                if (g && typeof g === 'object') {
-                    attachTextListenerToConn(g.conn || g.dc || g.channel || g);
-                }
+        if (typeof connections !== 'undefined' && connections) {
+            connections.forEach((val, key) => {
+                const ch = (val && typeof val.on === 'function') ? val : (key && typeof key.on === 'function' ? key : (val && val.conn));
+                if (ch) attachTextListenerToConn(ch);
             });
         }
-    }, 1000);
+    }, 800);
+
 
 
     // =========================================================================
