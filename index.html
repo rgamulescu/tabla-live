@@ -3094,7 +3094,10 @@ function spawnDummyGuests() {
             } else {
                 statusEl.innerText = 'Gata de invitație';
                 statusEl.classList.remove('connected');
-                document.getElementById('hangup-btn')?.style.display = 'none';
+            const hangupBtn = document.getElementById('hangup-btn');
+                if (hangupBtn) {
+                hangupBtn.style.display = 'none'; // păstrează aici exact valoarea pe care o aveai după '=' (ex: 'inline-block' sau 'none')
+                }
             }
             renderGuestsControlUI();
             updateVideoLayout();
