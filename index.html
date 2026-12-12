@@ -2321,12 +2321,16 @@ body.guest-mode #live-session-rocker {
 
                 item.onclick = () => switchSlide(idx, true);
 
-                // Click dreapta -> Meniu PowerPoint
+                 // Click dreapta -> selectează slide-ul și deschide meniul PowerPoint
                 item.oncontextmenu = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (currentSlideIndex !== idx && typeof switchSlide === 'function') {
+                        switchSlide(idx, false);
+                    }
                     openSlideContextMenu(e.clientX, e.clientY, idx);
                 };
+
 
 
                 // Drag & Drop pentru reordonare
@@ -2370,11 +2374,15 @@ body.guest-mode #live-session-rocker {
                     dotsBtn.className = 'slide-dots-btn';
                     dotsBtn.innerText = '⋮';
                     dotsBtn.title = 'Opțiuni slide (Duplică / Mută / Șterge)';
-                    dotsBtn.onclick = (e) => {
+                     dotsBtn.onclick = (e) => {
                         e.stopPropagation();
+                        if (currentSlideIndex !== idx && typeof switchSlide === 'function') {
+                            switchSlide(idx, false);
+                        }
                         const r = dotsBtn.getBoundingClientRect();
                         openSlideContextMenu(r.right + 4, r.top, idx);
                     };
+
                     item.appendChild(dotsBtn);
                 }
 
