@@ -3963,23 +3963,32 @@ updateConnectionStatusUI();
             if (emit && !isAdmin) return;
             pushHistoryState();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (typeof window.clearCurrentSlideTexts === 'function') {
+        window.clearCurrentSlideTexts();
+    }
+
             setBackgroundImage('', false);
             saveCurrentCanvasToSlide();
             if (emit && conn && conn.open) conn.send({ type: 'clear_slide' });
         }
 
+
+
         function clearAllSlides(emit) {
-            if (emit) {
-                if (!isAdmin) return;
-                if (!confirm("Sigur vrei să ștergi TOATE slide-urile și să începi o tablă nouă?")) return;
-            }
-            slides = new Array(makeSlide());
-            currentSlideIndex = 0;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            setBackgroundImage('', false);
-            saveCurrentCanvasToSlide();
-            if (emit && conn && conn.open) conn.send({ type: 'clear_all' });
-        }
+    if (emit) {
+        if (!isAdmin) return;
+        if (!confirm("Sigur vrei să ștergi TOATE slide-urile și să începi o tablă nouă?")) return;
+    }
+    slides = new Array(makeSlide());
+    currentSlideIndex = 0;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setBackgroundImage('', false);
+    if (typeof window.clearAllSlidesTexts === 'function') {
+        window.clearAllSlidesTexts();
+    }
+    saveCurrentCanvasToSlide();
+    if (emit && conn && conn.open) conn.send({ type: 'clear_all' });
+}
 
 
 
@@ -7261,6 +7270,23 @@ window.switchSlide._textWrapped = true;
         renderTextsLayer();
         if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
     };
+
+
+        // Șterge toate textele din mini-editor de pe slide-ul curent
+    window.clearCurrentSlideTexts = function() {
+        const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+        slideTexts.set(idx, []);
+        renderTextsLayer();
+        if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+    };
+
+    // Șterge toate textele din mini-editor de pe TOATE slide-urile
+    window.clearAllSlidesTexts = function() {
+        slideTexts.clear();
+        renderTextsLayer();
+        if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+    };
+
 
 
 
