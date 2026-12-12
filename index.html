@@ -1505,6 +1505,46 @@ body.guest-session #btn-raise-hand {
 
 
 
+/* Întrerupător fizic OFF | ON pentru Sesiune Live */
+.live-rocker-switch {
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #ffffff;
+    cursor: pointer;
+    user-select: none;
+    height: 28px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    margin-right: 8px;
+}
+.live-rocker-side {
+    padding: 0 11px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #1e293b;
+    background: #ffffff;
+    transition: background 0.15s, color 0.15s;
+}
+.live-rocker-side.off-side {
+    border-right: 2px solid #0f172a;
+}
+/* Stare ON (Sesiune Live activă -> dreapta verde, stânga albă) */
+.live-rocker-switch.is-on .on-side {
+    background: #16a34a;
+    color: #ffffff;
+}
+/* Stare OFF (Tablă Offline -> stânga roșie, dreapta albă) */
+.live-rocker-switch.is-off .off-side {
+    background: #dc2626;
+    color: #ffffff;
+}
 
 
 
@@ -4595,55 +4635,140 @@ function autoSaveSessionBackup(reason = 'manual') {
 
 
 
-// Flux complet pentru butonul roșu "Închide Sesiunea"
-document.querySelectorAll('button').forEach(btn => {
-    if (btn.innerText.trim().startsWith('Închide')) {
-        btn.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
+/* ==========================================================================
+   ÎNTRERUPĂTOR SESIUNE LIVE (OFF = OFFLINE / ON = SESIUNE LIVE NOUĂ)
+   ========================================================================== */
+(function initLiveRockerSwitch() {
+    window._isLiveSessionOn = true;
 
-            // 1. Întrebăm utilizatorul dacă este sigur
-            const confirmClose = confirm(
-                'Ești sigur că vrei să închizi sesiunea curentă?\n\n' +
-                'Lecția va fi salvată automat în folderul Descărcări (Downloads) și se va deschide o sesiune nouă.'
-            );
-            if (!confirmClose) return;
+    const oldBtn = Array.from(document.querySelectorAll('#menubar button, header button, button')).find(b => {
+        const t = b.innerText.trim();
+        return t.startsWith('Închide') || t.includes('Pornește Sesiune');
+    });
+    if (!oldBtn) return;
 
-            // 2. Oprim auto-backup-ul de crash (închiderea este intenționată!)
-            window._intentionalSessionClose = true;
-            localStorage.removeItem('tabla_live_autobackup_v16');
-            localStorage.removeItem('tabla_last_autosave');
+    const rocker = document.createElement('div');
+    rocker.id = 'live-session-rocker';
+    rocker.className = 'live-rocker-switch is-on';
+    rocker.title = 'Comută între Sesiune Live (ON) și Lucru Offline (OFF)';
+    rocker.innerHTML = `
+        <div class="live-rocker-side off-side">OFF</div>
+        <div class="live-rocker-side on-side">ON</div>
+    `;
+    oldBtn.replaceWith(rocker);
 
-            // 3. Salvăm lecția .json și închidem conexiunile PeerJS
-            const savedFile = autoSaveSessionBackup('close_button');
+    function updateRockerUI(isOn) {
+        window._isLiveSessionOn = isOn;
+        const statusEl = document.getElementById('status');
+        if (isOn) {
+            rocker.classList.remove('is-off');
+            rocker.classList.add('is-on');
+            if (statusEl) {
+                statusEl.innerText = 'Sesiune Live (ON)';
+                statusEl.style.color = '#4ade80';
+            }
+        } else {
+            rocker.classList.remove('is-on');
+            rocker.classList.add('is-off');
+            if (statusEl) {
+                statusEl.innerText = 'Mod Offline (OFF)';
+                statusEl.style.color = '#f87171';
+            }
+        }
+    }
+
+    if (typeof window.updateConnectionStatusUI === 'function') {
+        const origStatus = window.updateConnectionStatusUI;
+        window.updateConnectionStatusUI = function() {
+            if (!window._isLiveSessionOn) {
+                updateRockerUI(false);
+                return;
+            }
+            origStatus.apply(this, arguments);
+            const statusEl = document.getElementById('status');
+            if (statusEl && (statusEl.innerText === 'Gata de invitație' || statusEl.innerText === '🟢 Sesiune Live')) {
+                statusEl.innerText = 'Sesiune Live (ON)';
+                statusEl.style.color = '#4ade80';
+            }
+        };
+    }
+
+    function saveCurrentSessionSilently() {
+        try {
+            if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+            const snapshot = {
+                version: 'v16.7',
+                savedAt: Date.now(),
+                currentSlideIndex: (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0,
+                slides: (typeof slides !== 'undefined') ? JSON.parse(JSON.stringify(slides)) : [],
+                interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
+                chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
+            };
+            localStorage.setItem('tabla_live_autobackup_v16', JSON.stringify(snapshot));
+        } catch (e) {}
+    }
+
+    function resetBoardForNewLiveSession() {
+        if (typeof slides !== 'undefined') {
+            slides.length = 0;
+            slides.push({ drawing: '', bgSrc: '' });
+        }
+        if (typeof currentSlideIndex !== 'undefined') currentSlideIndex = 0;
+        if (typeof canvas !== 'undefined' && canvas) {
+            const cCtx = canvas.getContext('2d');
+            cCtx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        if (typeof bgImage !== 'undefined' && bgImage) {
+            bgImage.src = '';
+            bgImage.style.display = 'none';
+        }
+        if (typeof window.restoreAllInteractiveTexts === 'function') {
+            window.restoreAllInteractiveTexts({});
+        }
+        if (typeof renderSlidesUI === 'function') renderSlidesUI();
+    }
+
+    rocker.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // 1. Ești pe ON -> apeși ca să treci pe OFF (ieși din Live, salvezi, continui offline)
+        if (window._isLiveSessionOn) {
+            if (!confirm('Treci în modul OFFLINE?\n\nSlide-urile sunt salvate, elevii se deconectează, iar tu poți lucra în continuare pe tabla curentă.')) return;
+
+            saveCurrentSessionSilently();
 
             if (typeof connections !== 'undefined' && connections) {
                 connections.forEach((val, key) => {
                     const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
-                    if (c && typeof c.close === 'function') {
-                        try { c.close(); } catch (err) {}
-                    }
+                    if (c && typeof c.close === 'function') { try { c.close(); } catch (err) {} }
                 });
                 if (typeof connections.clear === 'function') connections.clear();
             }
-
             if (typeof activeCalls !== 'undefined' && activeCalls) {
                 activeCalls.forEach(call => { try { call.close(); } catch (err) {} });
                 if (typeof activeCalls.clear === 'function') activeCalls.clear();
             }
+            if (typeof peer !== 'undefined' && peer && !peer.destroyed) {
+                try { peer.destroy(); } catch (err) {}
+            }
 
-            // 4. Confirmăm salvarea și pornim o sesiune nouă curată
-            setTimeout(() => {
-                alert(
-                    '✅ Sesiunea a fost închisă și salvată în folderul Descărcări (Downloads):\n' +
-                    (savedFile || 'Lectie_Tabla.json') + '\n\n' +
-                    'O sesiune nouă este acum pregătită.'
-                );
-                window.location.href = window.location.pathname;
-            }, 350);
-        }, true);
-    }
-});
+            updateRockerUI(false);
+        } 
+        // 2. Ești pe OFF -> apeși ca să treci pe ON (salvezi munca offline și pornești o Sesiune Live nouă)
+        else {
+            if (!confirm('Pornești o SESIUNE LIVE NOUĂ?\n\nMunca ta offline este salvată, iar tabla se va curăța pentru noua sesiune.')) return;
+
+            saveCurrentSessionSilently();
+            resetBoardForNewLiveSession();
+            updateRockerUI(true);
+
+            if (typeof initPeer === 'function') initPeer();
+        }
+    });
+})();
+
+
 
 
 
