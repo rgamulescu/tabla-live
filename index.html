@@ -5161,26 +5161,6 @@ function showAdmitRequestToast(peerId, guestName, connection) {
 
 
 
-   document.getElementById('rej-' + peerId).onclick = () => {
-    approvedGuests.add(peerId);
-    card.remove();
-    let tries = 0;
-    const sendReject = setInterval(() => {
-        getAllDataConnections().forEach(dc => {
-            if (dc.open && dc.peer === peerId) {
-                try { dc.send({ type: 'join_rejected' }); } catch (e) {}
-            }
-        });
-        if (++tries >= 5) {
-            clearInterval(sendReject);
-            getAllDataConnections().forEach(dc => {
-                if (dc.peer === peerId) {
-                    try { dc.close(); } catch (e) {}
-                }
-            });
-        }
-    }, 150);
-};
 
 
 
