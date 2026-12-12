@@ -6258,9 +6258,20 @@ setTimeout(() => { renderTextsLayer(); if (window.broadcastTextsToGuests) window
 window.switchSlide._textWrapped = true;
 }
 
+        // =========================================================================
+    // 1. SINCRONIZARE LIVE CĂTRE ELEVI + RECEPȚIE SIGURĂ
     // =========================================================================
-    // 1. SINCRONIZARE LIVE CĂTRE ELEVI (PeerJS) + RECEPȚIE PE ECRANUL ELEVULUI
-    // =========================================================================
+    function sendPayloadToChannel(ch, payload) {
+        if (!ch) return;
+        try {
+            if (typeof ch.send === 'function') {
+                if (ch.open === true || ch.readyState === 'open') {
+                    ch.send(typeof payload === 'string' ? payload : JSON.stringify(payload));
+                }
+            }
+        } catch (err) {}
+    }
+
     window.broadcastTextsToGuests = function() {
         const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
         const payload = {
@@ -6269,35 +6280,40 @@ window.switchSlide._textWrapped = true;
             texts: getTexts()
         };
 
-        // Trimitem către toate conexiunile active (multi-guest sau 1-la-1)
-        if (typeof guests !== 'undefined' && Array.isArray(guests)) {
-            guests.forEach(g => {
-                if (g && g.conn && g.conn.open) g.conn.send(payload);
-            });
+        if (typeof conn !== 'undefined' && conn) {
+            sendPayloadToChannel(conn, payload);
         }
-        if (typeof conn !== 'undefined' && conn && conn.open) {
-            conn.send(payload);
+        if (typeof guests !== 'undefined' && guests) {
+            const list = Array.isArray(guests) ? guests : Object.values(guests);
+            list.forEach(g => {
+                if (!g) return;
+                sendPayloadToChannel(g.conn || g.dc || g.channel || g, payload);
+            });
         }
     };
 
-    // Aplicăm datele primite de la profesor (sau de la un elev cu drept de desen)
     window.applyReceivedInteractiveTexts = function(data) {
-        if (!data || data.type !== 'sync_interactive_texts') return;
-        const idx = (typeof data.slideIndex === 'number') ? data.slideIndex : 0;
-        slideTexts.set(idx, Array.isArray(data.texts) ? data.texts : []);
+        if (!data) return;
+        let parsed = data;
+        if (typeof data === 'string') {
+            try { parsed = JSON.parse(data); } catch (e) { return; }
+        }
+        if (!parsed || parsed.type !== 'sync_interactive_texts') return;
+        const idx = (typeof parsed.slideIndex === 'number') ? parsed.slideIndex : 0;
+        slideTexts.set(idx, Array.isArray(parsed.texts) ? parsed.texts : []);
         renderTextsLayer();
     };
 
-    // Ne legăm automat la orice conexiune PeerJS deschisă pentru a recepționa textele
     function attachTextListenerToConn(c) {
-        if (!c || c._textSyncAttached) return;
+        if (!c || typeof c !== 'object' || c._textSyncAttached) return;
         c._textSyncAttached = true;
-        c.on('data', (d) => {
-            if (d && d.type === 'sync_interactive_texts') {
-                window.applyReceivedInteractiveTexts(d);
-            }
-        });
-        // Dacă suntem Admin, trimitem imediat textele existente unui elev nou conectat
+
+        if (typeof c.on === 'function') {
+            c.on('data', (d) => window.applyReceivedInteractiveTexts(d));
+        } else if (typeof c.addEventListener === 'function') {
+            c.addEventListener('message', (ev) => window.applyReceivedInteractiveTexts(ev.data));
+        }
+
         if (typeof isAdmin === 'undefined' || isAdmin) {
             setTimeout(() => window.broadcastTextsToGuests(), 600);
         }
@@ -6305,10 +6321,16 @@ window.switchSlide._textWrapped = true;
 
     setInterval(() => {
         if (typeof conn !== 'undefined' && conn) attachTextListenerToConn(conn);
-        if (typeof guests !== 'undefined' && Array.isArray(guests)) {
-            guests.forEach(g => { if (g && g.conn) attachTextListenerToConn(g.conn); });
+        if (typeof guests !== 'undefined' && guests) {
+            const list = Array.isArray(guests) ? guests : Object.values(guests);
+            list.forEach(g => {
+                if (g && typeof g === 'object') {
+                    attachTextListenerToConn(g.conn || g.dc || g.channel || g);
+                }
+            });
         }
     }, 1000);
+
 
     // =========================================================================
     // 2. EXPORT PNG COMPLET (COMBINĂ TABLA + TEXTELE ROTITE ÎN POZA DESCĂRCATĂ)
