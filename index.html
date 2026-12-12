@@ -6703,14 +6703,20 @@ document.addEventListener('pointerdown', (e) => {
     }
 
 /* ==========================================================================
-   SISTEM AUTO-BACKUP PERIODIC (30s) + RESTAURARE LA REFRESH / CRASH
+   SISTEM AUTO-BACKUP INSTANT (LA FIECARE ACȚIUNE) + RESTAURARE COMPLETĂ
    ========================================================================== */
 (function initSmartAutoBackup() {
     const STORAGE_KEY = 'tabla_live_autobackup_v16';
+    let isRestoringNow = false;
+    let saveDebounceTimer = null;
+
+    function getMainCanvas() {
+        return (typeof canvas !== 'undefined' && canvas) ? canvas : document.getElementById('board');
+    }
 
     function saveSilentSnapshot() {
         try {
-            // Doar Adminul face backup local (nu suprascriem din sesiunea unui elev)
+            if (isRestoringNow) return;
             if (typeof isAdmin !== 'undefined' && !isAdmin) return;
             if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
 
@@ -6718,27 +6724,79 @@ document.addEventListener('pointerdown', (e) => {
                 version: 'v16.7',
                 savedAt: Date.now(),
                 currentSlideIndex: (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0,
-                slides: (typeof slides !== 'undefined') ? slides : [],
+                slides: (typeof slides !== 'undefined') ? JSON.parse(JSON.stringify(slides)) : [],
                 interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
                 chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
             };
 
             localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         } catch (err) {
-            console.warn('Auto-backup local limitat de spațiul browserului:', err);
+            console.warn('Auto-backup local:', err);
         }
     }
 
-    // 1. Salvare silențioasă în fundal la fiecare 30 de secunde
-    setInterval(saveSilentSnapshot, 30000);
+    // Salvăm automat la 1.5 secunde după orice desen, text sau modificare
+    function scheduleAutoSave() {
+        if (isRestoringNow) return;
+        clearTimeout(saveDebounceTimer);
+        saveDebounceTimer = setTimeout(saveSilentSnapshot, 1500);
+    }
 
-    // 2. Salvare instantanee înainte de orice refresh sau închidere accidentală de tab
+    window.addEventListener('pointerup', scheduleAutoSave, true);
+    window.addEventListener('keyup', scheduleAutoSave, true);
+    setInterval(saveSilentSnapshot, 20000);
     window.addEventListener('beforeunload', saveSilentSnapshot);
 
-    // 3. Verificare la pornire: dacă există o sesiune salvată în ultimele 24h, oferă restaurarea
+    function applyRestoredData(data) {
+        isRestoringNow = true;
+        try {
+            if (typeof slides !== 'undefined' && Array.isArray(data.slides) && data.slides.length > 0) {
+                slides.length = 0;
+                data.slides.forEach(s => slides.push(s));
+            }
+            if (data.chatHistory && typeof chatThreads !== 'undefined') {
+                Object.assign(chatThreads, data.chatHistory);
+            }
+
+            const targetIdx = Math.min(data.currentSlideIndex || 0, Math.max(0, slides.length - 1));
+            if (typeof renderSlidesUI === 'function') renderSlidesUI();
+
+            if (typeof switchSlide === 'function') {
+                if (typeof currentSlideIndex !== 'undefined') currentSlideIndex = -1;
+                switchSlide(targetIdx);
+            }
+
+            const targetSlide = slides[targetIdx];
+            const cEl = getMainCanvas();
+            if (targetSlide && cEl && targetSlide.drawing) {
+                const img = new Image();
+                img.onload = () => {
+                    const cCtx = cEl.getContext('2d');
+                    cCtx.clearRect(0, 0, cEl.width, cEl.height);
+                    cCtx.drawImage(img, 0, 0, cEl.width, cEl.height);
+                    if (typeof renderSlidesUI === 'function') renderSlidesUI();
+                };
+                img.src = targetSlide.drawing;
+            }
+
+            if (data.interactiveTexts && typeof window.restoreAllInteractiveTexts === 'function') {
+                setTimeout(() => window.restoreAllInteractiveTexts(data.interactiveTexts), 200);
+            }
+        } finally {
+            setTimeout(() => { isRestoringNow = false; }, 1500);
+        }
+    }
+
     window.addEventListener('load', () => {
-        setTimeout(() => {
+        const checkReady = setInterval(() => {
+            const loginOverlay = document.getElementById('admin-login-overlay');
+            const isLocked = loginOverlay && loginOverlay.style.display !== 'none' && getComputedStyle(loginOverlay).display !== 'none';
+            const cEl = getMainCanvas();
+            if (isLocked || !cEl || typeof slides === 'undefined' || slides.length === 0) return;
+
+            clearInterval(checkReady);
             if (typeof isAdmin !== 'undefined' && !isAdmin) return;
+
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return;
 
@@ -6748,30 +6806,19 @@ document.addEventListener('pointerdown', (e) => {
                 const hasContent = Array.isArray(data.slides) && data.slides.length > 0;
                 if (!hasContent || ageHours > 24) return;
 
-                const timeStr = new Date(data.savedAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
-                if (confirm(`Am găsit o sesiune salvată automat la ora ${timeStr} (${data.slides.length} slide-uri).\n\nVrei să o restaurezi acum?`)) {
-                    if (typeof slides !== 'undefined') {
-                        slides.length = 0;
-                        data.slides.forEach(s => slides.push(s));
+                setTimeout(() => {
+                    const timeStr = new Date(data.savedAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+                    if (confirm(`Am găsit o sesiune salvată automat la ora ${timeStr} (${data.slides.length} slide-uri).\n\nVrei să o restaurezi acum?`)) {
+                        applyRestoredData(data);
                     }
-                    if (data.chatHistory && typeof chatThreads !== 'undefined') {
-                        Object.assign(chatThreads, data.chatHistory);
-                    }
-                    if (typeof renderSlidesUI === 'function') renderSlidesUI();
-                    const targetIdx = Math.min(data.currentSlideIndex || 0, slides.length - 1);
-                    if (typeof switchSlide === 'function') {
-                        switchSlide(targetIdx);
-                    }
-                    if (data.interactiveTexts && typeof window.restoreAllInteractiveTexts === 'function') {
-                        setTimeout(() => window.restoreAllInteractiveTexts(data.interactiveTexts), 120);
-                    }
-                }
+                }, 400);
             } catch (e) {
                 console.error('Eroare la restaurarea auto-backup:', e);
             }
-        }, 1200);
+        }, 400);
     });
 })();
+
 
 
 
