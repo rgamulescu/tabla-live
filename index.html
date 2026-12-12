@@ -4591,16 +4591,40 @@ function toggleChatPanel() {
             }
         }
 
-        // Leagă salvarea automată de butonul roșu "Închide" din bara de sus
-        document.querySelectorAll('button').forEach(btn => {
-            if (btn.innerText.trim().startsWith('Închide')) {
-                const oldClick = btn.onclick;
-                btn.onclick = function(e) {
-                    autoSaveSessionBackup('close_button');
-                    if (typeof oldClick === 'function') oldClick.call(this, e);
-                };
+ // Leagă salvarea automată de butonul roșu "Închide Sesiunea" fără a bloca închiderea efectivă
+document.querySelectorAll('button').forEach(btn => {
+    if (btn.innerText.trim().startsWith('Închide')) {
+        btn.addEventListener('click', function() {
+            // 1. Salvăm backup-ul .json o singură dată
+            if (!btn._closingInProgress) {
+                btn._closingInProgress = true;
+                autoSaveSessionBackup('close_button');
+                setTimeout(() => { btn._closingInProgress = false; }, 1500);
             }
-        });
+
+            // 2. Închidem toate conexiunile de date și apelurile audio/video
+            setTimeout(() => {
+                if (typeof connections !== 'undefined' && connections) {
+                    connections.forEach((val, key) => {
+                        const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
+                        if (c && typeof c.close === 'function') {
+                            try { c.close(); } catch (e) {}
+                        }
+                    });
+                    if (typeof connections.clear === 'function') connections.clear();
+                }
+
+                if (typeof activeCalls !== 'undefined' && activeCalls) {
+                    activeCalls.forEach(call => { try { call.close(); } catch (e) {} });
+                    if (typeof activeCalls.clear === 'function') activeCalls.clear();
+                }
+
+                // 3. Reîncărcăm pagina curat pentru o sesiune nouă (opțional, după descărcare)
+                window.location.href = window.location.pathname;
+            }, 400);
+        }, true);
+    }
+});
 
         // Backup silențios în localStorage dacă închizi tab-ul sau browserul accidental
         window.addEventListener('beforeunload', () => {
