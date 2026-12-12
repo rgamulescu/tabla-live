@@ -1721,6 +1721,54 @@ body.guest-mode #live-session-rocker {
 
 
 
+/* Buton și unelte Zoom în #left-dock */
+#zoom-tool-btn {
+    position: relative;
+}
+#zoom-selection-box {
+    position: fixed;
+    border: 2px dashed #2563eb;
+    background: rgba(37, 99, 235, 0.14);
+    pointer-events: none;
+    z-index: 999998;
+    display: none;
+}
+#zoom-hud-pill {
+    position: fixed;
+    bottom: 14px;
+    right: 16px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #ffffff;
+    border: 1px solid #475569;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    z-index: 999997;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+#zoom-hud-pill button {
+    background: #334155;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+    cursor: pointer;
+}
+#zoom-hud-pill button:hover {
+    background: #2563eb;
+}
+
+
+
+
+
+
+
 
 
 
@@ -7820,6 +7868,203 @@ document.addEventListener('pointerdown', (e) => {
         }
     });
 })();
+
+
+
+
+/* ==========================================================================
+   ZOOM INTELIGENT: CENTRAT PE CURSOR + SELECȚIE SPAȚIALĂ (LUPĂ CU CHENAR)
+   ========================================================================== */
+(function initSmartBoardZoom() {
+    const dock = document.getElementById('left-dock');
+    const canvasEl = document.getElementById('board-canvas') || document.querySelector('canvas');
+    if (!dock || !canvasEl) return;
+
+    // Containerul care va fi scalat (conține canvasul, imaginea de fundal și textele)
+    const stage = canvasEl.parentElement;
+    if (!stage) return;
+
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isZoomSelectMode = false;
+    let isDraggingBox = false;
+    let startClientX = 0;
+    let startClientY = 0;
+
+    // 1. Butonul 🔍 în #left-dock
+    const zoomBtn = document.createElement('button');
+    zoomBtn.type = 'button';
+    zoomBtn.id = 'zoom-tool-btn';
+    zoomBtn.className = 'tool-btn';
+    zoomBtn.innerHTML = '🔍';
+    zoomBtn.title = 'Zoom pe zonă (trage un chenar) | Rotița mouse-ului: zoom la cursor | Dublu-click: 100%';
+    dock.appendChild(zoomBtn);
+
+    // 2. Chenarul punctat pentru selecție spațială
+    const selBox = document.createElement('div');
+    selBox.id = 'zoom-selection-box';
+    document.body.appendChild(selBox);
+
+    // 3. Pastila discretă jos în dreapta cu procentul de zoom și buton Reset 100%
+    const hud = document.createElement('div');
+    hud.id = 'zoom-hud-pill';
+    hud.innerHTML = `<span id="zoom-pct-label">100%</span><button type="button" id="zoom-reset-btn">Reset 100%</button>`;
+    document.body.appendChild(hud);
+
+    function applyTransform() {
+        stage.style.transformOrigin = '0 0';
+        stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+
+        const pctLabel = document.getElementById('zoom-pct-label');
+        if (pctLabel) pctLabel.innerText = Math.round(scale * 100) + '%';
+        hud.style.display = (Math.abs(scale - 1) > 0.01 || Math.abs(panX) > 1 || Math.abs(panY) > 1) ? 'flex' : 'none';
+    }
+
+    function resetZoom() {
+        scale = 1;
+        panX = 0;
+        panY = 0;
+        applyTransform();
+    }
+
+    function setZoomSelectMode(active) {
+        isZoomSelectMode = active;
+        zoomBtn.classList.toggle('active', active);
+        stage.style.cursor = active ? 'zoom-in' : '';
+    }
+
+    // Click pe lupa din toolbar -> activează/dezactivează selecția cu chenar
+    zoomBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoomSelectMode(!isZoomSelectMode);
+    });
+
+    // Dublu-click pe lupă sau click pe Reset 100% -> revine la 100%
+    zoomBtn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        setZoomSelectMode(false);
+        resetZoom();
+    });
+    hud.querySelector('#zoom-reset-btn').addEventListener('click', () => {
+        setZoomSelectMode(false);
+        resetZoom();
+    });
+
+    // Dezactivează modul lupă dacă utilizatorul alege altă unealtă din #left-dock
+    dock.addEventListener('click', (e) => {
+        const btn = e.target.closest('button, .tool-btn');
+        if (btn && btn !== zoomBtn) {
+            setZoomSelectMode(false);
+        }
+    });
+
+    // A. ZOOM CENTRAT ÎN JURUL CURSORULUI LA ROTIȚA MOUSE-ULUI (sau Ctrl + Wheel)
+    stage.parentElement.addEventListener('wheel', (e) => {
+        // Dacă suntem în modul lupă SAU utilizatorul ține Ctrl apăsat, facem zoom la cursor
+        if (!isZoomSelectMode && !e.ctrlKey) return;
+        e.preventDefault();
+
+        const parentRect = stage.parentElement.getBoundingClientRect();
+        const mouseX = e.clientX - parentRect.left;
+        const mouseY = e.clientY - parentRect.top;
+
+        // Punctul din coordonata reală a tablei aflat sub cursor
+        const worldX = (mouseX - panX) / scale;
+        const worldY = (mouseY - panY) / scale;
+
+        const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
+        const newScale = Math.min(5, Math.max(0.5, scale * factor));
+
+        // Recalculăm deplasarea astfel încât punctul de sub cursor să rămână nemișcat
+        panX = mouseX - worldX * newScale;
+        panY = mouseY - worldY * newScale;
+        scale = newScale;
+        applyTransform();
+    }, { passive: false });
+
+    // B. ZOOM PE SUPRAFAȚĂ DELIMITATĂ CU CHENAR (când butonul 🔍 este activ)
+    window.addEventListener('mousedown', (e) => {
+        if (!isZoomSelectMode) return;
+        if (dock.contains(e.target) || hud.contains(e.target)) return;
+        if (!stage.parentElement.contains(e.target)) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        isDraggingBox = true;
+        startClientX = e.clientX;
+        startClientY = e.clientY;
+
+        selBox.style.left = startClientX + 'px';
+        selBox.style.top = startClientY + 'px';
+        selBox.style.width = '0px';
+        selBox.style.height = '0px';
+        selBox.style.display = 'block';
+    }, true);
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDraggingBox) return;
+        const left = Math.min(startClientX, e.clientX);
+        const top = Math.min(startClientY, e.clientY);
+        const width = Math.abs(e.clientX - startClientX);
+        const height = Math.abs(e.clientY - startClientY);
+
+        selBox.style.left = left + 'px';
+        selBox.style.top = top + 'px';
+        selBox.style.width = width + 'px';
+        selBox.style.height = height + 'px';
+    }, true);
+
+    window.addEventListener('mouseup', (e) => {
+        if (!isDraggingBox) return;
+        isDraggingBox = false;
+        selBox.style.display = 'none';
+
+        const boxLeft = Math.min(startClientX, e.clientX);
+        const boxTop = Math.min(startClientY, e.clientY);
+        const boxW = Math.abs(e.clientX - startClientX);
+        const boxH = Math.abs(e.clientY - startClientY);
+
+        const parentRect = stage.parentElement.getBoundingClientRect();
+
+        // Dacă a fost doar un click scurt fără chenar, facem zoom 1.5x centrat pe acel punct
+        if (boxW < 15 || boxH < 15) {
+            const clickX = e.clientX - parentRect.left;
+            const clickY = e.clientY - parentRect.top;
+            const worldX = (clickX - panX) / scale;
+            const worldY = (clickY - panY) / scale;
+            scale = Math.min(5, scale * 1.5);
+            panX = clickX - worldX * scale;
+            panY = clickY - worldY * scale;
+            applyTransform();
+            return;
+        }
+
+        // Calculăm coordonatele reale pe tablă ale dreptunghiului selectat
+        const selWorldLeft = (boxLeft - parentRect.left - panX) / scale;
+        const selWorldTop = (boxTop - parentRect.top - panY) / scale;
+        const selWorldW = boxW / scale;
+        const selWorldH = boxH / scale;
+
+        // Calculăm factorul de zoom astfel încât chenarul selectat să umple ecranul
+        const targetScale = Math.min(
+            5,
+            Math.max(0.5, Math.min(parentRect.width / selWorldW, parentRect.height / selWorldH) * 0.92)
+        );
+
+        // Centrăm exact mijlocul chenarului în mijlocul ecranului
+        const selCenterX = selWorldLeft + selWorldW / 2;
+        const selCenterY = selWorldTop + selWorldH / 2;
+
+        scale = targetScale;
+        panX = (parentRect.width / 2) - selCenterX * scale;
+        panY = (parentRect.height / 2) - selCenterY * scale;
+
+        applyTransform();
+        setZoomSelectMode(false); // Revenim automat la unealta anterioară după zoom
+    }, true);
+})();
+
 
 
 
