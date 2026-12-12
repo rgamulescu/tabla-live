@@ -3242,14 +3242,17 @@ function initPeer(forceNewId = false) {
                     return;
                 }
 
-                if (data && data.type === 'join_approved') {
-                    const overlay = document.getElementById('waiting-room-overlay');
-                    if (overlay) {
-                        overlay.dataset.approved = '1';
-                        overlay.style.display = 'none';
-                    }
-                    return;
+            if (data && data.type === 'join_approved') {
+                window._guestIsApproved = true;
+                const overlay = document.getElementById('waiting-room-overlay');
+                if (overlay) {
+                    overlay.dataset.approved = '1';
+                    overlay.style.setProperty('display', 'none', 'important');
+                    overlay.remove();
                 }
+                return;
+            }
+
 
 
 
@@ -5117,31 +5120,32 @@ function autoSaveSessionBackup(reason = 'manual') {
     `;
     container.appendChild(card);
 
-    document.getElementById('acc-' + peerId).onclick = () => {
-        approvedGuests.add(peerId);
-        card.remove();
+ document.getElementById('acc-' + peerId).onclick = () => {
+    approvedGuests.add(peerId);
+    card.remove();
 
-        const sendApprovalNow = () => {
-            const payload = { type: 'join_approved' };
-            // Folosim exact parametrul `connection` al funcției showAdmitRequestToast!
-            if (connection && connection.open) {
-                try { connection.send(payload); } catch (e) {}
-            }
-            if (typeof connections !== 'undefined' && connections && connections.has(peerId)) {
-                const c = connections.get(peerId);
+    const sendApprovalNow = () => {
+        const payload = { type: 'join_approved', targetPeer: peerId };
+        if (connection && connection.open) {
+            try { connection.send(payload); } catch (e) {}
+        }
+        if (typeof connections !== 'undefined' && connections) {
+            connections.forEach((c) => {
                 if (c && c.open) {
                     try { c.send(payload); } catch (e) {}
                 }
-            }
-        };
-
-        sendApprovalNow();
-        let tries = 0;
-        const sendConfirm = setInterval(() => {
-            sendApprovalNow();
-            if (++tries >= 6) clearInterval(sendConfirm);
-        }, 300);
+            });
+        }
     };
+
+    sendApprovalNow();
+    let tries = 0;
+    const sendConfirm = setInterval(() => {
+        sendApprovalNow();
+        if (++tries >= 8) clearInterval(sendConfirm);
+    }, 300);
+};
+
 
 
    document.getElementById('rej-' + peerId).onclick = () => {
