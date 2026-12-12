@@ -1957,7 +1957,7 @@ body.guest-mode #live-session-rocker {
 
            const urlParams = new URLSearchParams(window.location.search);
         const roomToJoin = urlParams.get('join');
-        const isAdmin = !roomToJoin;
+        var isAdmin = !roomToJoin;
 
     const overlay = document.createElement('div');
     overlay.id = 'admin-auth-overlay';
@@ -2835,7 +2835,7 @@ function drawLine(x0, y0, x1, y1, color, size, emit, erase = false) {
         const raisedHands = new Set();
 
   const _isGuestInit = new URLSearchParams(window.location.search).has('join');
-let peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGuestInit;
+var peer = null, localStream = null, isMicOn = !_isGuestInit, isCamOn = !_isGuestInit;
 
         const connections = new Map();
         const remoteStreams = new Map();
