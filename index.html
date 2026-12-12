@@ -1656,7 +1656,8 @@ body.guest-session #btn-raise-hand {
                 <button class="drop-item" onclick="sendWhatsApp(); closeMenus()">💬 Trimite pe WhatsApp</button>
                 <button class="drop-item" onclick="sendEmail(); closeMenus()">✉️ Trimite pe Email</button>
                 <button class="drop-item" onclick="sendSMS(); closeMenus()">📱 Trimite prin SMS</button>
-                <button class="drop-item" onclick="copyInviteLink(); closeMenus()">📋 Copiază Link Invitație</button>
+                <button class="drop-item" onclick="copyInviteLink(event)">📋 Copiază Link Invitație</button>
+
                 <button class="drop-item" onclick="spawnDummyGuests(); closeMenus()">🤖 Simulează 3 Dummy (Test UI)</button>
                 <button class="drop-item" onclick="simulateDummyNotifications()">🔔 Testează Notificări (Flash Iconițe)</button>
 
@@ -3662,15 +3663,32 @@ function getInviteUrl() {
 
 
 
-function copyInviteLink() {
+function copyInviteLink(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+
     const link = getInviteUrl();
     if (!link) return;
+
+    const btn = document.querySelector('#menubar button[onclick*="copyInviteLink"]') || document.activeElement;
+
     navigator.clipboard.writeText(link).then(() => {
-        alert("Link de invitație copiat:\n" + link);
+        if (btn && btn.tagName === 'BUTTON') {
+            if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+            btn.innerHTML = '✅ Link copiat în clipboard!';
+            btn.style.color = '#16a34a';
+            btn.style.fontWeight = '700';
+
+            setTimeout(() => {
+                btn.innerHTML = btn.dataset.origHtml;
+                btn.style.color = '';
+                btn.style.fontWeight = '';
+            }, 2200);
+        }
     }).catch(() => {
         prompt("Copiază manual linkul de invitație:", link);
     });
 }
+
 
 
 
