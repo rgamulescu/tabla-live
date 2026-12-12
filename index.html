@@ -1556,6 +1556,18 @@ body.guest-session #btn-raise-hand {
 
 
 
+/* Ascunde vechiul buton roșu doar când întrerupătorul OFF|ON este prezent (la Admin) */
+#menubar #live-session-rocker + #hangup-btn {
+    display: none !important;
+}
+
+/* Ascunde întrerupătorul OFF|ON la elev (elevul vede doar butonul roșu „Ieși”) */
+body.guest-mode #live-session-rocker {
+    display: none !important;
+}
+
+
+
     </style>
 
 
