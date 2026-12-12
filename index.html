@@ -1689,6 +1689,36 @@ body.guest-mode #live-session-rocker {
 
 
 
+/* Selector compact de forme geometrice (1 buton activ în #left-dock + paletă extensibilă) */
+#active-shape-trigger {
+    position: relative;
+}
+#active-shape-trigger::after {
+    content: '▸';
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    font-size: 9px;
+    color: #475569;
+    line-height: 1;
+}
+#shape-palette-popover {
+    position: fixed;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 5px 8px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    z-index: 999999;
+}
+#shape-palette-popover.open {
+    display: flex;
+}
+
+
 
 
 
@@ -7708,6 +7738,89 @@ document.addEventListener('pointerdown', (e) => {
         }
     });
 })();
+
+
+
+
+
+/* ==========================================================================
+   COMPACTARE FORME GEOMETRICE (PĂTRAT, CERC, TRIUNGHI) ÎNTR-UN SINGUR BUTON
+   ========================================================================== */
+(function initCompactShapePicker() {
+    const dock = document.getElementById('left-dock');
+    if (!dock) return;
+
+    // Găsim cele 3 butoane de forme din #left-dock (după title sau atributul onclick)
+    const allBtns = Array.from(dock.querySelectorAll('button, .tool-btn'));
+    const shapeBtns = allBtns.filter(btn => {
+        const title = (btn.getAttribute('title') || '').toLowerCase();
+        const oc = (btn.getAttribute('onclick') || '').toLowerCase();
+        return title.includes('pătrat') || title.includes('patrat') || title.includes('dreptunghi') ||
+               title.includes('cerc') || title.includes('triunghi') ||
+               oc.includes("'rect'") || oc.includes("'circle'") || oc.includes("'triangle'");
+    });
+
+    if (shapeBtns.length < 2) return;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.id = 'active-shape-trigger';
+    trigger.className = shapeBtns[0].className.replace(/\bactive\b/g, '').trim();
+    trigger.innerHTML = shapeBtns[0].innerHTML;
+    trigger.title = 'Forme geometrice (click pentru Pătrat, Cerc, Triunghi)';
+
+    const popover = document.createElement('div');
+    popover.id = 'shape-palette-popover';
+    document.body.appendChild(popover);
+
+    // Inserăm butonul de referință în locul primei forme din #left-dock
+    shapeBtns[0].parentNode.insertBefore(trigger, shapeBtns[0]);
+
+    // Mutăm cele 3 butoane în paleta plutitoare și sincronizăm starea activă
+    shapeBtns.forEach(btn => {
+        popover.appendChild(btn);
+        btn.addEventListener('click', () => {
+            trigger.innerHTML = btn.innerHTML;
+            trigger.classList.add('active');
+            popover.classList.remove('open');
+        });
+    });
+
+    // Sincronizează starea activă dacă utilizatorul schimbă pe altă unealtă (creion, radieră etc.)
+    dock.addEventListener('click', (e) => {
+        const clickedTool = e.target.closest('button, .tool-btn');
+        if (clickedTool && clickedTool !== trigger && !popover.contains(clickedTool)) {
+            trigger.classList.remove('active');
+        }
+    });
+
+    // Click pe butonul de referință -> deschide/închide paleta și activează forma curentă
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = popover.classList.contains('open');
+        if (isOpen) {
+            popover.classList.remove('open');
+            return;
+        }
+        // Activăm automat forma afișată curent pe buton
+        const currentMatch = shapeBtns.find(b => b.innerHTML === trigger.innerHTML) || shapeBtns[0];
+        if (currentMatch) currentMatch.click();
+
+        const rect = trigger.getBoundingClientRect();
+        popover.style.left = (rect.right + 10) + 'px';
+        popover.style.top = (rect.top + rect.height / 2) + 'px';
+        popover.style.transform = 'translateY(-50%)';
+        popover.classList.add('open');
+    });
+
+    // Click oriunde pe tablă -> închide paleta
+    document.addEventListener('click', (e) => {
+        if (e.target !== trigger && !popover.contains(e.target)) {
+            popover.classList.remove('open');
+        }
+    });
+})();
+
 
 
 
