@@ -5138,8 +5138,13 @@ function showAdmitRequestToast(peerId, guestName, connection) {
     const acceptBtn = card.querySelector('.btn-accept-guest');
     const rejectBtn = card.querySelector('.btn-reject-guest');
 
-    acceptBtn.onclick = () => {
-        if (typeof approvedGuests !== 'undefined') approvedGuests.add(peerId);
+        acceptBtn.onclick = () => {
+        try {
+            if (typeof approvedGuests !== 'undefined') approvedGuests.add(peerId);
+            if (!window.approvedGuests) window.approvedGuests = new Set();
+            window.approvedGuests.add(peerId);
+        } catch (err) {}
+
         card.remove();
 
         const sendApprovalNow = () => {
@@ -5160,9 +5165,10 @@ function showAdmitRequestToast(peerId, guestName, connection) {
         let tries = 0;
         const sendConfirm = setInterval(() => {
             sendApprovalNow();
-            if (++tries >= 8) clearInterval(sendConfirm);
+            if (++tries >= 10) clearInterval(sendConfirm);
         }, 250);
     };
+
 
     rejectBtn.onclick = () => {
         card.remove();
