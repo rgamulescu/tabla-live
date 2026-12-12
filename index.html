@@ -5092,59 +5092,72 @@ function autoSaveSessionBackup(reason = 'manual') {
             });
         }
 
- function showAdmitRequestToast(peerId, guestName, connection) {
-    const container = document.getElementById('admit-toast-container');
-    if (!container) return;
 
-    const existing = document.getElementById('admit-' + peerId);
-    if (existing) {
-        const span = existing.querySelector('span');
-        if (span && guestName && guestName !== 'Invitat' && span.dataset.resolvedName !== guestName) {
-            span.dataset.resolvedName = guestName;
-            span.innerHTML = `🔔 <b>${guestName}</b> dorește să intre în sesiune`;
+function showAdmitRequestToast(peerId, guestName, connection) {
+    if (typeof approvedGuests !== 'undefined' && approvedGuests.has(peerId)) {
+        if (connection && connection.open) {
+            try { connection.send({ type: 'join_approved' }); } catch (e) {}
         }
         return;
     }
 
-    if (typeof playNotificationSound === 'function') playNotificationSound();
+    const container = document.getElementById('admit-toast-container');
+    if (!container) return;
+
+    // 1. Eliminăm orice card anterior pentru același peerId ca să nu existe ID-uri duplicate!
+    const existingCard = document.getElementById('toast-card-' + peerId);
+    if (existingCard) existingCard.remove();
 
     const card = document.createElement('div');
-    card.id = 'admit-' + peerId;
-    card.style.cssText = 'background:#1e293b; color:#f8fafc; border:2px solid #3b82f6; border-radius:12px; padding:12px 18px; min-width:360px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 12px 30px rgba(0,0,0,0.45); font-size:13.5px; z-index:99999;';
+    card.id = 'toast-card-' + peerId;
+    card.style.cssText = 'background:#1e293b; color:#f8fafc; border:1px solid #475569; padding:12px 16px; border-radius:10px; box-shadow:0 10px 25px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:13px;';
     card.innerHTML = `
         <span data-resolved-name="${guestName}">🔔 <b>${guestName}</b> dorește să intre în sesiune</span>
         <div style="display:flex; gap:8px; flex-shrink:0;">
-            <button id="acc-${peerId}" style="background:#16a34a; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:700; cursor:pointer;">✓ Acceptă</button>
-            <button id="rej-${peerId}" style="background:#dc2626; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">✕ Respinge</button>
+            <button type="button" class="btn-accept-guest" style="background:#16a34a; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:700; cursor:pointer;">✓ Acceptă</button>
+            <button type="button" class="btn-reject-guest" style="background:#dc2626; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">✕ Respinge</button>
         </div>
     `;
     container.appendChild(card);
 
- document.getElementById('acc-' + peerId).onclick = () => {
-    approvedGuests.add(peerId);
-    card.remove();
+    // 2. Legăm click-ul direct pe butonul din ACEST card (nu prin getElementById global)
+    const acceptBtn = card.querySelector('.btn-accept-guest');
+    const rejectBtn = card.querySelector('.btn-reject-guest');
 
-    const sendApprovalNow = () => {
-        const payload = { type: 'join_approved', targetPeer: peerId };
-        if (connection && connection.open) {
-            try { connection.send(payload); } catch (e) {}
-        }
-        if (typeof connections !== 'undefined' && connections) {
-            connections.forEach((c) => {
-                if (c && c.open) {
-                    try { c.send(payload); } catch (e) {}
-                }
-            });
-        }
+    acceptBtn.onclick = () => {
+        if (typeof approvedGuests !== 'undefined') approvedGuests.add(peerId);
+        card.remove();
+
+        const sendApprovalNow = () => {
+            const payload = { type: 'join_approved' };
+            if (connection && connection.open) {
+                try { connection.send(payload); } catch (e) {}
+            }
+            if (typeof connections !== 'undefined' && connections) {
+                connections.forEach((c) => {
+                    if (c && c.open) {
+                        try { c.send(payload); } catch (e) {}
+                    }
+                });
+            }
+        };
+
+        sendApprovalNow();
+        let tries = 0;
+        const sendConfirm = setInterval(() => {
+            sendApprovalNow();
+            if (++tries >= 8) clearInterval(sendConfirm);
+        }, 250);
     };
 
-    sendApprovalNow();
-    let tries = 0;
-    const sendConfirm = setInterval(() => {
-        sendApprovalNow();
-        if (++tries >= 8) clearInterval(sendConfirm);
-    }, 300);
-};
+    rejectBtn.onclick = () => {
+        card.remove();
+        if (connection && connection.open) {
+            try { connection.send({ type: 'join_rejected' }); } catch (e) {}
+        }
+    };
+}
+
 
 
 
@@ -5169,7 +5182,7 @@ function autoSaveSessionBackup(reason = 'manual') {
     }, 150);
 };
 
-}
+
 
 
 function checkAdminPendingGuests() {
