@@ -3400,11 +3400,7 @@ updateConnectionStatusUI();
         }
 
 
-        function getInviteUrl() {
-            const myId = document.getElementById('my-id').innerText;
-            const base = window.location.href.split('?').at(0);
-            return base + '?join=' + myId;
-        }
+
 
         function getInviteMessage() {
             const link = getInviteUrl();
@@ -3435,14 +3431,31 @@ updateConnectionStatusUI();
             window.location.href = 'sms:' + sep + 'body=' + encodeURIComponent(msg.body);
         }
 
-        function copyInviteLink() {
-                        const link = getInviteUrl();
-            navigator.clipboard.writeText(link);
-            alert("Link de invitatie copiat:\n" + link);
-        }
+  
 
+        function getInviteUrl() {
+    const domId = (document.getElementById('my-id')?.innerText || '').trim();
+    const myId = (typeof peer !== 'undefined' && peer && peer.id) ? peer.id : domId;
 
-        
+    if (!myId || myId.includes('pregătește') || myId.includes('...')) {
+        alert('Sesiunea încă se conectează la server ("Se pregătește..."). Așteaptă 2 secunde să apară ID-ul și încearcă din nou!');
+        return '';
+    }
+
+    const base = window.location.href.split('?')[0];
+    return base + '?join=' + encodeURIComponent(myId);
+}
+
+function copyInviteLink() {
+    const link = getInviteUrl();
+    if (!link) return;
+    navigator.clipboard.writeText(link).then(() => {
+        alert("Link de invitație copiat:\n" + link);
+    }).catch(() => {
+        prompt("Copiază manual linkul de invitație:", link);
+    });
+}
+
 
 
 
