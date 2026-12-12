@@ -2314,7 +2314,7 @@ body.guest-mode #live-session-rocker {
             list.innerHTML = '';
 
             const canEditSlides = !new URLSearchParams(window.location.search).has('join');
-            slides.forEach((s, idx) => {
+            slides.forEach((s, idx) => {  
                 const item = document.createElement('div');
                 item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
                 item.draggable = canEditSlides;
