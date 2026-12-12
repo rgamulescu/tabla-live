@@ -4559,72 +4559,93 @@ function toggleChatPanel() {
         // Actualizează badge-urile la fiecare schimbare și sincronizează și cu butonul de mâini ridicate
         setInterval(refreshCornerBadges, 800);
 
-        function autoSaveSessionBackup(reason = 'manual') {
-            try {
-                if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+ 
 
-                const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-                 const backupData = {
-                    version: 'v16.7',
-                    savedAt: new Date().toISOString(),
-                    reason: reason,
-                    slides: (typeof slides !== 'undefined') ? slides : [],
-                    interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
-                    chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
-                };
+function autoSaveSessionBackup(reason = 'manual') {
+    try {
+        if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
 
-                // 1. Salvare locală rapidă în browser (pentru restaurare instantă)
-                localStorage.setItem('tabla_last_autosave', JSON.stringify(backupData));
+        const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        const fileName = `Lectie_Tabla_${timestamp}.json`;
+        const backupData = {
+            version: 'v16.7',
+            savedAt: new Date().toISOString(),
+            reason: reason,
+            slides: (typeof slides !== 'undefined') ? slides : [],
+            interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
+            chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
+        };
 
-                // 2. Descărcare automată a fișierului lecției (.json) la încheierea sesiunii
-                const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `Lectie_Tabla_${timestamp}.json`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            } catch (err) {
-                console.error('Eroare la salvarea automată:', err);
-            }
-        }
+        const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
 
- // Leagă salvarea automată de butonul roșu "Închide Sesiunea" fără a bloca închiderea efectivă
+        return fileName;
+    } catch (err) {
+        console.error('Eroare la salvarea automată:', err);
+        return null;
+    }
+}
+
+
+
+// Flux complet pentru butonul roșu "Închide Sesiunea"
 document.querySelectorAll('button').forEach(btn => {
     if (btn.innerText.trim().startsWith('Închide')) {
-        btn.addEventListener('click', function() {
-            // 1. Salvăm backup-ul .json o singură dată
-            if (!btn._closingInProgress) {
-                btn._closingInProgress = true;
-                autoSaveSessionBackup('close_button');
-                setTimeout(() => { btn._closingInProgress = false; }, 1500);
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            // 1. Întrebăm utilizatorul dacă este sigur
+            const confirmClose = confirm(
+                'Ești sigur că vrei să închizi sesiunea curentă?\n\n' +
+                'Lecția va fi salvată automat în folderul Descărcări (Downloads) și se va deschide o sesiune nouă.'
+            );
+            if (!confirmClose) return;
+
+            // 2. Oprim auto-backup-ul de crash (închiderea este intenționată!)
+            window._intentionalSessionClose = true;
+            localStorage.removeItem('tabla_live_autobackup_v16');
+            localStorage.removeItem('tabla_last_autosave');
+
+            // 3. Salvăm lecția .json și închidem conexiunile PeerJS
+            const savedFile = autoSaveSessionBackup('close_button');
+
+            if (typeof connections !== 'undefined' && connections) {
+                connections.forEach((val, key) => {
+                    const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
+                    if (c && typeof c.close === 'function') {
+                        try { c.close(); } catch (err) {}
+                    }
+                });
+                if (typeof connections.clear === 'function') connections.clear();
             }
 
-            // 2. Închidem toate conexiunile de date și apelurile audio/video
+            if (typeof activeCalls !== 'undefined' && activeCalls) {
+                activeCalls.forEach(call => { try { call.close(); } catch (err) {} });
+                if (typeof activeCalls.clear === 'function') activeCalls.clear();
+            }
+
+            // 4. Confirmăm salvarea și pornim o sesiune nouă curată
             setTimeout(() => {
-                if (typeof connections !== 'undefined' && connections) {
-                    connections.forEach((val, key) => {
-                        const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
-                        if (c && typeof c.close === 'function') {
-                            try { c.close(); } catch (e) {}
-                        }
-                    });
-                    if (typeof connections.clear === 'function') connections.clear();
-                }
-
-                if (typeof activeCalls !== 'undefined' && activeCalls) {
-                    activeCalls.forEach(call => { try { call.close(); } catch (e) {} });
-                    if (typeof activeCalls.clear === 'function') activeCalls.clear();
-                }
-
-                // 3. Reîncărcăm pagina curat pentru o sesiune nouă (opțional, după descărcare)
+                alert(
+                    '✅ Sesiunea a fost închisă și salvată în folderul Descărcări (Downloads):\n' +
+                    (savedFile || 'Lectie_Tabla.json') + '\n\n' +
+                    'O sesiune nouă este acum pregătită.'
+                );
                 window.location.href = window.location.pathname;
-            }, 400);
+            }, 350);
         }, true);
     }
 });
+
+
 
         // Backup silențios în localStorage dacă închizi tab-ul sau browserul accidental
         window.addEventListener('beforeunload', () => {
@@ -6783,6 +6804,9 @@ document.addEventListener('pointerdown', (e) => {
 
     function saveSilentSnapshot() {
         try {
+            if (window._intentionalSessionClose || !bootCompleted || isRestoringNow) return;
+
+            
             if (!bootCompleted || isRestoringNow) return;
             if (typeof isAdmin !== 'undefined' && !isAdmin) return;
             if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
