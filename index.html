@@ -1995,6 +1995,10 @@ body.guest-mode #live-session-rocker {
     inp.onkeydown = (e) => { if (e.key === 'Enter') verify(); };
 })();
 
+        var urlParams = new URLSearchParams(window.location.search);
+        var roomToJoin = urlParams.get('join');
+        var isAdmin = !roomToJoin;
+
             window.addEventListener('wheel', function(e) {
             const stg = document.getElementById('screen-share-stage');
             const sBox = document.getElementById('screen-share-box');
