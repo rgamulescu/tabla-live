@@ -1473,11 +1473,17 @@ body.guest-session #btn-raise-hand {
     </style>
 
 
-<script src="https://cloudflare.com"></script>
 <script>
-    if (typeof Peer === 'undefined') {
-        document.write('<script src="https://jsdelivr.net"><\/script>');
-    }
+    (function loadPeerJS() {
+        const s = document.createElement('script');
+        s.src = 'https://' + 'https://cloudflare.com' + '/ajax/libs/peerjs/1.5.5/peerjs.min.js';
+        s.onerror = function() {
+            const s2 = document.createElement('script');
+            s2.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/peerjs@1.5.5/dist/peerjs.min.js';
+            document.head.appendChild(s2);
+        };
+        document.head.appendChild(s);
+    })();
 </script>
 
 
