@@ -3374,7 +3374,7 @@ updateConnectionStatusUI();
             });
         }
 
-        function saveCurrentSlidePNG() {
+         function saveCurrentSlidePNG() {
             const exportCanvas = document.createElement('canvas');
             exportCanvas.width = VIRTUAL_WIDTH;
             exportCanvas.height = VIRTUAL_HEIGHT;
@@ -3388,6 +3388,12 @@ updateConnectionStatusUI();
                 eCtx.drawImage(bgImage, (VIRTUAL_WIDTH - w) / 2, (VIRTUAL_HEIGHT - h) / 2, w, h);
             }
             eCtx.drawImage(canvas, 0, 0);
+
+            // Includem textele din mini-editor pentru slide-ul curent (fără chenare/mânere)
+            if (typeof window.drawTextsForSlideOnCtx === 'function') {
+                window.drawTextsForSlideOnCtx(eCtx, currentSlideIndex);
+            }
+
             const link = document.createElement('a');
             const dateStr = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
             link.download = 'Tabla-Slide' + (currentSlideIndex + 1) + '-' + dateStr + '.png';
@@ -3423,6 +3429,15 @@ updateConnectionStatusUI();
                 if (drawImg) {
                     eCtx.drawImage(drawImg, 0, offsetY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
                 }
+
+                // Includem textele din mini-editor pentru slide-ul i la poziția offsetY
+                if (typeof window.drawTextsForSlideOnCtx === 'function') {
+                    eCtx.save();
+                    eCtx.translate(0, offsetY);
+                    window.drawTextsForSlideOnCtx(eCtx, i);
+                    eCtx.restore();
+                }
+
                 eCtx.fillStyle = 'rgba(100, 116, 139, 0.7)';
                 eCtx.font = 'bold 22px system-ui, sans-serif';
                 eCtx.fillText('Slide ' + (i + 1) + ' / ' + totalSlides, 24, offsetY + 36);
@@ -3434,6 +3449,9 @@ updateConnectionStatusUI();
             link.href = exportCanvas.toDataURL('image/png');
             link.click();
         }
+
+
+ 
 
         function clearCurrentSlide(emit) {
             if (emit && !isAdmin) return;
@@ -4506,11 +4524,12 @@ function toggleChatPanel() {
                 if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
 
                 const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-                const backupData = {
-                    version: 'v14.8',
+                 const backupData = {
+                    version: 'v16.7',
                     savedAt: new Date().toISOString(),
                     reason: reason,
                     slides: (typeof slides !== 'undefined') ? slides : [],
+                    interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
                     chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
                 };
 
@@ -6429,7 +6448,46 @@ window.switchSlide._textWrapped = true;
         link.click();
     };
 
+    // =========================================================================
+    // 2. COMPUNERE TEXTE PENTRU SAVE CURRENT SLIDE & SAVE ALL SLIDES
+    // =========================================================================
+    window.drawTextsForSlideOnCtx = function(targetCtx, slideIdx) {
+        const list = slideTexts.get(slideIdx) || [];
+        list.forEach(t => {
+            const m = measureMultiline(t.val, t.fontSize);
+            targetCtx.save();
+            targetCtx.translate(t.x, t.y);
+            targetCtx.rotate(t.angle || 0);
+            targetCtx.font = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
+            targetCtx.fillStyle = t.color;
+            targetCtx.textBaseline = 'top';
+            m.lines.forEach((line, i) => {
+                targetCtx.fillText(line, 0, i * m.lineHeight);
+            });
+            targetCtx.restore();
+        });
+    };
 
+    window.exportSingleSlideWithTexts = function(slideIdx) {
+        const idx = (typeof slideIdx === 'number') ? slideIdx : ((typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0);
+        const temp = document.createElement('canvas');
+        temp.width = VW();
+        temp.height = VH();
+        const oCtx = temp.getContext('2d');
+
+        oCtx.fillStyle = '#ffffff';
+        oCtx.fillRect(0, 0, temp.width, temp.height);
+        oCtx.drawImage(board, 0, 0);
+        window.drawTextsForSlideOnCtx(oCtx, idx);
+
+        const a = document.createElement('a');
+        a.download = `tabla-slide-${idx + 1}.png`;
+        a.href = temp.toDataURL('image/png');
+        a.click();
+    };
+
+
+    window.getAllInteractiveTexts = () => Object.fromEntries(slideTexts);
 
 })();
 
