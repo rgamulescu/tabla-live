@@ -1648,6 +1648,9 @@ body.guest-mode #live-session-rocker {
     justify-content: center;
     margin: 4px 0;
 }
+
+
+/* Selector compact de culoare (1 cerc activ în #left-dock + paletă extensibilă plutitoare) */
 #active-color-trigger {
     width: 26px;
     height: 26px;
@@ -1655,28 +1658,33 @@ body.guest-mode #live-session-rocker {
     border: 2px solid #ffffff;
     box-shadow: 0 0 0 2px #334155, 0 2px 6px rgba(0, 0, 0, 0.25);
     cursor: pointer;
+    margin: 4px 0;
+    flex-shrink: 0;
     transition: transform 0.15s;
 }
 #active-color-trigger:hover {
     transform: scale(1.1);
 }
 #color-palette-popover {
-    position: absolute;
-    left: 44px;
-    top: 50%;
-    transform: translateY(-50%);
+    position: fixed;
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 999px;
-    padding: 6px 10px;
+    padding: 7px 12px;
     display: none;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
-    z-index: 99999;
+    z-index: 999999;
 }
 #color-palette-popover.open {
     display: flex;
+}
+#color-palette-popover .color-dot {
+    width: 24px !important;
+    height: 24px !important;
+    margin: 0 !important;
+    cursor: pointer;
 }
 
 
@@ -7617,56 +7625,59 @@ document.addEventListener('pointerdown', (e) => {
 
 
 
+
+
 /* ==========================================================================
-   COMPACTARE CERCURI CULORI ÎNTR-UN SINGUR CERC DE REFERINȚĂ + PALETĂ EXTENSIBILĂ
+   COMPACTARE CERCURI CULORI DIN #left-dock ÎNTR-UN SINGUR CERC DE REFERINȚĂ
    ========================================================================== */
 (function initCompactColorPicker() {
-    // Căutăm toate cercurile de culoare din toolbar-ul vertical
-    const toolbar = document.getElementById('toolbar') || document.querySelector('.toolbar, #left-toolbar, [id*="tool"]');
-    if (!toolbar) return;
+    const dock = document.getElementById('left-dock');
+    if (!dock) return;
 
-    const colorBtns = Array.from(toolbar.querySelectorAll('.color-btn, [data-color], button[onclick*="setColor"]'));
-    if (colorBtns.length < 2) return;
+    const colorDots = Array.from(dock.querySelectorAll('.color-dot'));
+    if (colorDots.length < 2) return;
 
-    const wrapper = document.createElement('div');
-    wrapper.className = 'color-picker-wrapper';
-
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
+    const trigger = document.createElement('div');
     trigger.id = 'active-color-trigger';
-    trigger.title = 'Alege culoarea (click pentru toate culorile)';
+    trigger.title = 'Culoare activă (click pentru a alege altă culoare)';
 
     const popover = document.createElement('div');
     popover.id = 'color-palette-popover';
+    document.body.appendChild(popover);
 
-    // Luăm culoarea inițială de pe primul cerc activ (implicit negru)
-    const initialActive = colorBtns.find(b => b.classList.contains('active')) || colorBtns[0];
-    trigger.style.background = initialActive.style.background || initialActive.style.backgroundColor || '#0f172a';
+    // Preluăm culoarea inițială de pe cercul activ (negru)
+    const initialActive = colorDots.find(b => b.classList.contains('active')) || colorDots[0];
+    trigger.style.background = initialActive.style.background || '#000000';
 
-    // Inserăm cercul compact în locul primului cerc de culoare
-    colorBtns[0].parentNode.insertBefore(wrapper, colorBtns[0]);
-    wrapper.appendChild(trigger);
-    wrapper.appendChild(popover);
+    // Inserăm cercul de referință în locul primului cerc din #left-dock
+    colorDots[0].parentNode.insertBefore(trigger, colorDots[0]);
 
-    // Mutăm toate cercurile în panoul extensibil și actualizăm cercul de referință la click
-    colorBtns.forEach(btn => {
-        popover.appendChild(btn);
-        btn.addEventListener('click', () => {
-            const chosenBg = btn.style.background || btn.style.backgroundColor || window.getComputedStyle(btn).backgroundColor;
-            if (chosenBg) trigger.style.background = chosenBg;
+    // Mutăm toate cercurile .color-dot în paleta plutitoare
+    colorDots.forEach(dot => {
+        popover.appendChild(dot);
+        dot.addEventListener('click', () => {
+            trigger.style.background = dot.style.background || window.getComputedStyle(dot).backgroundColor;
             popover.classList.remove('open');
         });
     });
 
-    // Deschide/închide paleta la click pe cercul de referință
+    // Click pe cercul de referință -> deschide/închide paleta exact în dreapta lui
     trigger.addEventListener('click', (e) => {
         e.stopPropagation();
-        popover.classList.toggle('open');
+        if (popover.classList.contains('open')) {
+            popover.classList.remove('open');
+            return;
+        }
+        const rect = trigger.getBoundingClientRect();
+        popover.style.left = (rect.right + 10) + 'px';
+        popover.style.top = (rect.top + rect.height / 2) + 'px';
+        popover.style.transform = 'translateY(-50%)';
+        popover.classList.add('open');
     });
 
-    // Închide paleta dacă dai click oriunde altundeva pe tablă
+    // Click oriunde pe tablă -> închide paleta
     document.addEventListener('click', (e) => {
-        if (!wrapper.contains(e.target)) {
+        if (e.target !== trigger && !popover.contains(e.target)) {
             popover.classList.remove('open');
         }
     });
