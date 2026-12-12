@@ -3094,11 +3094,13 @@ function initPeer() {
         try { peer.destroy(); } catch (e) {}
     }
 
-    // Generăm un ID unic instantaneu (nu mai așteptăm după server să-l genereze)
-    const instantId = 'tabla-' + Math.random().toString(36).substring(2, 9) + '-' + Date.now().toString(36).slice(-4);
-    window.currentRoomId = instantId;
+    // Refolosim ID-ul existent al camerei dacă nu am cerut explicit o sesiune nouă
+    if (forceNewId || !window.currentRoomId) {
+        window.currentRoomId = 'tabla-' + Math.random().toString(36).substring(2, 9) + '-' + Date.now().toString(36).slice(-4);
+    }
+    const activeId = window.currentRoomId;
     const myIdEl = document.getElementById('my-id');
-    if (myIdEl) myIdEl.textContent = instantId;
+    if (myIdEl) myIdEl.textContent = activeId;
 
     peer = new Peer(activeId, {
         host: '0.peerjs.com',
@@ -3115,44 +3117,49 @@ function initPeer() {
         }
     });
 
-
-
-    // Dacă serverul PeerJS nu răspunde în 5 secunde, reîncercăm automat
-    const connectTimeout = setTimeout(() => {
+const connectTimeout = setTimeout(() => {
         if (peer && !peer.open) {
-            document.getElementById('status').innerText = "Se reconectează...";
-            initPeer();
+            initPeer(false);
         }
-    }, 5000);
+    }, 6000);
 
     peer.on('open', (id) => {
         clearTimeout(connectTimeout);
         window.currentRoomId = id;
         if (myIdEl) myIdEl.textContent = id;
-        document.getElementById('status').innerText = "Gata de invitație";
+
+        const statusEl = document.getElementById('status');
+        if (statusEl && (!connections || connections.size === 0)) {
+            statusEl.innerText = "Gata de invitație";
+        }
+
         if (roomToJoin && roomToJoin !== id) {
-            document.getElementById('status').innerText = "Se conectează...";
+            if (statusEl) statusEl.innerText = "Se conectează...";
             setTimeout(() => connectToId(roomToJoin), 500);
         }
     });
 
     peer.on('disconnected', () => {
-        document.getElementById('status').innerText = "Se reconectează...";
-        setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 1500);
+        // Reconectare silențioasă păstrând același ID de invitație
+        setTimeout(() => {
+            if (peer && !peer.destroyed) {
+                try { peer.reconnect(); } catch (e) { initPeer(false); }
+            }
+        }, 2500);
     });
 
     peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        document.getElementById('status').innerText = "Rețea instabilă (" + err.type + ")";
-        if (err.type === 'unavailable-id' || err.type === 'network' || err.type === 'server-error') {
-            setTimeout(() => initPeer(), 2000);
+        if (err.type === 'unavailable-id') {
+            setTimeout(() => initPeer(true), 1500);
+        } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-closed') {
+            setTimeout(() => initPeer(false), 4000);
         }
     });
 
     peer.on('connection', (c) => { setupDataEvents(c); });
     peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
 }
-
 
 
         function connectToId(peerId) {
