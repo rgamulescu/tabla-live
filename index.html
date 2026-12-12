@@ -3158,6 +3158,7 @@ function initPeer(forceNewId = false) {
             }, 300);
         }
 
+
     });
 
     peer.on('disconnected', () => {
@@ -5122,24 +5123,15 @@ function autoSaveSessionBackup(reason = 'manual') {
 
         const sendApprovalNow = () => {
             const payload = { type: 'join_approved' };
-            // 1. Trimitem direct pe conexiunea care a făcut cererea (senderConn)
-            if (typeof senderConn !== 'undefined' && senderConn && senderConn.open) {
-                try { senderConn.send(payload); } catch (e) {}
+            // Folosim exact parametrul `connection` al funcției showAdmitRequestToast!
+            if (connection && connection.open) {
+                try { connection.send(payload); } catch (e) {}
             }
-            // 2. Trimitem și din Map-ul `connections`
             if (typeof connections !== 'undefined' && connections && connections.has(peerId)) {
                 const c = connections.get(peerId);
                 if (c && c.open) {
                     try { c.send(payload); } catch (e) {}
                 }
-            }
-            // 3. Și prin getAllDataConnections() dacă există
-            if (typeof getAllDataConnections === 'function') {
-                getAllDataConnections().forEach(dc => {
-                    if (dc && dc.open && dc.peer === peerId) {
-                        try { dc.send(payload); } catch (e) {}
-                    }
-                });
             }
         };
 
