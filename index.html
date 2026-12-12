@@ -1955,6 +1955,10 @@ body.guest-mode #live-session-rocker {
         return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
+           const urlParams = new URLSearchParams(window.location.search);
+        const roomToJoin = urlParams.get('join');
+        const isAdmin = !roomToJoin;
+
     const overlay = document.createElement('div');
     overlay.id = 'admin-auth-overlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
@@ -2176,7 +2180,8 @@ body.guest-mode #live-session-rocker {
         }
 
         function createNewSlide(emit = true) {
-            if (emit && !isAdmin) return;
+            const isCurrentAdmin = !new URLSearchParams(window.location.search).has('join');
+
             saveCurrentCanvasToSlide();
             slides.push(makeSlide());
             switchSlide(slides.length - 1, false);
@@ -2270,6 +2275,8 @@ body.guest-mode #live-session-rocker {
         }
 
         function openSlideContextMenu(x, y, idx) {
+            if (new URLSearchParams(window.location.search).has('join')) return;
+
             if (typeof isAdmin !== 'undefined' && !isAdmin) return;
             let menu = document.getElementById('slide-context-menu');
             if (!menu) {
@@ -2302,10 +2309,11 @@ body.guest-mode #live-session-rocker {
             if (!list) return;
             list.innerHTML = '';
 
+            const canEditSlides = !new URLSearchParams(window.location.search).has('join');
             slides.forEach((s, idx) => {
                 const item = document.createElement('div');
                 item.className = 'slide-item' + (idx === currentSlideIndex ? ' active' : '');
-                item.draggable = (typeof isAdmin === 'undefined' || isAdmin);
+                item.draggable = canEditSlides;
 
                 item.onclick = () => switchSlide(idx, true);
 
@@ -2315,6 +2323,7 @@ body.guest-mode #live-session-rocker {
                     e.stopPropagation();
                     openSlideContextMenu(e.clientX, e.clientY, idx);
                 };
+
 
                 // Drag & Drop pentru reordonare
                 item.ondragstart = (e) => {
@@ -2350,8 +2359,8 @@ body.guest-mode #live-session-rocker {
                 label.innerText = 'Slide ' + (idx + 1);
                 item.appendChild(label);
 
-                // Buton rapid ⋮ pentru Admin
-                if (typeof isAdmin === 'undefined' || isAdmin) {
+                 // Buton rapid ⋮ pentru Admin
+                if (canEditSlides) {
                     const dotsBtn = document.createElement('button');
                     dotsBtn.type = 'button';
                     dotsBtn.className = 'slide-dots-btn';
@@ -2372,9 +2381,7 @@ body.guest-mode #live-session-rocker {
 
         renderSlidesUI();
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const roomToJoin = urlParams.get('join');
-        const isAdmin = !roomToJoin;
+ 
         let canGuestDraw = false;
 
         if (isAdmin) {
@@ -3361,9 +3368,10 @@ function spawnDummyGuests() {
 
   
 function initPeer(forceNewId = false) {
-    if (peer && !peer.destroyed) {
-        try { peer.destroy(); } catch (e) {}
+     if (window._activePeerInstance && !window._activePeerInstance.destroyed) {
+        try { window._activePeerInstance.destroy(); } catch (e) {}
     }
+
 
     // Refolosim ID-ul existent al camerei dacă nu am cerut explicit o sesiune nouă
     if (forceNewId || !window.currentRoomId) {
@@ -3387,6 +3395,8 @@ function initPeer(forceNewId = false) {
 
         }
     });
+        window._activePeerInstance = peer;
+
 
     const connectTimeout = setTimeout(() => {
         if (peer && !peer.open && !peer.destroyed) {
