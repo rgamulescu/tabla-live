@@ -5730,7 +5730,7 @@ let activeFloatingInput = null;
 
 
 /* ==========================================================================
-   MINI-EDITOR TEXT MULTILINE (✥ MUTĂ + AA/aa + A-/A+ + CULORI + 🗑️ + OK)
+   MINI-EDITOR TEXT + ROTAȚIE CU PIVOT PE CELE 4 COLȚURI OPUSE
    ========================================================================== */
 (function initInteractiveBoardTexts() {
     const container = document.getElementById('board-container');
@@ -5751,7 +5751,7 @@ let activeFloatingInput = null;
     const VH = () => board.height || 900;
 
     let box = document.getElementById('floating-text-box');
-    if (box) box.remove(); // Reconstruim cu noua bară de mini-editor
+    if (box) box.remove();
     box = document.createElement('div');
     box.id = 'floating-text-box';
     box.innerHTML = `
@@ -5775,8 +5775,6 @@ let activeFloatingInput = null;
             </div>
         </div>
     `;
-
-
     container.appendChild(box);
 
     const dragHandle = document.getElementById('floating-text-drag');
@@ -5787,30 +5785,15 @@ let activeFloatingInput = null;
     const delBtn = document.getElementById('floating-text-del');
     const txt = document.getElementById('floating-text-input');
     const okBtn = document.getElementById('floating-text-ok');
-        const cancelBtn = document.getElementById('floating-text-cancel');
-          let backupBeforeEdit = null;
-
-    function cancelEditing() {
-        box.style.display = 'none';
-        txt.value = '';
-        if (backupBeforeEdit) {
-            getTexts().push(backupBeforeEdit);
-            backupBeforeEdit = null;
-        }
-        renderTextsLayer();
-    }
-
-    cancelBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cancelEditing();
-    });
-
-
+    const cancelBtn = document.getElementById('floating-text-cancel');
 
     let caseMode = 'normal';
     let currentVirtualSize = 28;
     let currentTextColor = '#000000';
+    let currentEditAngle = 0;
+    let backupBeforeEdit = null;
 
+    // Obiect text: { val, x, y, fontSize, color, angle } (angle în radiani)
     const slideTexts = new Map();
     function getTexts() {
         const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
@@ -5821,6 +5804,7 @@ let activeFloatingInput = null;
     let textMode = false;
     let dragBox = false;
     let draggedText = null;
+    let rotatingState = null; // { t, pivotWorld, startMouseAngle, startTextAngle, localHandle, localPivot }
     let didMoveText = false;
     let offX = 0, offY = 0, startDownX = 0, startDownY = 0;
 
@@ -5836,33 +5820,110 @@ let activeFloatingInput = null;
         return { w: maxW, h: lines.length * lineHeight, lines, lineHeight };
     }
 
+    // Calculează colțurile unui text în coordonate globale ținând cont de rotație
+    function getTextCorners(t) {
+        const m = measureMultiline(t.val, t.fontSize);
+        const angle = t.angle || 0;
+        const padX = 6, padY = 4;
+        // Colțuri locale față de (t.x, t.y): 0=TL, 1=TR, 2=BR, 3=BL
+        const local = [
+            { lx: -padX, ly: -padY },
+            { lx: m.w + padX, ly: -padY },
+            { lx: m.w + padX, ly: m.h + padY },
+            { lx: -padX, ly: m.h + padY }
+        ];
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const world = local.map(c => ({
+            x: t.x + c.lx * cos - c.ly * sin,
+            y: t.y + c.lx * sin + c.ly * cos
+        }));
+        return { local, world, m };
+    }
+
     function renderTextsLayer() {
         tCtx.clearRect(0, 0, VW(), VH());
         getTexts().forEach(t => {
-            const m = measureMultiline(t.val, t.fontSize);
+            const { world, m } = getTextCorners(t);
+            const angle = t.angle || 0;
+
             tCtx.save();
+            tCtx.translate(t.x, t.y);
+            tCtx.rotate(angle);
             tCtx.font = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
             tCtx.fillStyle = t.color;
             tCtx.textBaseline = 'top';
             m.lines.forEach((line, i) => {
-                tCtx.fillText(line, t.x, t.y + i * m.lineHeight);
+                tCtx.fillText(line, 0, i * m.lineHeight);
             });
 
             if (textMode) {
-                tCtx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+                tCtx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
                 tCtx.lineWidth = 1.5;
-                tCtx.strokeRect(t.x - 6, t.y - 4, m.w + 12, m.h + 6);
+                tCtx.strokeRect(-6, -4, m.w + 12, m.h + 8);
             }
             tCtx.restore();
+
+            // Desenăm cele 4 mânere rotunde pe colțuri când modul 🔤 Text este activ
+            if (textMode) {
+                world.forEach((pt, idx) => {
+                    const isActivePivot = rotatingState && rotatingState.t === t && rotatingState.pivotIdx === idx;
+                    tCtx.save();
+                    tCtx.beginPath();
+                    tCtx.arc(pt.x, pt.y, isActivePivot ? 7 : 5.5, 0, Math.PI * 2);
+                    tCtx.fillStyle = isActivePivot ? '#ef4444' : '#ffffff';
+                    tCtx.fill();
+                    tCtx.lineWidth = 2;
+                    tCtx.strokeStyle = isActivePivot ? '#991b1b' : '#2563eb';
+                    tCtx.stroke();
+                    tCtx.restore();
+                });
+
+                // Afișăm unghiul în grade în timpul rotației
+                if (rotatingState && rotatingState.t === t) {
+                    const deg = Math.round(((angle * 180 / Math.PI) % 360 + 360) % 360);
+                    tCtx.save();
+                    tCtx.font = 'bold 13px sans-serif';
+                    tCtx.fillStyle = '#1e293b';
+                    tCtx.fillText(`${deg}°`, world[1].x + 12, world[1].y - 6);
+                    tCtx.restore();
+                }
+            }
         });
     }
 
+    // Detectează dacă cursorul atinge unul dintre cele 4 colțuri-pivot
+    function hitTestCorner(vx, vy) {
+        const list = getTexts();
+        for (let i = list.length - 1; i >= 0; i--) {
+            const t = list[i];
+            const { local, world } = getTextCorners(t);
+            for (let c = 0; c < 4; c++) {
+                if (Math.hypot(vx - world[c].x, vy - world[c].y) <= 12) {
+                    const pivotIdx = (c + 2) % 4; // Colțul opus pe diagonală devine punct fix!
+                    return {
+                        t,
+                        handleIdx: c,
+                        pivotIdx,
+                        pivotWorld: { ...world[pivotIdx] },
+                        localPivot: { ...local[pivotIdx] }
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
+    // Detectează click/drag în interiorul unui text (inclusiv când este rotit)
     function hitTestText(vx, vy) {
         const list = getTexts();
         for (let i = list.length - 1; i >= 0; i--) {
             const t = list[i];
             const m = measureMultiline(t.val, t.fontSize);
-            if (vx >= t.x - 8 && vx <= t.x + m.w + 8 && vy >= t.y - 6 && vy <= t.y + m.h + 6) {
+            const angle = -(t.angle || 0);
+            const dx = vx - t.x, dy = vy - t.y;
+            const lx = dx * Math.cos(angle) - dy * Math.sin(angle);
+            const ly = dx * Math.sin(angle) + dy * Math.cos(angle);
+            if (lx >= -8 && lx <= m.w + 8 && ly >= -6 && ly <= m.h + 6) {
                 return t;
             }
         }
@@ -5885,127 +5946,124 @@ let activeFloatingInput = null;
         txt.style.color = currentTextColor;
         sizeValSpan.innerText = currentVirtualSize;
 
-        // Auto-redimensionare lățime & înălțime pe măsura liniilor scrise
         tCtx.font = txt.style.font;
-        const lines = (txt.value || 'Scrie...').split('\n');
-        let maxLineW = 110;
+        const lines = (txt.value || 'Scrie aici...').split('\n');
+        let maxLineW = 225;
         lines.forEach(l => {
             const w = tCtx.measureText(l).width;
             if (w > maxLineW) maxLineW = w;
         });
-        txt.style.width = Math.min(r.width - 80, Math.max(120, maxLineW + 22)) + 'px';
-        txt.style.height = 'auto';
-        txt.style.height = Math.max(36, txt.scrollHeight) + 'px';
-    }
-
-    // Controalele din mini-editor (păstrează focusul în textarea)
-    box.querySelector('.floating-text-header').addEventListener('pointerdown', (e) => {
-        if (e.target.id !== 'floating-text-drag') {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-    });
-
-    caseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (caseMode === 'normal') caseMode = 'upper';
-        else if (caseMode === 'upper') caseMode = 'lower';
-        else caseMode = 'normal';
-
-        caseBtn.classList.remove('upper-active', 'lower-active');
-        if (caseMode === 'upper') { caseBtn.innerText = 'AA'; caseBtn.classList.add('upper-active'); txt.value = txt.value.toUpperCase(); }
-        else if (caseMode === 'lower') { caseBtn.innerText = 'aa'; caseBtn.classList.add('lower-active'); txt.value = txt.value.toLowerCase(); }
-        else { caseBtn.innerText = 'Aa'; }
-        syncTextareaAppearance();
-        txt.focus();
-    });
-
-    sizeDownBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentVirtualSize = Math.max(14, currentVirtualSize - 4);
-        syncTextareaAppearance();
-        txt.focus();
-    });
-
-    sizeUpBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentVirtualSize = Math.min(96, currentVirtualSize + 4);
-        syncTextareaAppearance();
-        txt.focus();
-    });
-
-    box.querySelectorAll('.ft-color').forEach(dot => {
-        dot.addEventListener('click', (e) => {
-            e.stopPropagation();
-            box.querySelectorAll('.ft-color').forEach(d => d.classList.remove('active'));
-            dot.classList.add('active');
-            currentTextColor = dot.dataset.col;
-            syncTextareaAppearance();
-            txt.focus();
-        });
-    });
-
-    delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        box.style.display = 'none';
-        txt.value = '';
-        backupBeforeEdit = null;
-        renderTextsLayer();
-    });
-
-
-    txt.addEventListener('input', () => {
-        if (caseMode === 'upper' && txt.value !== txt.value.toUpperCase()) txt.value = txt.value.toUpperCase();
-        else if (caseMode === 'lower' && txt.value !== txt.value.toLowerCase()) txt.value = txt.value.toLowerCase();
-        syncTextareaAppearance();
-    });
-
-    window.activateBoardText = function() {
-        if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') commitSelection();
-        const sb = document.getElementById('sel-bar');
-        if (sb) sb.style.display = 'none';
-
-        textMode = true;
-        try { currentTool = 'text'; } catch (e) {}
-        document.querySelectorAll('#left-dock .tool-icon, #left-dock .dock-btn').forEach(b => b.classList.remove('active-tool'));
-        const btn = document.getElementById('tool-text');
-        if (btn) btn.classList.add('active-tool');
-        board.style.cursor = 'text';
-        renderTextsLayer();
-    };
-
-    document.addEventListener('click', (e) => {
-        const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
-        if (otherTool && textMode) {
-            saveBoxText();
-            textMode = false;
-            const btn = document.getElementById('tool-text');
-            if (btn) btn.classList.remove('active-tool');
-            renderTextsLayer();
-        }
-    }, true);
-
-function openBox(clientX, clientY, val = '', customSize = null, customCol = null) {
+txt.style.width = Math.min(r.width - 60, Math.max(225, maxLineW + 24)) + 'px';
+txt.style.height = 'auto';
+txt.style.height = Math.max(36, txt.scrollHeight) + 'px';
+}
+box.querySelector('.floating-text-header').addEventListener('pointerdown', (e) => {
+if (e.target.id !== 'floating-text-drag') { e.preventDefault(); e.stopPropagation(); }
+});
+box.querySelector('.floating-text-footer').addEventListener('pointerdown', (e) => {
+e.preventDefault(); e.stopPropagation();
+});
+caseBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+if (caseMode === 'normal') caseMode = 'upper';
+else if (caseMode === 'upper') caseMode = 'lower';
+else caseMode = 'normal';
+caseBtn.classList.remove('upper-active', 'lower-active');
+if (caseMode === 'upper') { caseBtn.innerText = 'AA'; caseBtn.classList.add('upper-active'); txt.value = txt.value.toUpperCase(); }
+else if (caseMode === 'lower') { caseBtn.innerText = 'aa'; caseBtn.classList.add('lower-active'); txt.value = txt.value.toLowerCase(); }
+else { caseBtn.innerText = 'Aa'; }
+syncTextareaAppearance();
+txt.focus();
+});
+sizeDownBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+currentVirtualSize = Math.max(14, currentVirtualSize - 4);
+syncTextareaAppearance();
+txt.focus();
+});
+sizeUpBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+currentVirtualSize = Math.min(96, currentVirtualSize + 4);
+syncTextareaAppearance();
+txt.focus();
+});
+box.querySelectorAll('.ft-color').forEach(dot => {
+dot.addEventListener('click', (e) => {
+e.stopPropagation();
+box.querySelectorAll('.ft-color').forEach(d => d.classList.remove('active'));
+dot.classList.add('active');
+currentTextColor = dot.dataset.col;
+syncTextareaAppearance();
+txt.focus();
+});
+});
+delBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+box.style.display = 'none';
+txt.value = '';
+backupBeforeEdit = null;
+renderTextsLayer();
+});
+function cancelEditing() {
+box.style.display = 'none';
+txt.value = '';
+if (backupBeforeEdit) {
+getTexts().push(backupBeforeEdit);
+backupBeforeEdit = null;
+}
+renderTextsLayer();
+}
+cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); cancelEditing(); });
+txt.addEventListener('input', () => {
+if (caseMode === 'upper' && txt.value !== txt.value.toUpperCase()) txt.value = txt.value.toUpperCase();
+else if (caseMode === 'lower' && txt.value !== txt.value.toLowerCase()) txt.value = txt.value.toLowerCase();
+syncTextareaAppearance();
+});
+window.activateBoardText = function() {
+if (typeof selBox !== 'undefined' && selBox && typeof commitSelection === 'function') commitSelection();
+const sb = document.getElementById('sel-bar');
+if (sb) sb.style.display = 'none';
+textMode = true;
+try { currentTool = 'text'; } catch (e) {}
+document.querySelectorAll('#left-dock .tool-icon, #left-dock .dock-btn').forEach(b => b.classList.remove('active-tool'));
+const btn = document.getElementById('tool-text');
+if (btn) btn.classList.add('active-tool');
+board.style.cursor = 'text';
+renderTextsLayer();
+};
+document.addEventListener('click', (e) => {
+const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
+if (otherTool && textMode) {
+saveBoxText();
+textMode = false;
+const btn = document.getElementById('tool-text');
+if (btn) btn.classList.remove('active-tool');
+renderTextsLayer();
+}
+}, true);
+function openBox(clientX, clientY, val = '', customSize = null, customCol = null, customAngle = 0) {
 const r = board.getBoundingClientRect();
+currentEditAngle = customAngle || 0;
 if (customSize) currentVirtualSize = customSize;
 if (customCol) {
 currentTextColor = customCol;
 box.querySelectorAll('.ft-color').forEach(d => d.classList.toggle('active', d.dataset.col === customCol));
 }
 txt.value = val;
-box.style.left = Math.max(4, Math.min(r.width - 180, clientX - r.left)) + 'px';
-box.style.top = Math.max(4, Math.min(r.height - 80, clientY - r.top - 30)) + 'px';
+box.style.left = Math.max(4, Math.min(r.width - 250, clientX - r.left)) + 'px';
+box.style.top = Math.max(4, Math.min(r.height - 110, clientY - r.top - 32)) + 'px';
 box.style.display = 'flex';
 syncTextareaAppearance();
 setTimeout(() => { txt.focus(); txt.select(); }, 10);
 }
 function editExistingText(t) {
+backupBeforeEdit = { ...t };
 const list = getTexts();
 const idx = list.indexOf(t);
 if (idx > -1) list.splice(idx, 1);
 renderTextsLayer();
 const r = board.getBoundingClientRect();
-openBox(r.left + t.x * (r.width / VW()) - 6, r.top + t.y * (r.height / VH()) + 26, t.val, t.fontSize, t.color);
+openBox(r.left + t.x * (r.width / VW()) - 6, r.top + t.y * (r.height / VH()) + 28, t.val, t.fontSize, t.color, t.angle || 0);
 }
 function saveBoxText() {
 if (box.style.display !== 'flex') return;
@@ -6014,31 +6072,28 @@ const inRect = txt.getBoundingClientRect();
 const bRect = board.getBoundingClientRect();
 box.style.display = 'none';
 txt.value = '';
+backupBeforeEdit = null;
 if (val.trim()) {
 const vx = (inRect.left - bRect.left + 8) * (VW() / bRect.width);
-const vy = (inRect.top - bRect.top + 5) * (VH() / bRect.height);
+const vy = (inRect.top - bRect.top + 6) * (VH() / bRect.height);
 getTexts().push({
 val,
 x: vx,
 y: vy,
 fontSize: currentVirtualSize,
-color: currentTextColor
+color: currentTextColor,
+angle: currentEditAngle
 });
 }
+currentEditAngle = 0;
 renderTextsLayer();
 }
 okBtn.addEventListener('click', (e) => { e.stopPropagation(); saveBoxText(); });
-    txt.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault();
-            saveBoxText();
-        } else if (e.key === 'Escape') {
-            e.preventDefault();
-            cancelEditing();
-        }
-    });
-
+txt.addEventListener('keydown', (e) => {
+e.stopPropagation();
+if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveBoxText(); }
+else if (e.key === 'Escape') { e.preventDefault(); cancelEditing(); }
+});
 dragHandle.addEventListener('pointerdown', (e) => {
 e.preventDefault(); e.stopPropagation();
 dragBox = true;
@@ -6060,6 +6115,20 @@ const hit = hitTestText(pt.x, pt.y);
 if (hit) editExistingText(hit);
 return;
 }
+// 1. Verificăm întâi dacă s-a apucat unul dintre cele 4 colțuri pentru ROTAȚIE CU PIVOT OPUS
+const cornerHit = hitTestCorner(pt.x, pt.y);
+if (cornerHit) {
+const startMouseAngle = Math.atan2(pt.y - cornerHit.pivotWorld.y, pt.x - cornerHit.pivotWorld.x);
+rotatingState = {
+...cornerHit,
+startMouseAngle,
+startTextAngle: cornerHit.t.angle || 0
+};
+board.style.cursor = 'crosshair';
+renderTextsLayer();
+return;
+}
+// 2. Altfel verificăm dacă s-a apucat corpul textului pentru MUTARE / EDITARE
 const hit = hitTestText(pt.x, pt.y);
 if (hit) {
 draggedText = hit;
@@ -6076,17 +6145,42 @@ return;
 }
 if (!textMode) return;
 const pt = toVirtual(e.clientX, e.clientY);
+// Rotație în jurul colțului opus fix!
+if (rotatingState) {
+const curMouseAngle = Math.atan2(pt.y - rotatingState.pivotWorld.y, pt.x - rotatingState.pivotWorld.x);
+let newAngle = rotatingState.startTextAngle + (curMouseAngle - rotatingState.startMouseAngle);
+// Dacă ții Shift apăsat, fixează unghiul din 15° în 15°
+if (e.shiftKey) {
+const step = Math.PI / 12;
+newAngle = Math.round(newAngle / step) * step;
+}
+rotatingState.t.angle = newAngle;
+// Recalculăm originea (t.x, t.y) astfel încât colțul opus (pivotWorld) să rămână 100% NEMISCAT!
+const cos = Math.cos(newAngle), sin = Math.sin(newAngle);
+rotatingState.t.x = rotatingState.pivotWorld.x - (rotatingState.localPivot.lx * cos - rotatingState.localPivot.ly * sin);
+rotatingState.t.y = rotatingState.pivotWorld.y - (rotatingState.localPivot.lx * sin + rotatingState.localPivot.ly * cos);
+renderTextsLayer();
+return;
+}
 if (draggedText) {
 if (Math.hypot(pt.x - startDownX, pt.y - startDownY) > 4) didMoveText = true;
 draggedText.x = pt.x - offX;
 draggedText.y = pt.y - offY;
 renderTextsLayer();
 } else if (container.contains(e.target)) {
-board.style.cursor = hitTestText(pt.x, pt.y) ? 'grab' : 'text';
+if (hitTestCorner(pt.x, pt.y)) board.style.cursor = 'crosshair';
+else if (hitTestText(pt.x, pt.y)) board.style.cursor = 'grab';
+else board.style.cursor = 'text';
 }
 }, true);
 window.addEventListener('pointerup', (e) => {
 if (dragBox) { dragBox = false; return; }
+if (rotatingState) {
+rotatingState = null;
+board.style.cursor = 'text';
+renderTextsLayer();
+return;
+}
 if (!textMode) return;
 if (draggedText) {
 const t = draggedText;
@@ -6099,6 +6193,23 @@ if (!box.contains(e.target) && container.contains(e.target) && box.style.display
 openBox(e.clientX, e.clientY, '');
 }
 }, true);
+// Radiera din Toolbar (🧹) șterge și textele (inclusiv rotite)
+let isErasingTexts = false;
+board.addEventListener('pointerdown', (e) => {
+if (typeof currentTool !== 'undefined' && currentTool === 'eraser') {
+isErasingTexts = true;
+const pt = toVirtual(e.clientX, e.clientY);
+const hit = hitTestText(pt.x, pt.y);
+if (hit) { getTexts().splice(getTexts().indexOf(hit), 1); renderTextsLayer(); }
+}
+}, true);
+board.addEventListener('pointermove', (e) => {
+if (!isErasingTexts || (typeof currentTool !== 'undefined' && currentTool !== 'eraser')) return;
+const pt = toVirtual(e.clientX, e.clientY);
+const hit = hitTestText(pt.x, pt.y);
+if (hit) { getTexts().splice(getTexts().indexOf(hit), 1); renderTextsLayer(); }
+}, true);
+window.addEventListener('pointerup', () => { isErasingTexts = false; }, true);
 if (typeof window.switchSlide === 'function' && !window.switchSlide._textWrapped) {
 const origSwitch = window.switchSlide;
 window.switchSlide = function() {
@@ -6108,35 +6219,9 @@ setTimeout(renderTextsLayer, 40);
 };
 window.switchSlide._textWrapped = true;
 }
-    // Radiera din Toolbar (🧹) șterge atât desenul, cât și textele atinse
-    let isErasingTexts = false;
-    board.addEventListener('pointerdown', (e) => {
-        if (typeof currentTool !== 'undefined' && currentTool === 'eraser') {
-            isErasingTexts = true;
-            const pt = toVirtual(e.clientX, e.clientY);
-            const hit = hitTestText(pt.x, pt.y);
-            if (hit) {
-                const list = getTexts();
-                list.splice(list.indexOf(hit), 1);
-                renderTextsLayer();
-            }
-        }
-    }, true);
-
-    board.addEventListener('pointermove', (e) => {
-        if (!isErasingTexts || (typeof currentTool !== 'undefined' && currentTool !== 'eraser')) return;
-        const pt = toVirtual(e.clientX, e.clientY);
-        const hit = hitTestText(pt.x, pt.y);
-        if (hit) {
-            const list = getTexts();
-            list.splice(list.indexOf(hit), 1);
-            renderTextsLayer();
-        }
-    }, true);
-
-    window.addEventListener('pointerup', () => { isErasingTexts = false; }, true);
-
 })();
+
+
 
 
 
