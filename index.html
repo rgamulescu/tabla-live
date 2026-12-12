@@ -2052,12 +2052,15 @@ body.guest-session #btn-raise-hand {
             renderSlidesUI();
         }
 
-        function pushHistoryState() {
+         function pushHistoryState() {
             const s = slides.at(currentSlideIndex);
+            if (!s) return;
+            if (!Array.isArray(s.history)) s.history = [];
             s.history.push(canvas.toDataURL());
             if (s.history.length > 25) s.history.shift();
-            s.redoStack = new Array();
+            s.redoStack = [];
         }
+
 
         function restoreCanvasFromDataUrl(dataUrl, callback) {
             ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
@@ -4755,7 +4758,13 @@ function autoSaveSessionBackup(reason = 'manual') {
     function resetBoardForNewLiveSession() {
         if (typeof slides !== 'undefined') {
             slides.length = 0;
-            slides.push({ drawing: '', bgSrc: '' });
+            slides.push({
+                id: Date.now(),
+                drawing: '',
+                bgSrc: '',
+                history: [],
+                redoStack: []
+            });
         }
         if (typeof currentSlideIndex !== 'undefined') currentSlideIndex = 0;
         if (typeof canvas !== 'undefined' && canvas) {
@@ -4770,6 +4779,7 @@ function autoSaveSessionBackup(reason = 'manual') {
             window.restoreAllInteractiveTexts({});
         }
         if (typeof renderSlidesUI === 'function') renderSlidesUI();
+        if (typeof pushHistoryState === 'function') pushHistoryState();
     }
 
  
