@@ -3433,18 +3433,27 @@ updateConnectionStatusUI();
 
   
 
+
         function getInviteUrl() {
-    const domId = (document.getElementById('my-id')?.innerText || '').trim();
-    const myId = (typeof peer !== 'undefined' && peer && peer.id) ? peer.id : domId;
+    const el = document.getElementById('my-id');
+    const domId = (el?.dataset?.id || el?.getAttribute('data-peer-id') || el?.innerText || '').trim();
+    
+    const myId = (typeof peer !== 'undefined' && peer && peer.id) ? peer.id
+               : (typeof myPeer !== 'undefined' && myPeer && myPeer.id) ? myPeer.id
+               : (typeof hostPeer !== 'undefined' && hostPeer && hostPeer.id) ? hostPeer.id
+               : (typeof myPeerId !== 'undefined' && myPeerId) ? myPeerId
+               : (typeof localPeerId !== 'undefined' && localPeerId) ? localPeerId
+               : domId;
 
     if (!myId || myId.includes('pregătește') || myId.includes('...')) {
-        alert('Sesiunea încă se conectează la server ("Se pregătește..."). Așteaptă 2 secunde să apară ID-ul și încearcă din nou!');
+        alert('Sesiunea încă se conectează la server. Așteaptă 2 secunde să apară ID-ul și încearcă din nou!');
         return '';
     }
 
     const base = window.location.href.split('?')[0];
     return base + '?join=' + encodeURIComponent(myId);
 }
+
 
 function copyInviteLink() {
     const link = getInviteUrl();
