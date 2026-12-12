@@ -3094,7 +3094,7 @@ function spawnDummyGuests() {
             } else {
                 statusEl.innerText = 'Gata de invitație';
                 statusEl.classList.remove('connected');
-                document.getElementById('hangup-btn').style.display = 'none';
+                document.getElementById('hangup-btn')?.style.display = 'none';
             }
             renderGuestsControlUI();
             updateVideoLayout();
@@ -4755,7 +4755,11 @@ function autoSaveSessionBackup(reason = 'manual') {
         <button type="button" class="live-rocker-side off-side" style="border:none; cursor:pointer; pointer-events:auto;">OFF</button>
         <button type="button" class="live-rocker-side on-side" style="border:none; cursor:pointer; pointer-events:auto;">ON</button>
     `;
-    oldBtn.replaceWith(rocker);
+    
+    oldBtn.parentNode.insertBefore(rocker, oldBtn);
+    oldBtn.style.setProperty('display', 'none', 'important');
+    oldBtn.id = 'hangup-btn';
+
 
     const offSide = rocker.querySelector('.off-side');
     const onSide = rocker.querySelector('.on-side');
