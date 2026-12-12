@@ -1640,6 +1640,52 @@ body.guest-mode #live-session-rocker {
 }
 
 
+/* Selector compact de culoare (1 cerc activ în toolbar + paletă extensibilă) */
+.color-picker-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 4px 0;
+}
+#active-color-trigger {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 2px #334155, 0 2px 6px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+#active-color-trigger:hover {
+    transform: scale(1.1);
+}
+#color-palette-popover {
+    position: absolute;
+    left: 44px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 6px 10px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    z-index: 99999;
+}
+#color-palette-popover.open {
+    display: flex;
+}
+
+
+
+
+
+
+
+
     </style>
 
 
@@ -7568,6 +7614,64 @@ document.addEventListener('pointerdown', (e) => {
         }, 400);
     });
 })();
+
+
+
+/* ==========================================================================
+   COMPACTARE CERCURI CULORI ÎNTR-UN SINGUR CERC DE REFERINȚĂ + PALETĂ EXTENSIBILĂ
+   ========================================================================== */
+(function initCompactColorPicker() {
+    // Căutăm toate cercurile de culoare din toolbar-ul vertical
+    const toolbar = document.getElementById('toolbar') || document.querySelector('.toolbar, #left-toolbar, [id*="tool"]');
+    if (!toolbar) return;
+
+    const colorBtns = Array.from(toolbar.querySelectorAll('.color-btn, [data-color], button[onclick*="setColor"]'));
+    if (colorBtns.length < 2) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'color-picker-wrapper';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.id = 'active-color-trigger';
+    trigger.title = 'Alege culoarea (click pentru toate culorile)';
+
+    const popover = document.createElement('div');
+    popover.id = 'color-palette-popover';
+
+    // Luăm culoarea inițială de pe primul cerc activ (implicit negru)
+    const initialActive = colorBtns.find(b => b.classList.contains('active')) || colorBtns[0];
+    trigger.style.background = initialActive.style.background || initialActive.style.backgroundColor || '#0f172a';
+
+    // Inserăm cercul compact în locul primului cerc de culoare
+    colorBtns[0].parentNode.insertBefore(wrapper, colorBtns[0]);
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(popover);
+
+    // Mutăm toate cercurile în panoul extensibil și actualizăm cercul de referință la click
+    colorBtns.forEach(btn => {
+        popover.appendChild(btn);
+        btn.addEventListener('click', () => {
+            const chosenBg = btn.style.background || btn.style.backgroundColor || window.getComputedStyle(btn).backgroundColor;
+            if (chosenBg) trigger.style.background = chosenBg;
+            popover.classList.remove('open');
+        });
+    });
+
+    // Deschide/închide paleta la click pe cercul de referință
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popover.classList.toggle('open');
+    });
+
+    // Închide paleta dacă dai click oriunde altundeva pe tablă
+    document.addEventListener('click', (e) => {
+        if (!wrapper.contains(e.target)) {
+            popover.classList.remove('open');
+        }
+    });
+})();
+
 
 
 
