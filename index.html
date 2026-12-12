@@ -3185,13 +3185,27 @@ function initPeer(forceNewId = false) {
 
 
         function connectToId(peerId) {
-            const c = peer.connect(peerId);
+            const c = peer.connect(peerId, { reliable: true });
+
+            c.on('data', (msg) => {
+                if (msg && msg.type === 'join_approved') {
+                    window._guestIsApproved = true;
+                    const ov = document.getElementById('waiting-room-overlay');
+                    if (ov) {
+                        ov.style.setProperty('display', 'none', 'important');
+                        ov.remove();
+                    }
+                }
+            });
+
             setupDataEvents(c);
+
             if (localStream) {
                 const call = peer.call(peerId, localStream);
                 setupCallEvents(call);
             }
         }
+
 
         function setupDataEvents(c) {
             c.on('open', () => {
