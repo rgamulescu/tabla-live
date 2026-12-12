@@ -3929,6 +3929,7 @@ function toggleChatPanel() {
 
          window.addEventListener('pointerup', () => {
              if (draggingSplit) { draggingSplit = false; resizerEl.classList.remove('dragging'); }
+
          });
      }
      window.addEventListener('resize', updateSplitLayout);
@@ -6173,52 +6174,166 @@ else if (hitTestText(pt.x, pt.y)) board.style.cursor = 'grab';
 else board.style.cursor = 'text';
 }
 }, true);
-window.addEventListener('pointerup', (e) => {
-if (dragBox) { dragBox = false; return; }
-if (rotatingState) {
-rotatingState = null;
-board.style.cursor = 'text';
-renderTextsLayer();
-return;
-}
-if (!textMode) return;
-if (draggedText) {
-const t = draggedText;
-draggedText = null;
-board.style.cursor = 'grab';
-if (!didMoveText) editExistingText(t);
-return;
-}
-if (!box.contains(e.target) && container.contains(e.target) && box.style.display !== 'flex') {
-openBox(e.clientX, e.clientY, '');
-}
-}, true);
-// Radiera din Toolbar (🧹) șterge și textele (inclusiv rotite)
-let isErasingTexts = false;
-board.addEventListener('pointerdown', (e) => {
-if (typeof currentTool !== 'undefined' && currentTool === 'eraser') {
-isErasingTexts = true;
-const pt = toVirtual(e.clientX, e.clientY);
-const hit = hitTestText(pt.x, pt.y);
-if (hit) { getTexts().splice(getTexts().indexOf(hit), 1); renderTextsLayer(); }
-}
-}, true);
-board.addEventListener('pointermove', (e) => {
-if (!isErasingTexts || (typeof currentTool !== 'undefined' && currentTool !== 'eraser')) return;
-const pt = toVirtual(e.clientX, e.clientY);
-const hit = hitTestText(pt.x, pt.y);
-if (hit) { getTexts().splice(getTexts().indexOf(hit), 1); renderTextsLayer(); }
-}, true);
-window.addEventListener('pointerup', () => { isErasingTexts = false; }, true);
+    window.addEventListener('pointerup', (e) => {
+        if (dragBox) { dragBox = false; return; }
+        if (rotatingState) {
+            rotatingState = null;
+            board.style.cursor = 'text';
+            renderTextsLayer();
+            if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+            return;
+        }
+        if (!textMode) return;
+
+        if (draggedText) {
+            const t = draggedText;
+            draggedText = null;
+            board.style.cursor = 'grab';
+            if (!didMoveText) {
+                editExistingText(t);
+            } else {
+                if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+            }
+            return;
+        }
+
+        if (!box.contains(e.target) && container.contains(e.target) && box.style.display !== 'flex') {
+            openBox(e.clientX, e.clientY, '');
+        }
+    }, true);
+
+
+     // Radiera din Toolbar (🧹) șterge și textele (inclusiv rotite)
+    let isErasingTexts = false;
+    board.addEventListener('pointerdown', (e) => {
+        if (typeof currentTool !== 'undefined' && currentTool === 'eraser') {
+            isErasingTexts = true;
+            const pt = toVirtual(e.clientX, e.clientY);
+            const hit = hitTestText(pt.x, pt.y);
+            if (hit) {
+                getTexts().splice(getTexts().indexOf(hit), 1);
+                renderTextsLayer();
+                if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+            }
+        }
+    }, true);
+
+    board.addEventListener('pointermove', (e) => {
+        if (!isErasingTexts || (typeof currentTool !== 'undefined' && currentTool !== 'eraser')) return;
+        const pt = toVirtual(e.clientX, e.clientY);
+        const hit = hitTestText(pt.x, pt.y);
+        if (hit) {
+            getTexts().splice(getTexts().indexOf(hit), 1);
+            renderTextsLayer();
+            if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+        }
+    }, true);
+
+    window.addEventListener('pointerup', () => { isErasingTexts = false; }, true);
+
+
+
 if (typeof window.switchSlide === 'function' && !window.switchSlide._textWrapped) {
 const origSwitch = window.switchSlide;
 window.switchSlide = function() {
 saveBoxText();
 origSwitch.apply(this, arguments);
 setTimeout(renderTextsLayer, 40);
+setTimeout(() => { renderTextsLayer(); if (window.broadcastTextsToGuests) window.broadcastTextsToGuests(); }, 50);
+
 };
 window.switchSlide._textWrapped = true;
 }
+
+    // =========================================================================
+    // 1. SINCRONIZARE LIVE CĂTRE ELEVI (PeerJS) + RECEPȚIE PE ECRANUL ELEVULUI
+    // =========================================================================
+    window.broadcastTextsToGuests = function() {
+        const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+        const payload = {
+            type: 'sync_interactive_texts',
+            slideIndex: idx,
+            texts: getTexts()
+        };
+
+        // Trimitem către toate conexiunile active (multi-guest sau 1-la-1)
+        if (typeof guests !== 'undefined' && Array.isArray(guests)) {
+            guests.forEach(g => {
+                if (g && g.conn && g.conn.open) g.conn.send(payload);
+            });
+        }
+        if (typeof conn !== 'undefined' && conn && conn.open) {
+            conn.send(payload);
+        }
+    };
+
+    // Aplicăm datele primite de la profesor (sau de la un elev cu drept de desen)
+    window.applyReceivedInteractiveTexts = function(data) {
+        if (!data || data.type !== 'sync_interactive_texts') return;
+        const idx = (typeof data.slideIndex === 'number') ? data.slideIndex : 0;
+        slideTexts.set(idx, Array.isArray(data.texts) ? data.texts : []);
+        renderTextsLayer();
+    };
+
+    // Ne legăm automat la orice conexiune PeerJS deschisă pentru a recepționa textele
+    function attachTextListenerToConn(c) {
+        if (!c || c._textSyncAttached) return;
+        c._textSyncAttached = true;
+        c.on('data', (d) => {
+            if (d && d.type === 'sync_interactive_texts') {
+                window.applyReceivedInteractiveTexts(d);
+            }
+        });
+        // Dacă suntem Admin, trimitem imediat textele existente unui elev nou conectat
+        if (typeof isAdmin === 'undefined' || isAdmin) {
+            setTimeout(() => window.broadcastTextsToGuests(), 600);
+        }
+    }
+
+    setInterval(() => {
+        if (typeof conn !== 'undefined' && conn) attachTextListenerToConn(conn);
+        if (typeof guests !== 'undefined' && Array.isArray(guests)) {
+            guests.forEach(g => { if (g && g.conn) attachTextListenerToConn(g.conn); });
+        }
+    }, 1000);
+
+    // =========================================================================
+    // 2. EXPORT PNG COMPLET (COMBINĂ TABLA + TEXTELE ROTITE ÎN POZA DESCĂRCATĂ)
+    // =========================================================================
+    window.exportBoardWithTextsPNG = function(filename) {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = VW();
+        tempCanvas.height = VH();
+        const outCtx = tempCanvas.getContext('2d');
+
+        // 1. Fundal alb (în caz că tabla este transparentă) + desenul principal
+        outCtx.fillStyle = '#ffffff';
+        outCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+        outCtx.drawImage(board, 0, 0);
+
+        // 2. Desenăm textele slide-ului curent fără chenare/mânere de editare
+        getTexts().forEach(t => {
+            const m = measureMultiline(t.val, t.fontSize);
+            outCtx.save();
+            outCtx.translate(t.x, t.y);
+            outCtx.rotate(t.angle || 0);
+            outCtx.font = `bold ${t.fontSize}px system-ui, -apple-system, sans-serif`;
+            outCtx.fillStyle = t.color;
+            outCtx.textBaseline = 'top';
+            m.lines.forEach((line, i) => {
+                outCtx.fillText(line, 0, i * m.lineHeight);
+            });
+            outCtx.restore();
+        });
+
+        const link = document.createElement('a');
+        link.download = filename || `tabla-slide-${(typeof currentSlideIndex !== 'undefined' ? currentSlideIndex + 1 : 1)}.png`;
+        link.href = tempCanvas.toDataURL('image/png');
+        link.click();
+    };
+
+
+
 })();
 
 
@@ -6417,6 +6532,8 @@ document.addEventListener('pointerdown', (e) => {
             });
         }
         renderTextsLayer();
+        if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+
     }
 
 
