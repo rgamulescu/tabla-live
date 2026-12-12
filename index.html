@@ -3089,7 +3089,7 @@ function spawnDummyGuests() {
         }
 
   
-function initPeer() {
+function initPeer(forceNewId = false) {
     if (peer && !peer.destroyed) {
         try { peer.destroy(); } catch (e) {}
     }
@@ -4765,15 +4765,16 @@ function autoSaveSessionBackup(reason = 'manual') {
             updateRockerUI(false, 'Gata de invitație');
         } 
         // 2. Ești pe OFF -> apeși ca să treci pe ON (salvezi munca offline și pornești o Sesiune Live nouă)
-        else {
+         else {
             if (!confirm('Pornești o SESIUNE LIVE NOUĂ (ON)?\n\nMunca ta offline este salvată, iar tabla se va curăța pentru noua sesiune.')) return;
 
             saveCurrentSessionSilently();
             resetBoardForNewLiveSession();
             updateRockerUI(true, 'Gata de invitație');
 
-            if (typeof initPeer === 'function') initPeer();
+            if (typeof initPeer === 'function') initPeer(true);
         }
+
     });
 })();
 
