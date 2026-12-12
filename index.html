@@ -2993,32 +2993,65 @@ function spawnDummyGuests() {
             updateVideoLayout();
         }
 
-        function initPeer() {
-            peer = new Peer();
-                        peer.on('open', (id) => {
-                window.currentRoomId = id;
-                const myIdEl = document.getElementById('my-id');
-                if (myIdEl) myIdEl.textContent = id;
-                document.getElementById('status').innerText = "Gata de invitație";
-                if (roomToJoin && roomToJoin !== id) {
-                    document.getElementById('status').innerText = "Se conectează...";
-                    setTimeout(() => connectToId(roomToJoin), 800);
-                }
-            });
+  
+function initPeer() {
+    if (peer && !peer.destroyed) {
+        try { peer.destroy(); } catch (e) {}
+    }
 
-            peer.on('disconnected', () => {
-                document.getElementById('status').innerText = "Se reconectează...";
-                setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
-            });
-            peer.on('error', (err) => {
-                document.getElementById('status').innerText = "Rețea instabilă (" + err.type + ")";
-                if (err.type === 'network' || err.type === 'server-error') {
-                    setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 3000);
-                }
-            });
-            peer.on('connection', (c) => { setupDataEvents(c); });
-            peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
+    // Generăm un ID unic instantaneu (nu mai așteptăm după server să-l genereze)
+    const instantId = 'tabla-' + Math.random().toString(36).substring(2, 9) + '-' + Date.now().toString(36).slice(-4);
+    window.currentRoomId = instantId;
+    const myIdEl = document.getElementById('my-id');
+    if (myIdEl) myIdEl.textContent = instantId;
+
+    peer = new Peer(instantId, {
+        debug: 1,
+        config: {
+            iceServers: [
+                { urls: 'stun:https://google.com' },
+                { urls: 'stun:https://google.com' }
+            ]
         }
+    });
+
+    // Dacă serverul PeerJS nu răspunde în 5 secunde, reîncercăm automat
+    const connectTimeout = setTimeout(() => {
+        if (peer && !peer.open) {
+            document.getElementById('status').innerText = "Se reconectează...";
+            initPeer();
+        }
+    }, 5000);
+
+    peer.on('open', (id) => {
+        clearTimeout(connectTimeout);
+        window.currentRoomId = id;
+        if (myIdEl) myIdEl.textContent = id;
+        document.getElementById('status').innerText = "Gata de invitație";
+        if (roomToJoin && roomToJoin !== id) {
+            document.getElementById('status').innerText = "Se conectează...";
+            setTimeout(() => connectToId(roomToJoin), 500);
+        }
+    });
+
+    peer.on('disconnected', () => {
+        document.getElementById('status').innerText = "Se reconectează...";
+        setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 1500);
+    });
+
+    peer.on('error', (err) => {
+        clearTimeout(connectTimeout);
+        document.getElementById('status').innerText = "Rețea instabilă (" + err.type + ")";
+        if (err.type === 'unavailable-id' || err.type === 'network' || err.type === 'server-error') {
+            setTimeout(() => initPeer(), 2000);
+        }
+    });
+
+    peer.on('connection', (c) => { setupDataEvents(c); });
+    peer.on('call', (call) => { call.answer(localStream); setupCallEvents(call); });
+}
+
+
 
         function connectToId(peerId) {
             const c = peer.connect(peerId);
