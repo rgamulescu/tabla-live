@@ -1546,6 +1546,14 @@ body.guest-session #btn-raise-hand {
     color: #ffffff;
 }
 
+/* Când serverul nu este încă pregătit ("Se pregătește..." / offline), ON este greyed out */
+.live-rocker-switch.on-disabled .on-side {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    cursor: not-allowed !important;
+    opacity: 0.75;
+}
+
 
 
     </style>
@@ -4642,9 +4650,8 @@ function autoSaveSessionBackup(reason = 'manual') {
 
 
 
-
 /* ==========================================================================
-   ÎNTRERUPĂTOR SESIUNE LIVE (PORNEȘTE PE OFF ROȘU + GATA DE INVITAȚIE)
+   ÎNTRERUPĂTOR SESIUNE LIVE (ON GREYED-OUT PÂNĂ LA "GATA DE INVITAȚIE")
    ========================================================================== */
 (function initLiveRockerSwitch() {
     window._isLiveSessionOn = false;
@@ -4657,13 +4664,36 @@ function autoSaveSessionBackup(reason = 'manual') {
 
     const rocker = document.createElement('div');
     rocker.id = 'live-session-rocker';
-    rocker.className = 'live-rocker-switch is-off'; // Pornește cu OFF roșu, ON alb
-    rocker.title = 'Comută între Sesiune Live (ON) și Lucru Offline (OFF)';
+    rocker.className = 'live-rocker-switch is-off on-disabled';
     rocker.innerHTML = `
         <div class="live-rocker-side off-side">OFF</div>
         <div class="live-rocker-side on-side">ON</div>
     `;
     oldBtn.replaceWith(rocker);
+
+    const offSide = rocker.querySelector('.off-side');
+    const onSide = rocker.querySelector('.on-side');
+
+    // Verifică dacă statusul din dreapta permite activarea butonului ON
+    function isServerReadyForLive() {
+        const statusEl = document.getElementById('status');
+        if (!statusEl) return false;
+        const txt = statusEl.innerText.trim();
+        return txt.includes('Gata de invitație') || txt.includes('Conectat');
+    }
+
+    function syncRockerAvailability() {
+        const ready = isServerReadyForLive();
+        if (ready || window._isLiveSessionOn) {
+            rocker.classList.remove('on-disabled');
+            rocker.title = window._isLiveSessionOn
+                ? 'Sesiune Live activă (apasă OFF pentru mod offline)'
+                : 'Server pregătit — apasă ON pentru a porni o Sesiune Live';
+        } else {
+            rocker.classList.add('on-disabled');
+            rocker.title = 'Așteaptă conectarea la server ("Gata de invitație")...';
+        }
+    }
 
     function updateRockerUI(isOn, statusText) {
         window._isLiveSessionOn = isOn;
@@ -4671,22 +4701,24 @@ function autoSaveSessionBackup(reason = 'manual') {
         if (isOn) {
             rocker.classList.remove('is-off');
             rocker.classList.add('is-on');
-            if (statusEl) {
-                statusEl.innerText = statusText || 'Sesiune Live (ON)';
+            if (statusEl && statusText) {
+                statusEl.innerText = statusText;
                 statusEl.style.color = '#4ade80';
             }
         } else {
             rocker.classList.remove('is-on');
             rocker.classList.add('is-off');
-            if (statusEl) {
-                statusEl.innerText = statusText || 'Gata de invitație';
+            if (statusEl && statusText) {
+                statusEl.innerText = statusText;
                 statusEl.style.color = '';
             }
         }
+        syncRockerAvailability();
     }
 
-    // Setăm starea inițială la deschiderea tablei: OFF roșu + Gata de invitație
-    updateRockerUI(false, 'Gata de invitație');
+    // Nu suprascriem textul inițial din #status (îl lăsăm pe "Se pregătește..." până răspunde PeerJS)
+    updateRockerUI(false, null);
+    setInterval(syncRockerAvailability, 500);
 
     if (typeof window.updateConnectionStatusUI === 'function') {
         const origStatus = window.updateConnectionStatusUI;
@@ -4694,14 +4726,12 @@ function autoSaveSessionBackup(reason = 'manual') {
             origStatus.apply(this, arguments);
             const statusEl = document.getElementById('status');
             if (typeof connections !== 'undefined' && connections.size > 0) {
-                // Când se conectează un elev, trecem automat comutatorul pe ON verde
                 rocker.classList.remove('is-off');
                 rocker.classList.add('is-on');
                 window._isLiveSessionOn = true;
                 if (statusEl) statusEl.style.color = '#4ade80';
-            } else if (!window._isLiveSessionOn) {
-                updateRockerUI(false, 'Gata de invitație');
             }
+            syncRockerAvailability();
         };
     }
 
@@ -4740,41 +4770,49 @@ function autoSaveSessionBackup(reason = 'manual') {
         if (typeof renderSlidesUI === 'function') renderSlidesUI();
     }
 
-    rocker.addEventListener('click', (e) => {
+    // Click pe OFF -> ieși din sesiunea live, salvezi și continui offline
+    offSide.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!window._isLiveSessionOn) return;
 
-        // 1. Ești pe ON -> apeși ca să treci pe OFF (ieși din Live, salvezi, continui offline)
-        if (window._isLiveSessionOn) {
-            if (!confirm('Treci în modul OFFLINE (OFF)?\n\nSlide-urile sunt salvate, elevii se deconectează, iar tu poți lucra în continuare pe tabla curentă.')) return;
+        if (!confirm('Treci în modul OFFLINE (OFF)?\n\nSlide-urile sunt salvate, elevii se deconectează, iar tu poți lucra în continuare pe tabla curentă.')) return;
 
-            saveCurrentSessionSilently();
+        saveCurrentSessionSilently();
 
-            if (typeof connections !== 'undefined' && connections) {
-                connections.forEach((val, key) => {
-                    const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
-                    if (c && typeof c.close === 'function') { try { c.close(); } catch (err) {} }
-                });
-                if (typeof connections.clear === 'function') connections.clear();
-            }
-            if (typeof activeCalls !== 'undefined' && activeCalls) {
-                activeCalls.forEach(call => { try { call.close(); } catch (err) {} });
-                if (typeof activeCalls.clear === 'function') activeCalls.clear();
-            }
-
-            updateRockerUI(false, 'Gata de invitație');
-        } 
-        // 2. Ești pe OFF -> apeși ca să treci pe ON (salvezi munca offline și pornești o Sesiune Live nouă)
-         else {
-            if (!confirm('Pornești o SESIUNE LIVE NOUĂ (ON)?\n\nMunca ta offline este salvată, iar tabla se va curăța pentru noua sesiune.')) return;
-
-            saveCurrentSessionSilently();
-            resetBoardForNewLiveSession();
-            updateRockerUI(true, 'Gata de invitație');
-
-            if (typeof initPeer === 'function') initPeer(true);
+        if (typeof connections !== 'undefined' && connections) {
+            connections.forEach((val, key) => {
+                const c = (val && typeof val.close === 'function') ? val : (key && typeof key.close === 'function' ? key : (val && val.conn));
+                if (c && typeof c.close === 'function') { try { c.close(); } catch (err) {} }
+            });
+            if (typeof connections.clear === 'function') connections.clear();
+        }
+        if (typeof activeCalls !== 'undefined' && activeCalls) {
+            activeCalls.forEach(call => { try { call.close(); } catch (err) {} });
+            if (typeof activeCalls.clear === 'function') activeCalls.clear();
         }
 
+        updateRockerUI(false, 'Gata de invitație');
+    });
+
+    // Click pe ON -> funcționează DOAR când statusul este "Gata de invitație" (nu e greyed out)
+    onSide.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (window._isLiveSessionOn) return;
+
+        if (!isServerReadyForLive()) {
+            alert('Conexiunea la server încă nu este pregătită ("Se pregătește..."). Verifică internetul și așteaptă să apară "Gata de invitație".');
+            return;
+        }
+
+        if (!confirm('Pornești o SESIUNE LIVE NOUĂ (ON)?\n\nMunca ta offline este salvată, iar tabla se va curăța pentru noua sesiune.')) return;
+
+        saveCurrentSessionSilently();
+        resetBoardForNewLiveSession();
+        updateRockerUI(true, 'Se pregătește...');
+
+        if (typeof initPeer === 'function') initPeer(true);
     });
 })();
 
