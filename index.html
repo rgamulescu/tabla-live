@@ -6073,6 +6073,7 @@ txt.focus();
 });
 });
 delBtn.addEventListener('click', (e) => {
+    if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
 e.stopPropagation();
 box.style.display = 'none';
 txt.value = '';
@@ -6087,6 +6088,7 @@ getTexts().push(backupBeforeEdit);
 backupBeforeEdit = null;
 }
 renderTextsLayer();
+if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
 }
 cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); cancelEditing(); });
 txt.addEventListener('input', () => {
@@ -6105,6 +6107,7 @@ const btn = document.getElementById('tool-text');
 if (btn) btn.classList.add('active-tool');
 board.style.cursor = 'text';
 renderTextsLayer();
+if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
 };
 document.addEventListener('click', (e) => {
 const otherTool = e.target.closest('#left-dock .tool-icon:not(#tool-text), #left-dock .dock-btn');
@@ -6162,6 +6165,7 @@ angle: currentEditAngle
 }
 currentEditAngle = 0;
 renderTextsLayer();
+if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
 }
 okBtn.addEventListener('click', (e) => { e.stopPropagation(); saveBoxText(); });
 txt.addEventListener('keydown', (e) => {
