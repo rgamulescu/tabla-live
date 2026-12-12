@@ -6489,6 +6489,17 @@ window.switchSlide._textWrapped = true;
 
     window.getAllInteractiveTexts = () => Object.fromEntries(slideTexts);
 
+        window.restoreAllInteractiveTexts = function(savedObj) {
+        if (!savedObj || typeof savedObj !== 'object') return;
+        slideTexts.clear();
+        Object.entries(savedObj).forEach(([idx, arr]) => {
+            slideTexts.set(Number(idx), Array.isArray(arr) ? arr : []);
+        });
+        renderTextsLayer();
+        if (window.broadcastTextsToGuests) window.broadcastTextsToGuests();
+    };
+
+
 })();
 
 
@@ -6691,6 +6702,76 @@ document.addEventListener('pointerdown', (e) => {
 
     }
 
+/* ==========================================================================
+   SISTEM AUTO-BACKUP PERIODIC (30s) + RESTAURARE LA REFRESH / CRASH
+   ========================================================================== */
+(function initSmartAutoBackup() {
+    const STORAGE_KEY = 'tabla_live_autobackup_v16';
+
+    function saveSilentSnapshot() {
+        try {
+            // Doar Adminul face backup local (nu suprascriem din sesiunea unui elev)
+            if (typeof isAdmin !== 'undefined' && !isAdmin) return;
+            if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
+
+            const snapshot = {
+                version: 'v16.7',
+                savedAt: Date.now(),
+                currentSlideIndex: (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0,
+                slides: (typeof slides !== 'undefined') ? slides : [],
+                interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
+                chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
+            };
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        } catch (err) {
+            console.warn('Auto-backup local limitat de spațiul browserului:', err);
+        }
+    }
+
+    // 1. Salvare silențioasă în fundal la fiecare 30 de secunde
+    setInterval(saveSilentSnapshot, 30000);
+
+    // 2. Salvare instantanee înainte de orice refresh sau închidere accidentală de tab
+    window.addEventListener('beforeunload', saveSilentSnapshot);
+
+    // 3. Verificare la pornire: dacă există o sesiune salvată în ultimele 24h, oferă restaurarea
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            if (typeof isAdmin !== 'undefined' && !isAdmin) return;
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+
+            try {
+                const data = JSON.parse(raw);
+                const ageHours = (Date.now() - (data.savedAt || 0)) / (1000 * 60 * 60);
+                const hasContent = Array.isArray(data.slides) && data.slides.length > 0;
+                if (!hasContent || ageHours > 24) return;
+
+                const timeStr = new Date(data.savedAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+                if (confirm(`Am găsit o sesiune salvată automat la ora ${timeStr} (${data.slides.length} slide-uri).\n\nVrei să o restaurezi acum?`)) {
+                    if (typeof slides !== 'undefined') {
+                        slides.length = 0;
+                        data.slides.forEach(s => slides.push(s));
+                    }
+                    if (data.chatHistory && typeof chatThreads !== 'undefined') {
+                        Object.assign(chatThreads, data.chatHistory);
+                    }
+                    if (typeof renderSlidesUI === 'function') renderSlidesUI();
+                    const targetIdx = Math.min(data.currentSlideIndex || 0, slides.length - 1);
+                    if (typeof switchSlide === 'function') {
+                        switchSlide(targetIdx);
+                    }
+                    if (data.interactiveTexts && typeof window.restoreAllInteractiveTexts === 'function') {
+                        setTimeout(() => window.restoreAllInteractiveTexts(data.interactiveTexts), 120);
+                    }
+                }
+            } catch (e) {
+                console.error('Eroare la restaurarea auto-backup:', e);
+            }
+        }, 1200);
+    });
+})();
 
 
 
