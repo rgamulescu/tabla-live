@@ -8219,8 +8219,7 @@ document.addEventListener('pointerdown', (e) => {
     <button onclick="window._cadZoomStep(0.8)" title="Micșorează (-)">-</button>
     <div class="c-sep"></div>
     <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
-    <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
-
+ 
 
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
   `;
@@ -9019,7 +9018,7 @@ document.addEventListener('pointerdown', (e) => {
       if (!pts.length) pts.push(wp);
       else {
         saveState(); const id = nextId++;
-        segs.push({ id: id, p1: pts.at(0), p2: wp, arrow: tool === 'vec', label: '', color: tool === 'vec' ? '#d97706' : '#0f172a', dashed: false });
+        segs.push({ id: id, p1: pts.at(0), p2: wp, arrow: tool === 'vec', label: '', color: getActiveCadColor(tool === 'vec' ? 'vec' : 'line'), dashed: false });
         if (tool === 'vec') { pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'seg', id: id }); } else pts = new Array(wp);
         clearTrack(); syncSlideAndBroadcast();
       }
@@ -9030,10 +9029,10 @@ document.addEventListener('pointerdown', (e) => {
       else {
         saveState(); const p1 = pts.at(0), p2 = wp;
         segs.push(
-          { id: nextId++, p1: { x: p1.x, y: p1.y }, p2: { x: p2.x, y: p1.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
-          { id: nextId++, p1: { x: p2.x, y: p1.y }, p2: { x: p2.x, y: p2.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
-          { id: nextId++, p1: { x: p2.x, y: p2.y }, p2: { x: p1.x, y: p2.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
-          { id: nextId++, p1: { x: p1.x, y: p2.y }, p2: { x: p1.x, y: p1.y }, arrow: false, label: '', color: '#0f172a', dashed: false }
+          { id: nextId++, p1: { x: p1.x, y: p1.y }, p2: { x: p2.x, y: p1.y }, arrow: false, label: '', color: getActiveCadColor('line'), dashed: false },
+          { id: nextId++, p1: { x: p2.x, y: p1.y }, p2: { x: p2.x, y: p2.y }, arrow: false, label: '', color: getActiveCadColor('line'), dashed: false },
+          { id: nextId++, p1: { x: p2.x, y: p2.y }, p2: { x: p1.x, y: p2.y }, arrow: false, label: '', color: getActiveCadColor('line'), dashed: false },
+          { id: nextId++, p1: { x: p1.x, y: p2.y }, p2: { x: p1.x, y: p1.y }, arrow: false, label: '', color: getActiveCadColor('line'), dashed: false }
         );
         pts = new Array(); window._cadSetTool('select'); clearTrack(); syncSlideAndBroadcast();
       }
@@ -9043,7 +9042,7 @@ document.addEventListener('pointerdown', (e) => {
       if (!pts.length) pts.push(wp);
       else {
         const rVal = Math.hypot(wp.x - pts.at(0).x, wp.y - pts.at(0).y);
-        if (rVal > 2) { saveState(); const id = nextId++; circles.push({ id: id, c: { x: pts.at(0).x, y: pts.at(0).y }, r: rVal, color: '#0f172a' }); selList = new Array({ type: 'cir', id: id }); }
+        if (rVal > 2) { saveState(); const id = nextId++; circles.push({ id: id, c: { x: pts.at(0).x, y: pts.at(0).y }, r: rVal, color: getActiveCadColor('line') }); selList = new Array({ type: 'cir', id: id }); }
         pts = new Array(); window._cadSetTool('select'); clearTrack(); syncSlideAndBroadcast();
       }
       typed = ''; return draw();
@@ -9053,7 +9052,7 @@ document.addEventListener('pointerdown', (e) => {
       else {
         const rVal = Math.max(15, Math.hypot(pts.at(1).x - pts.at(0).x, pts.at(1).y - pts.at(0).y));
         saveState(); const id = nextId++;
-        angles.push({ id: id, v: { x: pts.at(0).x, y: pts.at(0).y }, p1: { x: pts.at(1).x, y: pts.at(1).y }, p2: { x: wp.x, y: wp.y }, r: rVal, label: '', color: '#0284c7' });
+        angles.push({ id: id, v: { x: pts.at(0).x, y: pts.at(0).y }, p1: { x: pts.at(1).x, y: pts.at(1).y }, p2: { x: wp.x, y: wp.y }, r: rVal, label: '', color: getActiveCadColor('ang') });
         pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'ang', id: id }); clearTrack(); syncSlideAndBroadcast();
       }
       return draw();
@@ -9461,6 +9460,47 @@ document.addEventListener('pointerdown', (e) => {
       });
     }
   };
+
+    // 12. Sincronizare paleta de culori din stanga cu desenele si selectia CAD
+  function getActiveCadColor(isVectorOrAngle) {
+    const raw = (typeof currentColor !== 'undefined' && currentColor) ? currentColor.toLowerCase() : '';
+    const isNeutral = !raw || raw === '#000000' || raw === '#0f172a' || raw === 'black' || raw === '#ffffff' || raw === '#f8fafc' || raw === 'white';
+    if (!isNeutral) return currentColor;
+    if (isVectorOrAngle === 'vec') return '#d97706';
+    if (isVectorOrAngle === 'ang') return '#0284c7';
+    return isDarkBoard ? '#f8fafc' : '#0f172a';
+  }
+
+  // Interceptam schimbarea culorii din paleta din stanga (setColor / click pe bulinele de culoare)
+  function applyColorToCadSelection(newCol) {
+    if (!cadActive || !selList.length || !newCol) return;
+    const cLow = newCol.toLowerCase();
+    const mapped = (isDarkBoard && (cLow === '#000000' || cLow === 'black')) ? '#f8fafc'
+                 : (!isDarkBoard && (cLow === '#ffffff' || cLow === 'white')) ? '#0f172a' : newCol;
+    saveState();
+    selList.forEach(function(it) {
+      if (it.type === 'seg') { const s = segs.find(function(x) { return x.id === it.id; }); if (s) s.color = mapped; }
+      else if (it.type === 'cir') { const c = circles.find(function(x) { return x.id === it.id; }); if (c) c.color = mapped; }
+      else if (it.type === 'ang') { const a = angles.find(function(x) { return x.id === it.id; }); if (a) a.color = mapped; }
+    });
+    draw();
+    syncSlideAndBroadcast();
+  }
+
+  if (typeof window.setColor === 'function' && !window.setColor._cadHooked) {
+    const origSetColor = window.setColor;
+    window.setColor = function(col) {
+      origSetColor.apply(this, arguments);
+      applyColorToCadSelection(col);
+    };
+    window.setColor._cadHooked = true;
+  }
+  document.addEventListener('click', function(e) {
+    const swatch = e.target.closest('[data-color], .color-option, .color-swatch');
+    if (swatch && typeof currentColor !== 'undefined') {
+      setTimeout(function() { applyColorToCadSelection(currentColor); }, 20);
+    }
+  }, true);
 
   
 })();
