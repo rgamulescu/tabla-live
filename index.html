@@ -8217,6 +8217,9 @@ document.addEventListener('pointerdown', (e) => {
     <button onclick="window._cadZoomPrev()" title="Înapoi la vizualizarea anterioară (P)">Înapoi (P)</button>
     <button onclick="window._cadZoomStep(1.25)" title="Mărește (+)">+</button>
     <button onclick="window._cadZoomStep(0.8)" title="Micșorează (-)">-</button>
+    <div class="c-sep"></div>
+    <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
+    <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
 
 
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
@@ -9413,6 +9416,53 @@ document.addEventListener('pointerdown', (e) => {
       }
     });
   })();
+
+    // 11. Comutator Tabla Alba / Tabla Neagra (stil AutoCAD)
+  let isDarkBoard = false;
+
+  window._cadToggleDarkBoard = function(forceState, skipBroadcast) {
+    isDarkBoard = (typeof forceState === 'boolean') ? forceState : !isDarkBoard;
+
+    // 1. Fundalul tablei (#board-container / #board)
+    container.style.backgroundColor = isDarkBoard ? '#0f172a' : '#ffffff';
+    board.style.backgroundColor = 'transparent';
+
+    // 2. Actualizam butonul din bara CAD
+    const btnTheme = document.getElementById('cb-theme');
+    if (btnTheme) {
+      btnTheme.textContent = isDarkBoard ? '☀️ Tablă Albă' : '🌙 Tablă Neagră';
+      btnTheme.classList.toggle('active', isDarkBoard);
+    }
+
+    // 3. Schimbam automat culoarea activa a creionului (alb pe tabla neagra, negru pe tabla alba)
+    if (typeof currentColor !== 'undefined') {
+      if (isDarkBoard && (currentColor === '#000000' || currentColor === '#0f172a' || currentColor === 'black')) {
+        if (typeof setColor === 'function') setColor('#ffffff');
+        else window.currentColor = '#ffffff';
+      } else if (!isDarkBoard && (currentColor === '#ffffff' || currentColor === 'white')) {
+        if (typeof setColor === 'function') setColor('#000000');
+        else window.currentColor = '#000000';
+      }
+    }
+
+    // 4. Inversam automat elementele CAD negre <-> albe (pastrand vectorii colorati intacti)
+    const fromCol = isDarkBoard ? '#0f172a' : '#f8fafc';
+    const toCol   = isDarkBoard ? '#f8fafc' : '#0f172a';
+    segs.forEach(function(s) { if (s.color === fromCol) s.color = toCol; });
+    circles.forEach(function(c) { if (c.color === fromCol) c.color = toCol; });
+    draw();
+
+    // 5. Sincronizam tema tablei cu elevii in sesiunea online
+    if (!skipBroadcast && typeof connections !== 'undefined' && connections) {
+      connections.forEach(function(c) {
+        if (c && c.open) {
+          try { c.send({ type: 'sync_board_theme', isDark: isDarkBoard }); } catch (e) {}
+        }
+      });
+    }
+  };
+
+  
 })();
 </script>
 </body>
