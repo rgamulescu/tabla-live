@@ -8236,7 +8236,9 @@ document.addEventListener('pointerdown', (e) => {
     <button onclick="window._cadZoomStep(0.8)" title="Micșorează (-)">-</button>
     <div class="c-sep"></div>
     <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
- 
+     <button id="cb-acad-grid" onclick="window._cadToggleAcadGrid()" title="Activează/Dezactivează Grila AutoCAD + Axe Origine (X verde / Y roșu)">⊞ Grilă XY</button>
+    <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
+
 
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
   `;
@@ -8910,6 +8912,7 @@ document.addEventListener('pointerdown', (e) => {
 
   function draw(exportMode) {
     ctx.clearRect(0, 0, VW, VH);
+    drawAcadGridAndOrigin(cCtx, cadCanvas.width, cadCanvas.height); // <-- adaugă această linie imediat dedesubt!
     const sel = getPrimarySel();
     if (!exportMode && cadActive && sel && sel.type === 'seg' && collin && (drag === 'p1' || drag === 'p2')) {
       const s = segs.find(function(x) { return x.id === sel.id; });
@@ -9620,6 +9623,87 @@ document.addEventListener('pointerdown', (e) => {
     window.setColor._cadHooked = true;
   }
 
+  // 13. Grila AutoCAD (subdiviziuni + patrate mari) & Axe Origine (X verde / Y rosu)
+  let showAcadGrid = false;
+
+  window._cadToggleAcadGrid = function(forceState) {
+    showAcadGrid = (typeof forceState === 'boolean') ? forceState : !showAcadGrid;
+    const btn = document.getElementById('cb-acad-grid');
+    if (btn) btn.classList.toggle('active', showAcadGrid);
+    draw();
+  };
+
+  function drawAcadGridAndOrigin(ctx, w, h) {
+    if (!showAcadGrid) return;
+    ctx.save();
+
+    // 1. Grila dubla (subdiviziuni fine la 20px + caroiaj principal la 100px)
+    const minorStep = 20;
+    const majorStep = 100;
+    const cx = Math.round(w / 2);
+    const cy = Math.round(h / 2);
+
+    const minorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.05)';
+    const majorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.11)';
+
+    // Linii verticale (stanga si dreapta fata de originea cx)
+    for (let x = cx; x <= w; x += minorStep) {
+      const isMajor = ((x - cx) % majorStep === 0);
+      ctx.beginPath();
+      ctx.strokeStyle = isMajor ? majorCol : minorCol;
+      ctx.lineWidth = 1;
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+    for (let x = cx - minorStep; x >= 0; x -= minorStep) {
+      const isMajor = ((cx - x) % majorStep === 0);
+      ctx.beginPath();
+      ctx.strokeStyle = isMajor ? majorCol : minorCol;
+      ctx.lineWidth = 1;
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+
+    // Linii orizontale (sus si jos fata de originea cy)
+    for (let y = cy; y <= h; y += minorStep) {
+      const isMajor = ((y - cy) % majorStep === 0);
+      ctx.beginPath();
+      ctx.strokeStyle = isMajor ? majorCol : minorCol;
+      ctx.lineWidth = 1;
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+    for (let y = cy - minorStep; y >= 0; y -= minorStep) {
+      const isMajor = ((cy - y) % majorStep === 0);
+      ctx.beginPath();
+      ctx.strokeStyle = isMajor ? majorCol : minorCol;
+      ctx.lineWidth = 1;
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+
+    // 2. Axa X (orizontala, verde discret ca in AutoCAD)
+    ctx.beginPath();
+    ctx.strokeStyle = isDarkBoard ? 'rgba(34, 197, 94, 0.45)' : 'rgba(22, 163, 74, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.moveTo(0, cy + 0.5);
+    ctx.lineTo(w, cy + 0.5);
+    ctx.stroke();
+
+    // 3. Axa Y (verticala, rosie discret ca in AutoCAD)
+    ctx.beginPath();
+    ctx.strokeStyle = isDarkBoard ? 'rgba(239, 68, 68, 0.45)' : 'rgba(220, 38, 38, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.moveTo(cx + 0.5, 0);
+    ctx.lineTo(cx + 0.5, h);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 
 
 
