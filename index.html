@@ -8141,6 +8141,11 @@ document.addEventListener('pointerdown', (e) => {
     <div class="c-sep"></div>
     <button id="cb-osnap" class="active" onclick="window._cadToggleOsnap()">OSNAP</button>
     <button id="cb-otrack" class="active" onclick="window._cadToggleOtrack()">OTRACK</button>
+    <div class="c-sep"></div>
+    <button onclick="window._cadZoom(0.2)" title="Mărește tabla (Zoom In)">Zoom +</button>
+    <button onclick="window._cadZoom(-0.2)" title="Micșorează tabla (Zoom Out)">Zoom -</button>
+    <button onclick="window._cadZoomReset()" title="Resetează la 100% în centru">100%</button>
+
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
   `;
   document.body.appendChild(cadBar);
@@ -8594,6 +8599,26 @@ document.addEventListener('pointerdown', (e) => {
     };
     window.resetZoom._panWrapped = true;
   }
+
+  window._cadZoom = function(delta) {
+    if (typeof currentZoom === 'undefined') window.currentZoom = 1;
+    currentZoom = Math.min(3.5, Math.max(0.4, +(currentZoom + delta).toFixed(2)));
+    container.style.transform = `translate(${bPanX}px, ${bPanY}px) scale(${currentZoom})`;
+    const badge = document.getElementById('zoom-badge');
+    if (badge) badge.innerText = Math.round(currentZoom * 100) + '%';
+  };
+
+  window._cadZoomReset = function() {
+    bPanX = 0; bPanY = 0;
+    if (typeof resetZoom === 'function') {
+      resetZoom();
+    } else {
+      window.currentZoom = 1;
+      container.style.transform = 'translate(0px, 0px) scale(1)';
+      const badge = document.getElementById('zoom-badge');
+      if (badge) badge.innerText = '100%';
+    }
+  };
 
 
 
