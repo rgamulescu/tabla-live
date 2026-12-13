@@ -8115,6 +8115,7 @@ document.addEventListener('pointerdown', (e) => {
       #cad-floating-bar .c-sep { width:1px;height:18px;background:#475569;margin:0 2px; }
     </style>
     <button id="cb-select" class="active" onclick="window._cadSetTool('select')">Select</button>
+    <button id="cb-pan" onclick="window._cadSetTool('pan')">Pan</button>
     <button id="cb-line" onclick="window._cadSetTool('line')">Linie</button>
     <button id="cb-rect" onclick="window._cadSetTool('rect')">Dreptunghi</button>
     <button id="cb-circle" onclick="window._cadSetTool('circle')">Cerc</button>
@@ -8539,16 +8540,66 @@ document.addEventListener('pointerdown', (e) => {
   }
   window._cadHandleDel = function() { if (selList.length > 0) delSel(); else window._cadSetTool('eraseBox'); };
 
-  function clearTrack() { trackPts = new Array(); activeGuides = new Array(); clearTimeout(hoverTimer); hoverTimer = null; hoverKey = ''; }
+
+
+   let isBoardPanning = false, bPanStartX = 0, bPanStartY = 0, bPanX = 0, bPanY = 0;
+
   window._cadSetTool = function(t) {
     tool = t; pts = new Array(); drag = null; typed = ''; prevAct = null; selBox = null; clearTrack();
-    new Array('select', 'line', 'rect', 'circle', 'angle', 'vec', 'axes2d', 'axes3d', 'trim', 'extend', 'dim').forEach(function(id) {
+    new Array('select', 'pan', 'line', 'rect', 'circle', 'angle', 'vec', 'axes2d', 'axes3d', 'trim', 'extend', 'dim').forEach(function(id) {
       const el = document.getElementById('cb-' + id); if (el) el.classList.toggle('active', id === t);
     });
     const bDel = document.getElementById('cb-del'); if (bDel) bDel.classList.toggle('active', t === 'eraseBox');
-    cadCanvas.style.cursor = 'crosshair'; draw();
+    cadCanvas.style.cursor = (t === 'pan') ? 'grab' : 'crosshair';
+    draw();
   };
+
+  container.addEventListener('pointerdown', function(e) {
+    const handActive = (typeof currentTool !== 'undefined' && currentTool === 'hand');
+    const cadPanActive = (cadActive && tool === 'pan');
+    if (!handActive && !cadPanActive) return;
+    if (e.button !== 0) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    isBoardPanning = true;
+    bPanStartX = e.clientX - bPanX;
+    bPanStartY = e.clientY - bPanY;
+    container.style.cursor = 'grabbing';
+    cadCanvas.style.cursor = 'grabbing';
+  }, true);
+
+  window.addEventListener('pointermove', function(e) {
+    if (!isBoardPanning) return;
+    bPanX = e.clientX - bPanStartX;
+    bPanY = e.clientY - bPanStartY;
+    const z = (typeof currentZoom !== 'undefined') ? currentZoom : 1;
+    container.style.transform = `translate(${bPanX}px, ${bPanY}px) scale(${z})`;
+  }, true);
+
+  window.addEventListener('pointerup', function() {
+    if (!isBoardPanning) return;
+    isBoardPanning = false;
+    const handActive = (typeof currentTool !== 'undefined' && currentTool === 'hand');
+    const cadPanActive = (cadActive && tool === 'pan');
+    container.style.cursor = handActive ? 'grab' : '';
+    cadCanvas.style.cursor = cadPanActive ? 'grab' : 'crosshair';
+  }, true);
+
+  if (typeof window.resetZoom === 'function' && !window.resetZoom._panWrapped) {
+    const origResetZoom = window.resetZoom;
+    window.resetZoom = function() {
+      bPanX = 0; bPanY = 0;
+      origResetZoom.apply(this, arguments);
+    };
+    window.resetZoom._panWrapped = true;
+  }
+
+
+
   window._cadToggleOsnap = function() { osnap = !osnap; if (!osnap) clearTrack(); document.getElementById('cb-osnap').classList.toggle('active', osnap); draw(); };
+  
+  
   window._cadToggleOtrack = function() { otrack = !otrack; if (!otrack) clearTrack(); document.getElementById('cb-otrack').classList.toggle('active', otrack); draw(); };
 
   // 6. Randare pe stratul CAD (culori contrastante pe fundal alb)
