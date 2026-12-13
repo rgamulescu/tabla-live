@@ -8152,14 +8152,23 @@ document.addEventListener('pointerdown', (e) => {
   }
   const ctx = cadCanvas.getContext('2d');
 
-  // 1. UI: Buton CAD in #left-dock + Bara CAD plutitoare
+    // 1. UI: Buton CAD cu contur rosu intre Sageata si Mana + Bara CAD plutitoare
   const cadToggleBtn = document.createElement('button');
   cadToggleBtn.type = 'button';
   cadToggleBtn.id = 'tool-cad-mode';
   cadToggleBtn.className = 'tool-icon';
   cadToggleBtn.title = 'Modul CAD & Vectori (Geometrie / Fizica)';
+  cadToggleBtn.style.cssText = 'border: 2px solid #ef4444 !important; color: #dc2626 !important; background: #fef2f2 !important; border-radius: 8px;';
   cadToggleBtn.innerHTML = '<b style="font-size:11px;letter-spacing:-0.5px;">CAD</b>';
-  dock.appendChild(cadToggleBtn);
+
+  const handBtn = document.getElementById('tool-hand');
+  if (handBtn && handBtn.parentNode === dock) {
+    dock.insertBefore(cadToggleBtn, handBtn);
+  } else {
+    dock.appendChild(cadToggleBtn);
+  }
+
+
 
   const cadBar = document.createElement('div');
   cadBar.id = 'cad-floating-bar';
@@ -9341,10 +9350,70 @@ document.addEventListener('pointerdown', (e) => {
     window.clearAllSlidesTexts._cadHooked = true;
   }
 
+  // 10. Grupare Creion + Linie + Sageata intr-un meniu lateral (stil paleta culori)
+  (function groupDrawingTools() {
+    const penBtn = document.getElementById('tool-pen');
+    const lineBtn = document.getElementById('tool-line');
+    const arrowBtn = document.getElementById('tool-arrow');
+    if (!penBtn || !lineBtn || !arrowBtn) return;
+
+    penBtn.style.position = 'relative';
+    const badge = document.createElement('span');
+    badge.textContent = '▸';
+    badge.style.cssText = 'position:absolute;bottom:1px;right:3px;font-size:9px;color:#475569;pointer-events:none;';
+    penBtn.appendChild(badge);
+
+    const flyout = document.createElement('div');
+    flyout.id = 'draw-tools-flyout';
+    flyout.style.cssText = 'position:fixed;display:none;flex-direction:row;align-items:center;gap:6px;background:#ffffff;padding:5px 8px;border-radius:999px;border:1px solid #cbd5e1;box-shadow:0 8px 20px rgba(0,0,0,0.18);z-index:3600;';
+
+    const penClone = document.createElement('button');
+    penClone.type = 'button';
+    penClone.className = 'tool-icon';
+    penClone.title = 'Creion liber';
+    penClone.innerHTML = '✏️';
+    penClone.onclick = function(e) {
+      e.stopPropagation();
+      penBtn.innerHTML = '✏️';
+      penBtn.appendChild(badge);
+      if (typeof setTool === 'function') setTool('pen');
+      flyout.style.display = 'none';
+    };
+
+    lineBtn.style.margin = '0';
+    arrowBtn.style.margin = '0';
+    flyout.appendChild(penClone);
+    flyout.appendChild(lineBtn);
+    flyout.appendChild(arrowBtn);
+    document.body.appendChild(flyout);
+
+    lineBtn.addEventListener('click', function() {
+      penBtn.innerHTML = '📏';
+      penBtn.appendChild(badge);
+      penBtn.classList.add('active-tool');
+      flyout.style.display = 'none';
+    });
+    arrowBtn.addEventListener('click', function() {
+      penBtn.innerHTML = '➡️';
+      penBtn.appendChild(badge);
+      penBtn.classList.add('active-tool');
+      flyout.style.display = 'none';
+    });
+
+    penBtn.addEventListener('click', function() {
+      const r = penBtn.getBoundingClientRect();
+      flyout.style.left = (r.right + 8) + 'px';
+      flyout.style.top = (r.top - 4) + 'px';
+      flyout.style.display = (flyout.style.display === 'flex') ? 'none' : 'flex';
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!flyout.contains(e.target) && e.target !== penBtn) {
+        flyout.style.display = 'none';
+      }
+    });
+  })();
 })();
-
-
-
 </script>
 </body>
 </html>
