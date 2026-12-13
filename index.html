@@ -8912,7 +8912,7 @@ document.addEventListener('pointerdown', (e) => {
 
   function draw(exportMode) {
     ctx.clearRect(0, 0, VW, VH);
-    drawAcadGridAndOrigin(cCtx, cadCanvas.width, cadCanvas.height); // <-- adaugă această linie imediat dedesubt!
+    drawAcadGridAndOrigin(ctx, VW, VH); // <-- adaugă această linie imediat dedesubt!
     const sel = getPrimarySel();
     if (!exportMode && cadActive && sel && sel.type === 'seg' && collin && (drag === 'p1' || drag === 'p2')) {
       const s = segs.find(function(x) { return x.id === sel.id; });
