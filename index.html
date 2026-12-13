@@ -9225,34 +9225,52 @@ document.addEventListener('pointerdown', (e) => {
     window.drawTextsForSlideOnCtx._cadExportHooked = true;
   }
 
+  // Înlocuiește blocul setInterval(...) de la finalul modulului CAD cu acesta:
   setInterval(function() {
     if (typeof connections === 'undefined' || !connections) return;
     connections.forEach(function(c) {
       if (!c || typeof c.on !== 'function' || c._cadSyncAttached) return;
       c._cadSyncAttached = true;
+
       c.on('data', function(d) {
-        if (!d || d.type !== 'sync_cad_state') return;
-        const idx = typeof d.slideIndex === 'number' ? d.slideIndex : 0;
-        slideCadStates.set(idx, d.state);
-        const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
-        if (idx === curIdx) applyJsonState(d.state, false);
+        if (!d) return;
+        if (d.type === 'sync_cad_state') {
+          const idx = typeof d.slideIndex === 'number' ? d.slideIndex : 0;
+          slideCadStates.set(idx, d.state);
+          const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+          if (idx === curIdx) applyJsonState(d.state, false);
+        } else if (d.type === 'sync_all_cad_states' && d.allStates) {
+          window.restoreAllCadStates(d.allStates);
+        }
       });
-      if (typeof isAdmin === 'undefined' || isAdmin) setTimeout(syncSlideAndBroadcast, 900);
+
+      // Când se conectează un participant nou, adminul îi trimite toate slide-urile CAD
+      if (typeof isAdmin === 'undefined' || isAdmin) {
+        setTimeout(function() {
+          if (c && c.open) {
+            try {
+              c.send({ type: 'sync_all_cad_states', allStates: window.getAllCadStates() });
+            } catch (e) {}
+          }
+        }, 1200);
+      }
     });
   }, 800);
+
     // 9. Conectare la Auto-Backup (localStorage) si Stergere/Duplicare Slide
   window.getAllCadStates = function() {
     const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
     slideCadStates.set(curIdx, cloneState());
     return Object.fromEntries(slideCadStates);
   };
-  window.restoreAllCadStates = function(savedObj) {
+    window.restoreAllCadStates = function(savedObj) {
     if (!savedObj || typeof savedObj !== 'object') return;
     slideCadStates.clear();
     Object.entries(savedObj).forEach(function(entry) { slideCadStates.set(Number(entry[0]), entry[1]); });
     const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
-    applyJsonState(slideCadStates.get(curIdx) || '', true);
+    applyJsonState(slideCadStates.get(curIdx) || '', false);
   };
+
 
   if (typeof window.clearCurrentSlideTexts === 'function' && !window.clearCurrentSlideTexts._cadHooked) {
     const origClearCur = window.clearCurrentSlideTexts;
