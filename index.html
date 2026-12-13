@@ -8237,9 +8237,7 @@ document.addEventListener('pointerdown', (e) => {
     <div class="c-sep"></div>
     <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
      <button id="cb-acad-grid" onclick="window._cadToggleAcadGrid()" title="Activează/Dezactivează Grila AutoCAD + Axe Origine (X verde / Y roșu)">⊞ Grilă XY</button>
-    <button id="cb-theme" onclick="window._cadToggleDarkBoard()" title="Comută Tablă Albă / Tablă Neagră (stil AutoCAD)">🌓 Tablă</button>
-
-
+    
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
   `;
   document.body.appendChild(cadBar);
@@ -9633,31 +9631,34 @@ document.addEventListener('pointerdown', (e) => {
     draw();
   };
 
-  function drawAcadGridAndOrigin(ctx, w, h) {
-    if (!showAcadGrid) return;
+ 
+
+    function drawAcadGridAndOrigin(ctx, w, h) {
     ctx.save();
 
-    // 1. Grila dubla (subdiviziuni fine la 20px + caroiaj principal la 100px)
+    // 1. Daca suntem pe Tabla Neagra, umplem fundalul direct pe canvas (acopera garantat albul din spate)
+    if (isDarkBoard) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (!showAcadGrid) {
+      ctx.restore();
+      return;
+    }
+
+    // 2. Originea (cx, cy) rotunjita la multiplu de 20px ca sa fie perfect aliniata cu caroiajul
     const minorStep = 20;
     const majorStep = 100;
-    const cx = Math.round(w / 2);
-    const cy = Math.round(h / 2);
+    const cx = Math.floor(w / 2 / minorStep) * minorStep;
+    const cy = Math.floor(h / 2 / minorStep) * minorStep;
 
-    const minorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.05)';
-    const majorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.11)';
+    const minorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.06)';
+    const majorCol = isDarkBoard ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.14)';
 
-    // Linii verticale (stanga si dreapta fata de originea cx)
-    for (let x = cx; x <= w; x += minorStep) {
-      const isMajor = ((x - cx) % majorStep === 0);
-      ctx.beginPath();
-      ctx.strokeStyle = isMajor ? majorCol : minorCol;
-      ctx.lineWidth = 1;
-      ctx.moveTo(x + 0.5, 0);
-      ctx.lineTo(x + 0.5, h);
-      ctx.stroke();
-    }
-    for (let x = cx - minorStep; x >= 0; x -= minorStep) {
-      const isMajor = ((cx - x) % majorStep === 0);
+    // Linii verticale
+    for (let x = 0; x <= w; x += minorStep) {
+      const isMajor = (Math.abs(x - cx) % majorStep === 0);
       ctx.beginPath();
       ctx.strokeStyle = isMajor ? majorCol : minorCol;
       ctx.lineWidth = 1;
@@ -9666,18 +9667,9 @@ document.addEventListener('pointerdown', (e) => {
       ctx.stroke();
     }
 
-    // Linii orizontale (sus si jos fata de originea cy)
-    for (let y = cy; y <= h; y += minorStep) {
-      const isMajor = ((y - cy) % majorStep === 0);
-      ctx.beginPath();
-      ctx.strokeStyle = isMajor ? majorCol : minorCol;
-      ctx.lineWidth = 1;
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(w, y + 0.5);
-      ctx.stroke();
-    }
-    for (let y = cy - minorStep; y >= 0; y -= minorStep) {
-      const isMajor = ((cy - y) % majorStep === 0);
+    // Linii orizontale
+    for (let y = 0; y <= h; y += minorStep) {
+      const isMajor = (Math.abs(y - cy) % majorStep === 0);
       ctx.beginPath();
       ctx.strokeStyle = isMajor ? majorCol : minorCol;
       ctx.lineWidth = 1;
@@ -9686,18 +9678,18 @@ document.addEventListener('pointerdown', (e) => {
       ctx.stroke();
     }
 
-    // 2. Axa X (orizontala, verde discret ca in AutoCAD)
+    // 3. Axa X (orizontala, verde) desenata exact pe linia cy
     ctx.beginPath();
-    ctx.strokeStyle = isDarkBoard ? 'rgba(34, 197, 94, 0.45)' : 'rgba(22, 163, 74, 0.45)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isDarkBoard ? 'rgba(34, 197, 94, 0.65)' : 'rgba(22, 163, 74, 0.6)';
+    ctx.lineWidth = 1.5;
     ctx.moveTo(0, cy + 0.5);
     ctx.lineTo(w, cy + 0.5);
     ctx.stroke();
 
-    // 3. Axa Y (verticala, rosie discret ca in AutoCAD)
+    // 4. Axa Y (verticala, rosie) desenata exact pe linia cx
     ctx.beginPath();
-    ctx.strokeStyle = isDarkBoard ? 'rgba(239, 68, 68, 0.45)' : 'rgba(220, 38, 38, 0.45)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isDarkBoard ? 'rgba(239, 68, 68, 0.65)' : 'rgba(220, 38, 38, 0.6)';
+    ctx.lineWidth = 1.5;
     ctx.moveTo(cx + 0.5, 0);
     ctx.lineTo(cx + 0.5, h);
     ctx.stroke();
