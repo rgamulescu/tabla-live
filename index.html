@@ -9503,32 +9503,34 @@ document.addEventListener('pointerdown', (e) => {
    // Functie care aplica fundalul + tipul de grila (Simplu / Matematica / Dictando / Punctat) pe Alba sau Neagra
   let currentGridStyle = 'plain'; // 'plain' | 'math' | 'dictando' | 'dots'
 
-  function applyBoardBackgroundAndGrid() {
+   function applyBoardBackgroundAndGrid() {
     const bg = isDarkBoard ? '#0f172a' : '#ffffff';
     const lineCol = isDarkBoard ? 'rgba(148, 163, 184, 0.16)' : '#e2e8f0';
     const dotCol  = isDarkBoard ? 'rgba(148, 163, 184, 0.28)' : '#cbd5e1';
 
-    container.style.backgroundColor = bg;
-    board.style.backgroundColor = 'transparent';
-    board.style.backgroundImage = 'none';
+    let bgImg = 'none';
+    let bgSize = 'auto';
 
     if (currentGridStyle === 'math') {
-      container.style.backgroundImage =
-        `linear-gradient(to right, ${lineCol} 1px, transparent 1px), ` +
-        `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
-      container.style.backgroundSize = '25px 25px';
+      bgImg = `linear-gradient(to right, ${lineCol} 1px, transparent 1px), linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
+      bgSize = '25px 25px';
     } else if (currentGridStyle === 'dictando') {
-      container.style.backgroundImage =
-        `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
-      container.style.backgroundSize = '100% 30px';
+      bgImg = `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
+      bgSize = '100% 30px';
     } else if (currentGridStyle === 'dots') {
-      container.style.backgroundImage =
-        `radial-gradient(${dotCol} 1.5px, transparent 1.5px)`;
-      container.style.backgroundSize = '24px 24px';
-    } else {
-      container.style.backgroundImage = 'none';
+      bgImg = `radial-gradient(${dotCol} 1.5px, transparent 1.5px)`;
+      bgSize = '24px 24px';
     }
+
+    // Aplicam tema pe container, pe foaia interioara (parentNode al canvas-ului) si pe board
+    const targets = [container, board.parentElement, board].filter(Boolean);
+    targets.forEach(function(el) {
+      el.style.setProperty('background-color', el === board ? 'transparent' : bg, 'important');
+      el.style.setProperty('background-image', el === board ? 'none' : bgImg, 'important');
+      if (el !== board) el.style.setProperty('background-size', bgSize, 'important');
+    });
   }
+
 
   // Interceptam click-urile pe meniul "Pagina" (Alb simplu, Matematica, Dictando, Punctat)
   document.addEventListener('click', function(e) {
@@ -9582,10 +9584,6 @@ document.addEventListener('pointerdown', (e) => {
       });
     }
   };
-
-
-
-
 
 
 
