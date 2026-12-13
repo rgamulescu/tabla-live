@@ -3646,11 +3646,13 @@ function initPeer(forceNewId = false) {
 }
 
 
-        function connectToId(peerId) {
+         function connectToId(peerId) {
             const c = peer.connect(peerId, { reliable: true });
 
             c.on('data', (msg) => {
-                if (msg && msg.type === 'join_approved') {
+                if (!msg) return;
+                // Orice mesaj de aprobare sau sincronizare a tablei de la Admin scoate elevul din sala de asteptare
+                if (msg.type === 'join_approved' || msg.type === 'admit' || msg.type === 'approved' || msg.type === 'welcome' || msg.type === 'init' || msg.type === 'sync_slides' || msg.type === 'sync_all_cad_states' || msg.type === 'sync_cad_state') {
                     window._guestIsApproved = true;
                     const ov = document.getElementById('waiting-room-overlay');
                     if (ov) {
@@ -3667,6 +3669,7 @@ function initPeer(forceNewId = false) {
                 setupCallEvents(call);
             }
         }
+
 
 
         function setupDataEvents(c) {
@@ -5494,17 +5497,24 @@ function autoSaveSessionBackup(reason = 'manual') {
             return list;
         }
 
-        function handleGlobalPeerSignal(data, senderConn) {
+
+        function closeWaitingRoomForever() {
+            window._guestIsApproved = true;
+            const overlay = document.getElementById('waiting-room-overlay');
+            if (overlay) {
+                overlay.dataset.approved = '1';
+                overlay.style.setProperty('display', 'none', 'important');
+                overlay.remove();
+            }
+        }
+ function handleGlobalPeerSignal(data, senderConn) {
             if (!data || typeof data !== 'object' || !data.type) return;
 
             // 1. La Invitat: aprobare / respingere Sala de Așteptare
             if (data.type === 'join_approved') {
-                const overlay = document.getElementById('waiting-room-overlay');
-                if (overlay) {
-                    overlay.dataset.approved = '1';
-                    overlay.style.display = 'none';
-                }
+                closeWaitingRoomForever();
             } else if (data.type === 'join_rejected') {
+                window.isGuestRejected = true;
                 const msg = document.getElementById('waiting-room-msg');
                 if (msg) msg.innerHTML = '<b style="color:#f87171;">Accesul în această sesiune a fost refuzat de profesor.</b>';
                 if (senderConn && typeof senderConn.close === 'function') {
@@ -5512,8 +5522,9 @@ function autoSaveSessionBackup(reason = 'manual') {
                 }
             }
 
-            // 2. La Invitat: sincronizare listă participanți (Admin + Useri + Dummy)
+            // 2. La Invitat: sincronizare listă participanți (confirmă că elevul este deja acceptat în sesiune!)
             if (data.type === 'roster_sync' && Array.isArray(data.roster)) {
+                closeWaitingRoomForever();
                 window._latestGuestRoster = data.roster;
                 renderRosterEverywhere(data.roster);
             }
@@ -5522,14 +5533,16 @@ function autoSaveSessionBackup(reason = 'manual') {
             if (data.type === 'join_request' && senderConn && senderConn.peer) {
                 const pid = senderConn.peer;
                 if (approvedGuests.has(pid)) {
-                    if (senderConn.open) senderConn.send({ type: 'join_approved' });
+                    if (senderConn.open) {
+                        try { senderConn.send({ type: 'join_approved' }); } catch (e) {}
+                    }
                 } else {
                     showAdmitRequestToast(pid, data.name || 'Invitat', senderConn);
                 }
             }
         }
 
-        function attachGlobalPeerHooks() {
+         function attachGlobalPeerHooks() {
             getAllDataConnections().forEach(dc => {
                 if (dc._v163Hooked) return;
                 dc._v163Hooked = true;
@@ -5548,7 +5561,7 @@ function autoSaveSessionBackup(reason = 'manual') {
             }
         }
 
-        function handleGuestWaitingRoom() {
+      function handleGuestWaitingRoom() {
             const isGuestUrl = new URLSearchParams(window.location.search).has('join');
             if (window.isGuestRejected) {
                 const overlay = document.getElementById('waiting-room-overlay');
@@ -5558,9 +5571,14 @@ function autoSaveSessionBackup(reason = 'manual') {
 
             if (!isGuestUrl) return;
 
+            if (window._guestIsApproved) {
+                closeWaitingRoomForever();
+                return;
+            }
+
             const overlay = document.getElementById('waiting-room-overlay');
             if (overlay && overlay.dataset.approved === '1') {
-                overlay.style.display = 'none';
+                closeWaitingRoomForever();
                 return;
             }
 
@@ -5582,7 +5600,6 @@ function autoSaveSessionBackup(reason = 'manual') {
                 }
             });
         }
-
 
 function showAdmitRequestToast(peerId, guestName, connection) {
     if (typeof approvedGuests !== 'undefined' && approvedGuests.has(peerId)) {
