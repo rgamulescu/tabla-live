@@ -8561,6 +8561,8 @@ document.addEventListener('pointerdown', (e) => {
 
 
    let isBoardPanning = false, bPanStartX = 0, bPanStartY = 0, bPanX = 0, bPanY = 0;
+     function clearTrack() { trackPts = new Array(); activeGuides = new Array(); clearTimeout(hoverTimer); hoverTimer = null; hoverKey = ''; }
+
 
   window._cadSetTool = function(t) {
     tool = t; pts = new Array(); drag = null; typed = ''; prevAct = null; selBox = null; winStart = null; clearTrack();
