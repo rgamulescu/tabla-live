@@ -640,7 +640,8 @@
 
 .perm-grid-cols {
     display: grid !important;
-    grid-template-columns: 35px 35px 38px 34px !important;
+    grid-template-columns: 32px 32px 36px 40px 30px !important;
+
     gap: 4px !important;
     align-items: center !important;
     justify-items: center !important;
@@ -3345,6 +3346,9 @@ function toggleGuestDraw(peerId) {
     renderGuestsControlUI();
 }
 
+
+
+
 function toggleAllGuestsDraw() {
     if (!isAdmin || connections.size === 0) return;
     const allOn = Array.from(connections.keys()).every(id => allowedDrawers.has(id));
@@ -3365,6 +3369,41 @@ function toggleAllGuestsDraw() {
     renderGuestsControlUI();
 }
 
+
+function toggleGuestScreen(peerId) {
+    if (!isAdmin) return;
+    if (allowedScreenSharers.has(peerId)) {
+        allowedScreenSharers.delete(peerId);
+    } else {
+        allowedScreenSharers.add(peerId);
+        raisedHands.delete(peerId);
+    }
+    const canScreen = allowedScreenSharers.has(peerId);
+    const c = connections.get(peerId);
+    if (c && c.open) {
+        try { c.send({ type: 'perm_screen', allowed: canScreen }); } catch(e) {}
+    }
+    renderGuestsControlUI();
+}
+
+function toggleAllGuestsScreen() {
+    if (!isAdmin || connections.size === 0) return;
+    const allOn = Array.from(connections.keys()).every(id => allowedScreenSharers.has(id));
+    const targetState = !allOn;
+
+    connections.forEach((c, id) => {
+        if (targetState) {
+            allowedScreenSharers.add(id);
+            raisedHands.delete(id);
+        } else {
+            allowedScreenSharers.delete(id);
+        }
+        if (c && c.open) {
+            try { c.send({ type: 'perm_screen', allowed: targetState }); } catch(e) {}
+        }
+    });
+    renderGuestsControlUI();
+}
 
 
 
