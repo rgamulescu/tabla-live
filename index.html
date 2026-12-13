@@ -5137,14 +5137,16 @@ function autoSaveSessionBackup(reason = 'manual') {
 
         const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
         const fileName = `Lectie_Tabla_${timestamp}.json`;
-        const backupData = {
-            version: 'v16.7',
+         const backupData = {
+            version: 'v21.0',
             savedAt: new Date().toISOString(),
             reason: reason,
             slides: (typeof slides !== 'undefined') ? slides : [],
             interactiveTexts: (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {},
+            cadStates: (typeof window.getAllCadStates === 'function') ? window.getAllCadStates() : {},
             chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
         };
+
 
         const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -7585,20 +7587,19 @@ document.addEventListener('pointerdown', (e) => {
         return (typeof canvas !== 'undefined' && canvas) ? canvas : document.getElementById('board');
     }
 
-    function saveSilentSnapshot() {
+
+        function saveSilentSnapshot() {
         try {
             if (window._intentionalSessionClose || !bootCompleted || isRestoringNow) return;
-
-            
-            if (!bootCompleted || isRestoringNow) return;
             if (typeof isAdmin !== 'undefined' && !isAdmin) return;
             if (typeof saveCurrentCanvasToSlide === 'function') saveCurrentCanvasToSlide();
 
             const currentSlides = (typeof slides !== 'undefined') ? JSON.parse(JSON.stringify(slides)) : [];
             const currentTexts = (typeof window.getAllInteractiveTexts === 'function') ? window.getAllInteractiveTexts() : {};
+            const currentCad = (typeof window.getAllCadStates === 'function') ? window.getAllCadStates() : {};
 
-            // Verificăm dacă există măcar un desen sau un text (nu suprascriem un backup bun cu o tablă goală!)
             const hasAnyText = Object.values(currentTexts).some(arr => Array.isArray(arr) && arr.length > 0);
+            const hasAnyCad = Object.values(currentCad).some(s => typeof s === 'string' && s.includes('"id":'));
             const hasMultipleSlides = currentSlides.length > 1;
             const cEl = getMainCanvas();
             let hasDrawing = false;
@@ -7609,14 +7610,15 @@ document.addEventListener('pointerdown', (e) => {
                 hasDrawing = (cEl.toDataURL() !== blank.toDataURL());
             }
 
-            if (!hasAnyText && !hasMultipleSlides && !hasDrawing) return;
+            if (!hasAnyText && !hasMultipleSlides && !hasDrawing && !hasAnyCad) return;
 
             const snapshot = {
-                version: 'v16.7',
+                version: 'v21.0',
                 savedAt: Date.now(),
                 currentSlideIndex: (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0,
                 slides: currentSlides,
                 interactiveTexts: currentTexts,
+                cadStates: currentCad,
                 chatHistory: (typeof chatThreads !== 'undefined') ? chatThreads : {}
             };
 
@@ -7625,6 +7627,8 @@ document.addEventListener('pointerdown', (e) => {
             console.warn('Auto-backup local:', err);
         }
     }
+
+
 
     function scheduleAutoSave() {
         if (!bootCompleted || isRestoringNow) return;
@@ -7637,6 +7641,7 @@ document.addEventListener('pointerdown', (e) => {
     setInterval(saveSilentSnapshot, 15000);
     window.addEventListener('beforeunload', saveSilentSnapshot);
 
+ 
     function applyRestoredData(data) {
         isRestoringNow = true;
         try {
@@ -7651,7 +7656,6 @@ document.addEventListener('pointerdown', (e) => {
             const targetIdx = Math.min(data.currentSlideIndex || 0, Math.max(0, slides.length - 1));
             if (typeof renderSlidesUI === 'function') renderSlidesUI();
 
-            // Încărcăm desenul și fundalul slide-ului restaurat direct pe canvas-ul principal
             const targetSlide = slides[targetIdx];
             const cEl = getMainCanvas();
             if (targetSlide && cEl) {
@@ -7675,6 +7679,9 @@ document.addEventListener('pointerdown', (e) => {
             if (data.interactiveTexts && typeof window.restoreAllInteractiveTexts === 'function') {
                 setTimeout(() => window.restoreAllInteractiveTexts(data.interactiveTexts), 150);
             }
+            if (data.cadStates && typeof window.restoreAllCadStates === 'function') {
+                setTimeout(() => window.restoreAllCadStates(data.cadStates), 150);
+            }
         } finally {
             setTimeout(() => {
                 isRestoringNow = false;
@@ -7682,6 +7689,8 @@ document.addEventListener('pointerdown', (e) => {
             }, 1000);
         }
     }
+
+
 
     window.addEventListener('load', () => {
         const checkReady = setInterval(() => {
@@ -9229,7 +9238,42 @@ document.addEventListener('pointerdown', (e) => {
       if (typeof isAdmin === 'undefined' || isAdmin) setTimeout(syncSlideAndBroadcast, 900);
     });
   }, 800);
+    // 9. Conectare la Auto-Backup (localStorage) si Stergere/Duplicare Slide
+  window.getAllCadStates = function() {
+    const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+    slideCadStates.set(curIdx, cloneState());
+    return Object.fromEntries(slideCadStates);
+  };
+  window.restoreAllCadStates = function(savedObj) {
+    if (!savedObj || typeof savedObj !== 'object') return;
+    slideCadStates.clear();
+    Object.entries(savedObj).forEach(function(entry) { slideCadStates.set(Number(entry[0]), entry[1]); });
+    const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+    applyJsonState(slideCadStates.get(curIdx) || '', true);
+  };
+
+  if (typeof window.clearCurrentSlideTexts === 'function' && !window.clearCurrentSlideTexts._cadHooked) {
+    const origClearCur = window.clearCurrentSlideTexts;
+    window.clearCurrentSlideTexts = function() {
+      origClearCur.apply(this, arguments);
+      applyJsonState('', true);
+    };
+    window.clearCurrentSlideTexts._cadHooked = true;
+  }
+  if (typeof window.clearAllSlidesTexts === 'function' && !window.clearAllSlidesTexts._cadHooked) {
+    const origClearAll = window.clearAllSlidesTexts;
+    window.clearAllSlidesTexts = function() {
+      origClearAll.apply(this, arguments);
+      slideCadStates.clear();
+      applyJsonState('', true);
+    };
+    window.clearAllSlidesTexts._cadHooked = true;
+  }
+
 })();
+
+
+
 </script>
 </body>
 </html>
