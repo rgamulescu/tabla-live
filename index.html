@@ -8067,11 +8067,967 @@ document.addEventListener('pointerdown', (e) => {
 
 
 
+/* ==========================================================================
+   MODUL INTEGRAT CAD & VECTORI PARAMETRICI (v21.0 - PLUG-IN COMPLET)
+   ========================================================================== */
+(function initCadVectorEngine() {
+  const board = document.getElementById('board');
+  const container = document.getElementById('board-container');
+  const dock = document.getElementById('left-dock');
+  if (!board || !container || !dock) return;
 
+  const verBadge = document.getElementById('app-version');
+  if (verBadge) verBadge.textContent = 'v21.0';
+  document.title = 'Tabla Interactiva Live Pro v21.0';
 
+  const VW = 1600, VH = 900;
+  let cadCanvas = document.getElementById('cad-vector-canvas');
+  if (!cadCanvas) {
+    cadCanvas = document.createElement('canvas');
+    cadCanvas.id = 'cad-vector-canvas';
+    cadCanvas.width = VW;
+    cadCanvas.height = VH;
+    cadCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;';
+    container.appendChild(cadCanvas);
+  }
+  const ctx = cadCanvas.getContext('2d');
 
+  // 1. UI: Buton CAD in #left-dock + Bara CAD plutitoare
+  const cadToggleBtn = document.createElement('button');
+  cadToggleBtn.type = 'button';
+  cadToggleBtn.id = 'tool-cad-mode';
+  cadToggleBtn.className = 'tool-icon';
+  cadToggleBtn.title = 'Modul CAD & Vectori (Geometrie / Fizica)';
+  cadToggleBtn.innerHTML = '<b style="font-size:11px;letter-spacing:-0.5px;">CAD</b>';
+  dock.appendChild(cadToggleBtn);
 
-    </script>
+  const cadBar = document.createElement('div');
+  cadBar.id = 'cad-floating-bar';
+  cadBar.style.cssText = 'position:fixed;top:48px;left:50%;transform:translateX(-50%);background:#1e293b;color:#f8fafc;padding:5px 8px;border-radius:10px;border:1px solid #475569;box-shadow:0 8px 24px rgba(0,0,0,0.3);display:none;flex-wrap:wrap;gap:4px;align-items:center;z-index:3500;max-width:92vw;font-size:11.5px;';
+  cadBar.innerHTML = `
+    <style>
+      #cad-floating-bar button { background:#334155;color:#f8fafc;border:1px solid #475569;padding:4px 7px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600; }
+      #cad-floating-bar button:hover:not(:disabled) { background:#475569; }
+      #cad-floating-bar button.active { background:#2563eb;border-color:#60a5fa;color:#fff; }
+      #cad-floating-bar button.vec-op { background:#78350f;border-color:#d97706;color:#fde68a; }
+      #cad-floating-bar button.axis-op { background:#064e3b;border-color:#10b981;color:#a7f3d0; }
+      #cad-floating-bar button:disabled { opacity:0.4;cursor:default; }
+      #cad-floating-bar .c-sep { width:1px;height:18px;background:#475569;margin:0 2px; }
+    </style>
+    <button id="cb-select" class="active" onclick="window._cadSetTool('select')">Select</button>
+    <button id="cb-line" onclick="window._cadSetTool('line')">Linie</button>
+    <button id="cb-rect" onclick="window._cadSetTool('rect')">Dreptunghi</button>
+    <button id="cb-circle" onclick="window._cadSetTool('circle')">Cerc</button>
+    <button id="cb-angle" onclick="window._cadSetTool('angle')">Unghi</button>
+    <button id="cb-vec" onclick="window._cadSetTool('vec')">Vector</button>
+    <button onclick="window._cadToggleArrow()">Sens</button>
+    <button onclick="window._cadEditLabel()">Eticheta</button>
+    <div class="c-sep"></div>
+    <button id="cb-axes2d" class="axis-op" onclick="window._cadSetTool('axes2d')">Axe 2D</button>
+    <button id="cb-axes3d" class="axis-op" onclick="window._cadSetTool('axes3d')">Axe 3D</button>
+    <div class="c-sep"></div>
+    <button class="vec-op" onclick="window._cadOpPara()">Paralelogram</button>
+    <button class="vec-op" onclick="window._cadOpTriAdd()">Triunghi +</button>
+    <button class="vec-op" onclick="window._cadOpTriSub()">Triunghi -</button>
+    <button class="vec-op" onclick="window._cadOpPoly()">Poligon</button>
+    <div class="c-sep"></div>
+    <button id="cb-trim" onclick="window._cadSetTool('trim')">Trim</button>
+    <button id="cb-extend" onclick="window._cadSetTool('extend')">Extend</button>
+    <button id="cb-dim" onclick="window._cadSetTool('dim')">Cota</button>
+    <button id="cb-del" onclick="window._cadHandleDel()">Sterge</button>
+    <button id="cb-undo" onclick="window._cadUndo()" disabled>Undo</button>
+    <button id="cb-redo" onclick="window._cadRedo()" disabled>Redo</button>
+    <div class="c-sep"></div>
+    <button id="cb-osnap" class="active" onclick="window._cadToggleOsnap()">OSNAP</button>
+    <button id="cb-otrack" class="active" onclick="window._cadToggleOtrack()">OTRACK</button>
+    <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
+  `;
+  document.body.appendChild(cadBar);
+
+  // 2. Stare per Slide + Undo/Redo
+  const slideCadStates = new Map();
+  let segs = new Array(), circles = new Array(), angles = new Array(), dims = new Array();
+  let vecLinks = new Array(), axisGroups = new Array(), nextId = 1;
+  let undoStack = new Array(), redoStack = new Array();
+
+  let cadActive = false, tool = 'select', pts = new Array(), selList = new Array();
+  let hov = null, hGrip = null, drag = null, dStart = null, orig = null, prevAct = null, selBox = null;
+  let mWorld = { x: 800, y: 450 }, snap = null, osnap = true, otrack = true, collin = false, typed = '';
+  let trackPts = new Array(), activeGuides = new Array(), hoverTimer = null, hoverKey = '';
+
+  function mul(a, b) { return a * b; }
+  function toVirtual(e) {
+    const r = cadCanvas.getBoundingClientRect();
+    return { x: mul(e.clientX - r.left, VW / r.width), y: mul(e.clientY - r.top, VH / r.height) };
+  }
+  function isSelected(type, id) { return selList.some(function(x) { return x.type === type && x.id === id; }); }
+  function getPrimarySel() { return selList.length ? selList.at(selList.length - 1) : null; }
+  function getSelectedVecs() {
+    return selList.filter(function(x) { return x.type === 'seg'; })
+      .map(function(x) { return segs.find(function(s) { return s.id === x.id; }); })
+      .filter(function(s) { return s && s.arrow && !s.dashed && !s.isAxis; });
+  }
+  function distSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = mul(dx, dx) + mul(dy, dy);
+    if (!l2) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = Math.max(0, Math.min(1, (mul(p.x - a.x, dx) + mul(p.y - a.y, dy)) / l2));
+    return Math.hypot(p.x - (a.x + mul(t, dx)), p.y - (a.y + mul(t, dy)));
+  }
+  function closestPtOnSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = mul(dx, dx) + mul(dy, dy);
+    if (!l2) return { x: a.x, y: a.y };
+    const t = Math.max(0, Math.min(1, (mul(p.x - a.x, dx) + mul(p.y - a.y, dy)) / l2));
+    return { x: a.x + mul(t, dx), y: a.y + mul(t, dy) };
+  }
+
+  function cloneState() {
+    return JSON.stringify({ segs: segs, circles: circles, angles: angles, dims: dims, vecLinks: vecLinks, axisGroups: axisGroups, nextId: nextId });
+  }
+  function updateUndoUI() {
+    const bU = document.getElementById('cb-undo'), bR = document.getElementById('cb-redo');
+    if (bU) bU.disabled = undoStack.length === 0;
+    if (bR) bR.disabled = redoStack.length === 0;
+  }
+  function syncSlideAndBroadcast() {
+    const idx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+    const jsonStr = cloneState();
+    slideCadStates.set(idx, jsonStr);
+    if (typeof connections !== 'undefined' && connections) {
+      const payload = { type: 'sync_cad_state', slideIndex: idx, state: jsonStr };
+      connections.forEach(function(c) { if (c && c.open) { try { c.send(payload); } catch (e) {} } });
+    }
+  }
+  function saveState() {
+    const s = cloneState();
+    if (!undoStack.length || undoStack.at(undoStack.length - 1) !== s) {
+      undoStack.push(s);
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack = new Array();
+      updateUndoUI();
+    }
+  }
+  function applyJsonState(jsonStr, broadcast) {
+    const st = jsonStr ? JSON.parse(jsonStr) : {};
+    segs = st.segs || new Array(); circles = st.circles || new Array(); angles = st.angles || new Array();
+    dims = st.dims || new Array(); vecLinks = st.vecLinks || new Array(); axisGroups = st.axisGroups || new Array();
+    nextId = st.nextId || 1; selList = new Array(); drag = null; clearTrack(); updateUndoUI(); draw();
+    if (broadcast) syncSlideAndBroadcast();
+  }
+  window._cadUndo = function() { if (!undoStack.length) return; redoStack.push(cloneState()); applyJsonState(undoStack.pop(), true); };
+  window._cadRedo = function() { if (!redoStack.length) return; undoStack.push(cloneState()); applyJsonState(redoStack.pop(), true); };
+  // 3. Geometrie, Trim/Extend, Snap & OTrack
+  function intersect(p1, p2, p3, p4) {
+    const d = mul(p1.x - p2.x, p3.y - p4.y) - mul(p1.y - p2.y, p3.x - p4.x);
+    if (Math.abs(d) < 1e-7) return null;
+    const t = (mul(p1.x - p3.x, p3.y - p4.y) - mul(p1.y - p3.y, p3.x - p4.x)) / d;
+    const u = -(mul(p1.x - p2.x, p1.y - p3.y) - mul(p1.y - p2.y, p1.x - p3.x)) / d;
+    return { x: p1.x + mul(t, p2.x - p1.x), y: p1.y + mul(t, p2.y - p1.y), t: t, u: u };
+  }
+  function calcTrim(seg, mp) {
+    const cuts = new Array(0, 1);
+    segs.forEach(function(o) { if (o.id === seg.id) return; const it = intersect(seg.p1, seg.p2, o.p1, o.p2); if (it && it.t > 0.001 && it.t < 0.999 && it.u >= -0.001 && it.u <= 1.001) cuts.push(it.t); });
+    if (cuts.length <= 2) return null;
+    cuts.sort(function(a, b) { return a - b; });
+    const dx = seg.p2.x - seg.p1.x, dy = seg.p2.y - seg.p1.y, l2 = mul(dx, dx) + mul(dy, dy);
+    if (!l2) return null;
+    const tm = Math.max(0, Math.min(1, (mul(mp.x - seg.p1.x, dx) + mul(mp.y - seg.p1.y, dy)) / l2));
+    for (let i = 0; i < cuts.length - 1; i++) {
+      if (tm >= cuts.at(i) - 0.001 && tm <= cuts.at(i + 1) + 0.001) {
+        const t1 = cuts.at(i), t2 = cuts.at(i + 1), c1 = { x: seg.p1.x + mul(t1, dx), y: seg.p1.y + mul(t1, dy) }, c2 = { x: seg.p1.x + mul(t2, dx), y: seg.p1.y + mul(t2, dy) }, rem = new Array();
+        if (t1 > 0.001) rem.push({ p1: { x: seg.p1.x, y: seg.p1.y }, p2: c1, arrow: false, label: seg.label || '', color: seg.color });
+        if (t2 < 0.999) rem.push({ p1: c2, p2: { x: seg.p2.x, y: seg.p2.y }, arrow: seg.arrow, label: t1 <= 0.001 ? (seg.label || '') : '', color: seg.color });
+        return { segId: seg.id, c1: c1, c2: c2, rem: rem };
+      }
+    }
+    return null;
+  }
+  function calcExtend(seg, mp) {
+    const extP1 = Math.hypot(mp.x - seg.p1.x, mp.y - seg.p1.y) < Math.hypot(mp.x - seg.p2.x, mp.y - seg.p2.y), anc = extP1 ? seg.p2 : seg.p1, mov = extP1 ? seg.p1 : seg.p2;
+    let bestT = Infinity, bestPt = null;
+    segs.forEach(function(o) { if (o.id === seg.id) return; const it = intersect(anc, mov, o.p1, o.p2); if (it && it.t > 1.001 && it.u >= -0.001 && it.u <= 1.001 && it.t < bestT) { bestT = it.t; bestPt = { x: it.x, y: it.y }; } });
+    return bestPt ? { segId: seg.id, extP1: extP1, from: { x: mov.x, y: mov.y }, to: bestPt } : null;
+  }
+
+  function findSnap(wm, exIds) {
+    if (!osnap) return null;
+    const skip = Array.isArray(exIds) ? exIds : (exIds ? new Array(exIds) : new Array());
+    const tolPt = 18, tolNear = 12;
+    let bestPt = null, minPtD = tolPt;
+    segs.forEach(function(s) {
+      if (skip.includes(s.id)) return;
+      const dx = s.p2.x - s.p1.x, dy = s.p2.y - s.p1.y, l = Math.hypot(dx, dy), dir = l > 0 ? { vx: dx / l, vy: dy / l } : null;
+      new Array({ t: 'end', p: s.p1, dir: dir }, { t: 'end', p: s.p2, dir: dir }, { t: 'mid', p: { x: (s.p1.x + s.p2.x) / 2, y: (s.p1.y + s.p2.y) / 2 }, dir: dir }).forEach(function(c) {
+        const d = Math.hypot(wm.x - c.p.x, wm.y - c.p.y); if (d < minPtD) { minPtD = d; bestPt = c; }
+      });
+    });
+    circles.forEach(function(cir) {
+      if (skip.includes(cir.id)) return;
+      const dC = Math.hypot(wm.x - cir.c.x, wm.y - cir.c.y);
+      if (dC < minPtD) { minPtD = dC; bestPt = { t: 'cen', p: { x: cir.c.x, y: cir.c.y }, dir: null }; }
+      new Array({ x: cir.c.x + cir.r, y: cir.c.y, dir: { vx: 0, vy: 1 } }, { x: cir.c.x - cir.r, y: cir.c.y, dir: { vx: 0, vy: 1 } }, { x: cir.c.x, y: cir.c.y + cir.r, dir: { vx: 1, vy: 0 } }, { x: cir.c.x, y: cir.c.y - cir.r, dir: { vx: 1, vy: 0 } }).forEach(function(q) {
+        const dQ = Math.hypot(wm.x - q.x, wm.y - q.y); if (dQ < minPtD) { minPtD = dQ; bestPt = { t: 'quad', p: { x: q.x, y: q.y }, dir: q.dir }; }
+      });
+    });
+    for (let i = 0; i < segs.length; i++) {
+      if (skip.includes(segs.at(i).id)) continue;
+      for (let j = i + 1; j < segs.length; j++) {
+        if (skip.includes(segs.at(j).id)) continue;
+        const it = intersect(segs.at(i).p1, segs.at(i).p2, segs.at(j).p1, segs.at(j).p2);
+        if (it && it.t >= -0.001 && it.t <= 1.001 && it.u >= -0.001 && it.u <= 1.001) {
+          const d = Math.hypot(wm.x - it.x, wm.y - it.y); if (d < minPtD) { minPtD = d; bestPt = { t: 'int', p: { x: it.x, y: it.y }, dir: null }; }
+        }
+      }
+    }
+    if (bestPt) return bestPt;
+    let bestNear = null, minNearD = tolNear;
+    segs.forEach(function(s) {
+      if (skip.includes(s.id) || s.dashed) return;
+      const dx = s.p2.x - s.p1.x, dy = s.p2.y - s.p1.y, l = Math.hypot(dx, dy); if (!l) return;
+      const cp = closestPtOnSeg(wm, s.p1, s.p2), d = Math.hypot(wm.x - cp.x, wm.y - cp.y);
+      if (d < minNearD) { minNearD = d; bestNear = { t: 'near', p: { x: cp.x, y: cp.y }, dir: { vx: dx / l, vy: dy / l } }; }
+    });
+    circles.forEach(function(cir) {
+      if (skip.includes(cir.id)) return;
+      const dx = wm.x - cir.c.x, dy = wm.y - cir.c.y, dist = Math.hypot(dx, dy);
+      if (dist > 1e-4 && Math.abs(dist - cir.r) < minNearD) {
+        minNearD = Math.abs(dist - cir.r); const nx = dx / dist, ny = dy / dist;
+        bestNear = { t: 'near', p: { x: cir.c.x + mul(nx, cir.r), y: cir.c.y + mul(ny, cir.r) }, dir: { vx: -ny, vy: nx } };
+      }
+    });
+    return bestNear;
+  }
+
+  function addTrackPoint(cand) {
+    if (!cand || !osnap || !otrack || cand.t === 'near') return;
+    if (trackPts.some(function(tp) { return Math.hypot(tp.x - cand.p.x, tp.y - cand.p.y) < 0.5; })) return;
+    const dirs = new Array({ vx: 1, vy: 0 }, { vx: 0, vy: 1 });
+    if (cand.dir && Math.abs(cand.dir.vx) > 1e-3 && Math.abs(cand.dir.vy) > 1e-3) dirs.push(cand.dir);
+    trackPts.push({ x: cand.p.x, y: cand.p.y, dirs: dirs }); if (trackPts.length > 4) trackPts.shift(); draw();
+  }
+  function resolveOtrack(rm) {
+    activeGuides = new Array(); if (!osnap || !otrack) return null;
+    const allRefs = new Array(); trackPts.forEach(function(tp) { allRefs.push(tp); });
+    if ((tool === 'line' || tool === 'vec' || tool === 'dim') && pts.length >= 1) { const p0 = pts.at(pts.length - 1); allRefs.push({ x: p0.x, y: p0.y, dirs: new Array({ vx: 1, vy: 0 }, { vx: 0, vy: 1 }) }); }
+    if (!allRefs.length) return null;
+    const tol = 20, hits = new Array();
+    allRefs.forEach(function(tp) { tp.dirs.forEach(function(d) { const t = mul(rm.x - tp.x, d.vx) + mul(rm.y - tp.y, d.vy); if (Math.abs(t) < 8) return; const px = tp.x + mul(t, d.vx), py = tp.y + mul(t, d.vy), dist = Math.hypot(rm.x - px, rm.y - py); if (dist <= tol) hits.push({ tp: tp, dir: d, proj: { x: px, y: py }, dist: dist }); }); });
+    if (!hits.length) return null;
+    hits.sort(function(a, b) { return a.dist - b.dist; });
+    if (hits.length >= 2) {
+      for (let i = 1; i < hits.length; i++) {
+        const h1 = hits.at(0), h2 = hits.at(i), it = intersect(h1.tp, { x: h1.tp.x + h1.dir.vx, y: h1.tp.y + h1.dir.vy }, h2.tp, { x: h2.tp.x + h2.dir.vx, y: h2.tp.y + h2.dir.vy });
+        if (it && Math.hypot(rm.x - it.x, rm.y - it.y) <= mul(tol, 1.4)) { activeGuides.push({ p1: h1.tp, p2: it }, { p1: h2.tp, p2: it }); return { pt: { x: it.x, y: it.y } }; }
+      }
+    }
+    const b = hits.at(0); activeGuides.push({ p1: b.tp, p2: b.proj }); return { pt: b.proj };
+  }
+
+  // 4. Axe 2D/3D + Vectori Dinamici + Cote + Unghiuri
+  function addAxes2D(ox, oy) {
+    saveState(); const len = 180, xId = nextId++, yId = nextId++;
+    segs.push({ id: xId, p1: { x: ox, y: oy }, p2: { x: ox + len, y: oy }, arrow: true, label: 'x', color: '#059669', dashed: false, isAxis: true });
+    segs.push({ id: yId, p1: { x: ox, y: oy }, p2: { x: ox, y: oy - len }, arrow: true, label: 'y', color: '#059669', dashed: false, isAxis: true });
+    axisGroups.push({ type: '2d', xId: xId, yId: yId }); window._cadSetTool('select'); selList = new Array({ type: 'seg', id: xId }); draw(); syncSlideAndBroadcast();
+  }
+  function addAxes3D(ox, oy) {
+    saveState(); const len = 180, xId = nextId++, yId = nextId++, zId = nextId++, aX = (135 * Math.PI) / 180;
+    segs.push({ id: xId, p1: { x: ox, y: oy }, p2: { x: ox + mul(len, Math.cos(aX)), y: oy + mul(len, Math.sin(aX)) }, arrow: true, label: 'x', color: '#059669', dashed: false, isAxis: true });
+    segs.push({ id: yId, p1: { x: ox, y: oy }, p2: { x: ox + len, y: oy }, arrow: true, label: 'y', color: '#059669', dashed: false, isAxis: true });
+    segs.push({ id: zId, p1: { x: ox, y: oy }, p2: { x: ox, y: oy - len }, arrow: true, label: 'z', color: '#0284c7', dashed: false, isAxis: true });
+    axisGroups.push({ type: '3d', xId: xId, yId: yId, zId: zId }); window._cadSetTool('select'); selList = new Array({ type: 'seg', id: zId }); draw(); syncSlideAndBroadcast();
+  }
+  function alignAxesToDir(ag, dir) {
+    if (!dir || ag.type !== '2d') return;
+    const sx = segs.find(function(s) { return s.id === ag.xId; }), sy = segs.find(function(s) { return s.id === ag.yId; });
+    if (!sx || !sy) return;
+    const ox = sx.p1.x, oy = sx.p1.y, lx = Math.hypot(sx.p2.x - ox, sx.p2.y - oy), ly = Math.hypot(sy.p2.x - ox, sy.p2.y - oy);
+    let vx = dir.vx, vy = dir.vy; if (vx < -1e-4) { vx = -vx; vy = -vy; }
+    sx.p2.x = ox + mul(vx, lx); sx.p2.y = oy + mul(vy, lx); sy.p2.x = ox + mul(vy, ly); sy.p2.y = oy - mul(vx, ly);
+  }
+  function syncAxisGroup(ag, movedId, dragMode) {
+    const sx = segs.find(function(s) { return s.id === ag.xId; }), sy = segs.find(function(s) { return s.id === ag.yId; }), sz = ag.type === '3d' ? segs.find(function(s) { return s.id === ag.zId; }) : null;
+    if (!sx || !sy) return;
+    if (dragMode === 'p1' || dragMode === 'mid') {
+      const ref = segs.find(function(s) { return s.id === movedId; });
+      new Array(sx, sy, sz).filter(Boolean).forEach(function(ax) {
+        if (ax.id !== movedId) { const dx = ref.p1.x - ax.p1.x, dy = ref.p1.y - ax.p1.y; ax.p1.x += dx; ax.p1.y += dy; ax.p2.x += dx; ax.p2.y += dy; }
+      });
+      if (collin && snap && snap.dir) alignAxesToDir(ag, snap.dir);
+      return;
+    }
+    if (dragMode === 'p2') {
+      const ox = sx.p1.x, oy = sx.p1.y;
+      if (ag.type === '2d') {
+        if (movedId === sx.id) { const vx = sx.p2.x - ox, vy = sx.p2.y - oy, lx = Math.hypot(vx, vy), ly = Math.hypot(sy.p2.x - ox, sy.p2.y - oy); if (lx > 1) { sy.p2.x = ox + mul(vy / lx, ly); sy.p2.y = oy - mul(vx / lx, ly); } }
+        else if (movedId === sy.id) { const vx = sy.p2.x - ox, vy = sy.p2.y - oy, ly = Math.hypot(vx, vy), lx = Math.hypot(sx.p2.x - ox, sx.p2.y - oy); if (ly > 1) { sx.p2.x = ox - mul(vy / ly, lx); sx.p2.y = oy + mul(vx / ly, lx); } }
+      } else if (ag.type === '3d' && sz) {
+        if (movedId === sy.id) { const vx = sy.p2.x - ox, vy = sy.p2.y - oy, ly = Math.hypot(vx, vy), lz = Math.hypot(sz.p2.x - ox, sz.p2.y - oy), lx = Math.hypot(sx.p2.x - ox, sx.p2.y - oy); if (ly > 1) { const aY = Math.atan2(vy, vx); sz.p2.x = ox + mul(lz, Math.cos(aY - Math.PI / 2)); sz.p2.y = oy + mul(lz, Math.sin(aY - Math.PI / 2)); sx.p2.x = ox + mul(lx, Math.cos(aY + (135 * Math.PI) / 180)); sx.p2.y = oy + mul(lx, Math.sin(aY + (135 * Math.PI) / 180)); } }
+        else if (movedId === sz.id) { const vx = sz.p2.x - ox, vy = sz.p2.y - oy, lz = Math.hypot(vx, vy), ly = Math.hypot(sy.p2.x - ox, sy.p2.y - oy), lx = Math.hypot(sx.p2.x - ox, sx.p2.y - oy); if (lz > 1) { const aZ = Math.atan2(vy, vx), aY = aZ + Math.PI / 2; sy.p2.x = ox + mul(ly, Math.cos(aY)); sy.p2.y = oy + mul(ly, Math.sin(aY)); sx.p2.x = ox + mul(lx, Math.cos(aY + (135 * Math.PI) / 180)); sx.p2.y = oy + mul(lx, Math.sin(aY + (135 * Math.PI) / 180)); } }
+      }
+    }
+  }
+
+  function syncLinkFromComponents(link) {
+    const res = segs.find(function(x) { return x.id === link.resId; });
+    const comps = link.compIds.map(function(id) { return segs.find(function(x) { return x.id === id; }); }).filter(Boolean);
+    if (!res || comps.length < 2) return;
+    segs = segs.filter(function(s) { return !link.helperIds.includes(s.id); }); link.helperIds = new Array();
+    function mkHelp(p1, p2, arrow, label) { const id = nextId++; segs.push({ id: id, p1: { x: p1.x, y: p1.y }, p2: { x: p2.x, y: p2.y }, arrow: arrow, label: label || '', color: '#0284c7', dashed: true }); link.helperIds.push(id); }
+    if (link.mode === 'para') {
+      const v1 = comps.at(0), v2 = comps.at(1), l1 = v1.label || 'F1', l2 = v2.label || 'F2';
+      const dx1 = v1.p2.x - v1.p1.x, dy1 = v1.p2.y - v1.p1.y, dx2 = v2.p2.x - v2.p1.x, dy2 = v2.p2.y - v2.p1.y;
+      const oP = { x: v1.p1.x, y: v1.p1.y }, pA = { x: oP.x + dx1, y: oP.y + dy1 }, pB = { x: oP.x + dx2, y: oP.y + dy2 }, pR = { x: oP.x + dx1 + dx2, y: oP.y + dy1 + dy2 };
+      if (Math.hypot(v2.p1.x - oP.x, v2.p1.y - oP.y) > 0.5) mkHelp(oP, pB, true, l2 + "'");
+      mkHelp(pA, pR, false, l2 + "'"); mkHelp(pB, pR, false, l1 + "'");
+      res.p1 = { x: oP.x, y: oP.y }; res.p2 = { x: pR.x, y: pR.y }; res.label = 'R (' + l1 + '+' + l2 + ')';
+    } else if (link.mode === 'triAdd') {
+      const v1 = comps.at(0), v2 = comps.at(1), l1 = v1.label || 'F1', l2 = v2.label || 'F2';
+      const dx2 = v2.p2.x - v2.p1.x, dy2 = v2.p2.y - v2.p1.y, sP = { x: v1.p1.x, y: v1.p1.y }, mP = { x: v1.p2.x, y: v1.p2.y }, eP = { x: mP.x + dx2, y: mP.y + dy2 };
+      if (Math.hypot(v2.p1.x - mP.x, v2.p1.y - mP.y) > 0.5) mkHelp(mP, eP, true, l2 + "'");
+      res.p1 = { x: sP.x, y: sP.y }; res.p2 = { x: eP.x, y: eP.y }; res.label = 'R (' + l1 + '+' + l2 + ')';
+    } else if (link.mode === 'triSub') {
+      const v1 = comps.at(0), v2 = comps.at(1), l1 = v1.label || 'F1', l2 = v2.label || 'F2';
+      const dx1 = v1.p2.x - v1.p1.x, dy1 = v1.p2.y - v1.p1.y, dx2 = v2.p2.x - v2.p1.x, dy2 = v2.p2.y - v2.p1.y;
+      const oP = { x: v1.p1.x, y: v1.p1.y }, t1 = { x: oP.x + dx1, y: oP.y + dy1 }, t2 = { x: oP.x + dx2, y: oP.y + dy2 };
+      if (Math.hypot(v2.p1.x - oP.x, v2.p1.y - oP.y) > 0.5) mkHelp(oP, t2, true, l2 + "'");
+      res.p1 = { x: t2.x, y: t2.y }; res.p2 = { x: t1.x, y: t1.y }; res.label = 'D (' + l1 + '-' + l2 + ')';
+    } else if (link.mode === 'poly') {
+      const sP = { x: comps.at(0).p1.x, y: comps.at(0).p1.y }; let cP = { x: comps.at(0).p2.x, y: comps.at(0).p2.y };
+      const names = new Array(comps.at(0).label || 'F1');
+      for (let i = 1; i < comps.length; i++) {
+        const v = comps.at(i), dx = v.p2.x - v.p1.x, dy = v.p2.y - v.p1.y, nP = { x: cP.x + dx, y: cP.y + dy };
+        if (Math.hypot(v.p1.x - cP.x, v.p1.y - cP.y) > 0.5) mkHelp(cP, nP, true, (v.label || ('F' + (i + 1))) + "'");
+        names.push(v.label || ('F' + (i + 1))); cP = nP;
+      }
+      res.p1 = { x: sP.x, y: sP.y }; res.p2 = { x: cP.x, y: cP.y }; res.label = 'R (' + names.join('+') + ')';
+    }
+  }
+
+  function updateComponentsFromResult(link, dragMode, dxM, dyM) {
+    const res = segs.find(function(x) { return x.id === link.resId; });
+    const comps = link.compIds.map(function(id) { return segs.find(function(x) { return x.id === id; }); }).filter(Boolean);
+    if (!res || comps.length < 2) return;
+    if (dragMode === 'mid') { comps.forEach(function(v) { v.p1.x += dxM; v.p1.y += dyM; v.p2.x += dxM; v.p2.y += dyM; }); return syncLinkFromComponents(link); }
+    if (link.mode === 'triSub') {
+      const v1 = comps.at(0), v2 = comps.at(1);
+      if (dragMode === 'p2') { v1.p2.x = res.p2.x; v1.p2.y = res.p2.y; }
+      else if (dragMode === 'p1') { v2.p2.x = res.p1.x + (v2.p1.x - v1.p1.x); v2.p2.y = res.p1.y + (v2.p1.y - v1.p1.y); }
+      return syncLinkFromComponents(link);
+    }
+    if (dragMode === 'p1') { const dOx = res.p1.x - comps.at(0).p1.x, dOy = res.p1.y - comps.at(0).p1.y; comps.forEach(function(v) { v.p1.x += dOx; v.p1.y += dOy; v.p2.x += dOx; v.p2.y += dOy; }); return syncLinkFromComponents(link); }
+    const Rx = res.p2.x - res.p1.x, Ry = res.p2.y - res.p1.y;
+    if (comps.length === 2) {
+      const v1 = comps.at(0), v2 = comps.at(1), ux1 = v1.p2.x - v1.p1.x, uy1 = v1.p2.y - v1.p1.y, ux2 = v2.p2.x - v2.p1.x, uy2 = v2.p2.y - v2.p1.y, det = mul(ux1, uy2) - mul(uy1, ux2);
+      if (Math.abs(det) > 1e-3) { const a = (mul(Rx, uy2) - mul(Ry, ux2)) / det, b = (mul(ux1, Ry) - mul(uy1, Rx)) / det; v1.p2.x = v1.p1.x + mul(a, ux1); v1.p2.y = v1.p1.y + mul(a, uy1); v2.p2.x = v2.p1.x + mul(b, ux2); v2.p2.y = v2.p1.y + mul(b, uy2); }
+      else { const dRx = Rx - (ux1 + ux2), dRy = Ry - (uy1 + uy2); v1.p2.x += mul(0.5, dRx); v1.p2.y += mul(0.5, dRy); v2.p2.x += mul(0.5, dRx); v2.p2.y += mul(0.5, dRy); }
+    } else {
+      let cRx = 0, cRy = 0; const dirs = new Array();
+      comps.forEach(function(v) { const dx = v.p2.x - v.p1.x, dy = v.p2.y - v.p1.y, l = Math.hypot(dx, dy) || 1; cRx += dx; cRy += dy; dirs.push({ ux: dx / l, uy: dy / l }); });
+      const dRx = Rx - cRx, dRy = Ry - cRy; let sxx = 0, sxy = 0, syy = 0;
+      dirs.forEach(function(d) { sxx += mul(d.ux, d.ux); sxy += mul(d.ux, d.uy); syy += mul(d.uy, d.uy); });
+      const det = mul(sxx, syy) - mul(sxy, sxy);
+      if (Math.abs(det) > 1e-4) { const lx = (mul(syy, dRx) - mul(sxy, dRy)) / det, ly = (mul(-sxy, dRx) + mul(sxx, dRy)) / det; comps.forEach(function(v, idx) { const d = dirs.at(idx), dl = mul(d.ux, lx) + mul(d.uy, ly); v.p2.x += mul(dl, d.ux); v.p2.y += mul(dl, d.uy); }); }
+      else { const sh = 1 / comps.length; comps.forEach(function(v) { v.p2.x += mul(sh, dRx); v.p2.y += mul(sh, dRy); }); }
+    }
+    syncLinkFromComponents(link);
+  }
+
+  function createVecLink(mode, vs) {
+    saveState(); const resId = nextId++;
+    segs.push({ id: resId, p1: { x: 0, y: 0 }, p2: { x: 0, y: 0 }, arrow: true, label: 'R', color: '#dc2626', dashed: false });
+    const link = { mode: mode, resId: resId, compIds: vs.map(function(v) { return v.id; }), helperIds: new Array() };
+    vecLinks.push(link); syncLinkFromComponents(link); selList = new Array({ type: 'seg', id: resId }); draw(); syncSlideAndBroadcast();
+  }
+  window._cadOpPara = function() { const vs = getSelectedVecs(); if (vs.length !== 2) return alert('Selecteaza 2 vectori (Shift+Click)!'); createVecLink('para', vs); };
+  window._cadOpTriAdd = function() { const vs = getSelectedVecs(); if (vs.length !== 2) return alert('Selecteaza 2 vectori (Shift+Click)!'); createVecLink('triAdd', vs); };
+  window._cadOpTriSub = function() { const vs = getSelectedVecs(); if (vs.length !== 2) return alert('Selecteaza 2 vectori (Shift+Click)!'); createVecLink('triSub', vs); };
+  window._cadOpPoly = function() { const vs = getSelectedVecs(); if (vs.length < 2) return alert('Selecteaza cel putin 2 vectori (Shift+Click)!'); createVecLink('poly', vs); };
+  // 5. Cote, Unghiuri, Etichete, Stergere & Unelte
+  function dimGeom(d) {
+    const dx = d.p2.x - d.p1.x, dy = d.p2.y - d.p1.y, len = Math.hypot(dx, dy), nx = len ? -dy / len : 0, ny = len ? dx / len : -1;
+    const d1 = { x: d.p1.x + mul(nx, d.offset), y: d.p1.y + mul(ny, d.offset) }, d2 = { x: d.p2.x + mul(nx, d.offset), y: d.p2.y + mul(ny, d.offset) };
+    return { d1: d1, d2: d2, mid: { x: (d1.x + d2.x) / 2, y: (d1.y + d2.y) / 2 }, len: len };
+  }
+  function dimOff(p1, p2, mp) { const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy); return len ? (mul(mp.x - p1.x, -dy / len) + mul(mp.y - p1.y, dx / len)) : 45; }
+
+  function angleGeom(a) {
+    let a1 = Math.atan2(a.p1.y - a.v.y, a.p1.x - a.v.x), a2 = Math.atan2(a.p2.y - a.v.y, a.p2.x - a.v.x), diff = a2 - a1;
+    while (diff <= -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    const midAng = a1 + diff / 2, deg = Math.abs(mul(diff, 180) / Math.PI);
+    return { a1: a1, a2: a1 + diff, ccw: diff < 0, midAng: midAng, deg: deg, grabPt: { x: a.v.x + mul(a.r, Math.cos(midAng)), y: a.v.y + mul(a.r, Math.sin(midAng)) } };
+  }
+
+  window._cadEditLabel = function() {
+    const sel = getPrimarySel();
+    if (!sel || (sel.type !== 'seg' && sel.type !== 'ang')) return;
+    const obj = sel.type === 'seg' ? segs.find(function(x) { return x.id === sel.id; }) : angles.find(function(x) { return x.id === sel.id; });
+    if (!obj) return;
+    const res = prompt(sel.type === 'ang' ? 'Simbol unghi (ex: alfa, theta, 30 deg):' : 'Eticheta (ex: F1, G, N):', obj.label || '');
+    if (res !== null) {
+      saveState(); obj.label = res.trim();
+      if (sel.type === 'seg') vecLinks.forEach(function(lk) { if (lk.compIds.includes(obj.id)) syncLinkFromComponents(lk); });
+      draw(); syncSlideAndBroadcast();
+    }
+  };
+  window._cadToggleArrow = function() {
+    const sel = getPrimarySel();
+    if (!sel || sel.type !== 'seg') return;
+    const s = segs.find(function(x) { return x.id === sel.id; });
+    if (!s) return;
+    saveState();
+    if (!s.arrow) { s.arrow = true; s.color = '#d97706'; }
+    else if (!s.flipped) { const tmp = s.p1; s.p1 = s.p2; s.p2 = tmp; s.flipped = true; }
+    else { const tmp = s.p1; s.p1 = s.p2; s.p2 = tmp; s.flipped = false; s.arrow = false; s.color = '#0f172a'; }
+    vecLinks.forEach(function(lk) { if (lk.compIds.includes(s.id)) syncLinkFromComponents(lk); });
+    draw(); syncSlideAndBroadcast();
+  };
+
+  function segIntersectsBox(p1, p2, minX, minY, maxX, maxY) {
+    if ((p1.x >= minX && p1.x <= maxX && p1.y >= minY && p1.y <= maxY) || (p2.x >= minX && p2.x <= maxX && p2.y >= minY && p2.y <= maxY)) return true;
+    const edges = new Array(
+      new Array({ x: minX, y: minY }, { x: maxX, y: minY }), new Array({ x: maxX, y: minY }, { x: maxX, y: maxY }),
+      new Array({ x: maxX, y: maxY }, { x: minX, y: maxY }), new Array({ x: minX, y: maxY }, { x: minX, y: minY })
+    );
+    return edges.some(function(e) { const it = intersect(p1, p2, e.at(0), e.at(1)); return it && it.t >= 0 && it.t <= 1 && it.u >= 0 && it.u <= 1; });
+  }
+  function applyBoxSelection(box, additive) {
+    const minX = Math.min(box.x1, box.x2), maxX = Math.max(box.x1, box.x2), minY = Math.min(box.y1, box.y2), maxY = Math.max(box.y1, box.y2);
+    const isCross = box.x2 < box.x1, hits = new Array();
+    segs.forEach(function(s) {
+      if (s.dashed) return;
+      const inside = s.p1.x >= minX && s.p1.x <= maxX && s.p1.y >= minY && s.p1.y <= maxY && s.p2.x >= minX && s.p2.x <= maxX && s.p2.y >= minY && s.p2.y <= maxY;
+      if (inside || (isCross && segIntersectsBox(s.p1, s.p2, minX, minY, maxX, maxY))) hits.push({ type: 'seg', id: s.id });
+    });
+    circles.forEach(function(cir) {
+      const inside = (cir.c.x - cir.r >= minX) && (cir.c.x + cir.r <= maxX) && (cir.c.y - cir.r >= minY) && (cir.c.y + cir.r <= maxY);
+      const touch = Math.hypot(cir.c.x - Math.max(minX, Math.min(cir.c.x, maxX)), cir.c.y - Math.max(minY, Math.min(cir.c.y, maxY))) <= cir.r;
+      if (inside || (isCross && touch)) hits.push({ type: 'cir', id: cir.id });
+    });
+    dims.forEach(function(d) {
+      const g = dimGeom(d), inside = d.p1.x >= minX && d.p1.x <= maxX && d.p1.y >= minY && d.p1.y <= maxY && d.p2.x >= minX && d.p2.x <= maxX && d.p2.y >= minY && d.p2.y <= maxY;
+      if (inside || (isCross && segIntersectsBox(g.d1, g.d2, minX, minY, maxX, maxY))) hits.push({ type: 'dim', id: d.id });
+    });
+    angles.forEach(function(a) { const gp = angleGeom(a).grabPt; if (gp.x >= minX && gp.x <= maxX && gp.y >= minY && gp.y <= maxY) hits.push({ type: 'ang', id: a.id }); });
+    if (!additive) selList = hits; else hits.forEach(function(h) { if (!isSelected(h.type, h.id)) selList.push(h); });
+  }
+
+  function delSel() {
+    if (!selList.length) return;
+    saveState();
+    const sDel = new Set(), cDel = new Set(), dDel = new Set(), aDel = new Set();
+    selList.forEach(function(it) {
+      if (it.type === 'seg') {
+        sDel.add(it.id);
+        const ag = axisGroups.find(function(g) { return g.xId === it.id || g.yId === it.id || g.zId === it.id; });
+        if (ag) new Array(ag.xId, ag.yId, ag.zId).filter(Boolean).forEach(function(id) { sDel.add(id); });
+      } else if (it.type === 'cir') cDel.add(it.id);
+      else if (it.type === 'dim') dDel.add(it.id);
+      else if (it.type === 'ang') aDel.add(it.id);
+    });
+    vecLinks = vecLinks.filter(function(lk) {
+      const rD = sDel.has(lk.resId), cD = lk.compIds.some(function(cid) { return sDel.has(cid); });
+      if (rD || cD) { lk.helperIds.forEach(function(hid) { sDel.add(hid); }); if (cD && !rD) sDel.add(lk.resId); return false; }
+      return true;
+    });
+    axisGroups = axisGroups.filter(function(ag) { return !sDel.has(ag.xId) && !sDel.has(ag.yId) && (!ag.zId || !sDel.has(ag.zId)); });
+    segs = segs.filter(function(s) { return !sDel.has(s.id); });
+    circles = circles.filter(function(cir) { return !cDel.has(cir.id); });
+    dims = dims.filter(function(d) { return !dDel.has(d.id); });
+    angles = angles.filter(function(a) { return !aDel.has(a.id); });
+    selList = new Array(); drag = null; hov = null; draw(); syncSlideAndBroadcast();
+  }
+  window._cadHandleDel = function() { if (selList.length > 0) delSel(); else window._cadSetTool('eraseBox'); };
+
+  function clearTrack() { trackPts = new Array(); activeGuides = new Array(); clearTimeout(hoverTimer); hoverTimer = null; hoverKey = ''; }
+  window._cadSetTool = function(t) {
+    tool = t; pts = new Array(); drag = null; typed = ''; prevAct = null; selBox = null; clearTrack();
+    new Array('select', 'line', 'rect', 'circle', 'angle', 'vec', 'axes2d', 'axes3d', 'trim', 'extend', 'dim').forEach(function(id) {
+      const el = document.getElementById('cb-' + id); if (el) el.classList.toggle('active', id === t);
+    });
+    const bDel = document.getElementById('cb-del'); if (bDel) bDel.classList.toggle('active', t === 'eraseBox');
+    cadCanvas.style.cursor = 'crosshair'; draw();
+  };
+  window._cadToggleOsnap = function() { osnap = !osnap; if (!osnap) clearTrack(); document.getElementById('cb-osnap').classList.toggle('active', osnap); draw(); };
+  window._cadToggleOtrack = function() { otrack = !otrack; if (!otrack) clearTrack(); document.getElementById('cb-otrack').classList.toggle('active', otrack); draw(); };
+
+  // 6. Randare pe stratul CAD (culori contrastante pe fundal alb)
+  function drawArrowHead(s1, s2, color) {
+    const ang = Math.atan2(s2.y - s1.y, s2.x - s1.x), h = 18, sp = 0.42;
+    ctx.save(); ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(s2.x, s2.y);
+    ctx.lineTo(s2.x - mul(h, Math.cos(ang - sp)), s2.y - mul(h, Math.sin(ang - sp)));
+    ctx.lineTo(s2.x - mul(mul(h, 0.72), Math.cos(ang)), s2.y - mul(mul(h, 0.72), Math.sin(ang)));
+    ctx.lineTo(s2.x - mul(h, Math.cos(ang + sp)), s2.y - mul(h, Math.sin(ang + sp)));
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function drawSegLabel(s1, s2, text, color, isAxis) {
+    if (!text) return;
+    const mx = isAxis ? s2.x + 18 : (s1.x + s2.x) / 2, my = isAxis ? s2.y - 8 : (s1.y + s2.y) / 2;
+    let ang = isAxis ? 0 : Math.atan2(s2.y - s1.y, s2.x - s1.x);
+    if (!isAxis && (ang > Math.PI / 2 || ang < -Math.PI / 2)) ang += Math.PI;
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
+    ctx.font = isAxis ? 'italic bold 22px serif' : 'bold 18px system-ui, sans-serif';
+    const tw = ctx.measureText(text).width;
+    if (!isAxis) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect((-tw / 2) - 5, -28, tw + 10, 22); }
+    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, 0, isAxis ? 0 : -11); ctx.restore();
+  }
+  function drawDim(d, isS, isH) {
+    const g = dimGeom(d), col = isS ? '#2563eb' : (isH ? '#0284c7' : '#b45309');
+    ctx.save(); ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(d.p1.x, d.p1.y); ctx.lineTo(g.d1.x, g.d1.y); ctx.moveTo(d.p2.x, d.p2.y); ctx.lineTo(g.d2.x, g.d2.y); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = isS ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(g.d1.x, g.d1.y); ctx.lineTo(g.d2.x, g.d2.y); ctx.stroke();
+    let ang = Math.atan2(g.d2.y - g.d1.y, g.d2.x - g.d1.x);
+    new Array(g.d1, g.d2).forEach(function(pt) { ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(ang + Math.PI / 4); ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke(); ctx.restore(); });
+    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    ctx.translate(g.mid.x, g.mid.y); ctx.rotate(ang); ctx.font = 'bold 17px monospace';
+    const txt = g.len.toFixed(1), tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect((-tw / 2) - 5, -22, tw + 10, 19);
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(txt, 0, -7); ctx.restore();
+  }
+  function drawAngle(a, isS, isH) {
+    const g = angleGeom(a), col = isS ? '#2563eb' : (isH ? '#0284c7' : (a.color || '#0284c7'));
+    ctx.save(); ctx.beginPath(); ctx.moveTo(a.v.x, a.v.y); ctx.arc(a.v.x, a.v.y, a.r, g.a1, g.a2, g.ccw); ctx.closePath();
+    ctx.fillStyle = isS ? 'rgba(37,99,235,0.16)' : 'rgba(2,132,199,0.10)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(a.v.x, a.v.y, a.r, g.a1, g.a2, g.ccw); ctx.strokeStyle = col; ctx.lineWidth = isS ? 3 : 2; ctx.stroke();
+    const txt = a.label ? a.label : (g.deg.toFixed(1) + ' deg'), tr = a.r + 22, tx = a.v.x + mul(tr, Math.cos(g.midAng)), ty = a.v.y + mul(tr, Math.sin(g.midAng));
+    ctx.font = 'bold 15px sans-serif'; const tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect(tx - tw / 2 - 4, ty - 12, tw + 8, 18);
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(txt, tx, ty + 3); ctx.restore();
+  }
+
+  function dimGeom(d) {
+    const dx = d.p2.x - d.p1.x, dy = d.p2.y - d.p1.y, len = Math.hypot(dx, dy), nx = len ? -dy / len : 0, ny = len ? dx / len : -1;
+    const d1 = { x: d.p1.x + mul(nx, d.offset), y: d.p1.y + mul(ny, d.offset) }, d2 = { x: d.p2.x + mul(nx, d.offset), y: d.p2.y + mul(ny, d.offset) };
+    return { d1: d1, d2: d2, mid: { x: (d1.x + d2.x) / 2, y: (d1.y + d2.y) / 2 }, len: len };
+  }
+  function dimOff(p1, p2, mp) { const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy); return len ? (mul(mp.x - p1.x, -dy / len) + mul(mp.y - p1.y, dx / len)) : 35; }
+  function drawDim(d, isS, isH) {
+    const g = dimGeom(d), col = isS ? '#2563eb' : (isH ? '#3b82f6' : '#b45309');
+    ctx.save(); ctx.strokeStyle = 'rgba(100,116,139,0.5)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(d.p1.x, d.p1.y); ctx.lineTo(g.d1.x, g.d1.y); ctx.moveTo(d.p2.x, d.p2.y); ctx.lineTo(g.d2.x, g.d2.y); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = isS ? 2.5 : 1.8; ctx.beginPath(); ctx.moveTo(g.d1.x, g.d1.y); ctx.lineTo(g.d2.x, g.d2.y); ctx.stroke();
+    let ang = Math.atan2(g.d2.y - g.d1.y, g.d2.x - g.d1.x);
+    new Array(g.d1, g.d2).forEach(function(pt) { ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(ang + Math.PI / 4); ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke(); ctx.restore(); });
+    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    ctx.translate(g.mid.x, g.mid.y); ctx.rotate(ang); ctx.font = 'bold 14px monospace'; const txt = g.len.toFixed(1), tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect((-tw / 2) - 4, -18, tw + 8, 16); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(txt, 0, -5); ctx.restore();
+  }
+
+  function drawArrowHead(s1, s2, color) {
+    const ang = Math.atan2(s2.y - s1.y, s2.x - s1.x), h = 15, sp = 0.42;
+    ctx.save(); ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(s2.x, s2.y);
+    ctx.lineTo(s2.x - mul(h, Math.cos(ang - sp)), s2.y - mul(h, Math.sin(ang - sp)));
+    ctx.lineTo(s2.x - mul(mul(h, 0.72), Math.cos(ang)), s2.y - mul(mul(h, 0.72), Math.sin(ang)));
+    ctx.lineTo(s2.x - mul(h, Math.cos(ang + sp)), s2.y - mul(h, Math.sin(ang + sp)));
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function drawSegLabel(s1, s2, text, color, isAxis) {
+    if (!text) return;
+    const mx = isAxis ? s2.x + 15 : (s1.x + s2.x) / 2, my = isAxis ? s2.y - 8 : (s1.y + s2.y) / 2;
+    let ang = isAxis ? 0 : Math.atan2(s2.y - s1.y, s2.x - s1.x);
+    if (!isAxis && (ang > Math.PI / 2 || ang < -Math.PI / 2)) ang += Math.PI;
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(ang); ctx.font = isAxis ? 'italic bold 18px serif' : 'bold 15px sans-serif';
+    const tw = ctx.measureText(text).width;
+    if (!isAxis) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect((-tw / 2) - 4, -24, tw + 8, 18); }
+    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, 0, isAxis ? 0 : -10); ctx.restore();
+  }
+  function drawGrip(wp, act, mid) {
+    ctx.fillStyle = act ? '#dc2626' : (mid ? '#0284c7' : '#2563eb'); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+    ctx.fillRect(wp.x - 5, wp.y - 5, 10, 10); ctx.strokeRect(wp.x - 5, wp.y - 5, 10, 10);
+  }
+  function drawHUD(p1, p2, anc, inp) {
+    const len = Math.hypot(p2.x - p1.x, p2.y - p1.y).toFixed(1), ang = (mul(Math.atan2(-(p2.y - p1.y), p2.x - p1.x), 180) / Math.PI).toFixed(1);
+    const lbl = (inp && typed.length) ? 'L: ' + typed + '_' : 'L: ' + len + ' | U: ' + ang + ' deg';
+    ctx.font = 'bold 13px monospace'; const w = ctx.measureText(lbl).width;
+    ctx.fillStyle = (inp && typed.length) ? '#2563eb' : 'rgba(15,23,42,0.88)'; ctx.fillRect(anc.x + 16, anc.y - 32, w + 12, 22);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(lbl, anc.x + 22, anc.y - 16);
+  }
+
+  function draw(exportMode) {
+    ctx.clearRect(0, 0, VW, VH);
+    const sel = getPrimarySel();
+    if (!exportMode && cadActive && sel && sel.type === 'seg' && collin && (drag === 'p1' || drag === 'p2')) {
+      const s = segs.find(function(x) { return x.id === sel.id; });
+      if (s) { const dx = s.p2.x - s.p1.x, dy = s.p2.y - s.p1.y, l = Math.hypot(dx, dy); if (l) { ctx.save(); ctx.setLineDash(new Array(6, 6)); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(s.p1.x - mul(dx / l, 2000), s.p1.y - mul(dy / l, 2000)); ctx.lineTo(s.p2.x + mul(dx / l, 2000), s.p2.y + mul(dy / l, 2000)); ctx.stroke(); ctx.restore(); } }
+    }
+    circles.forEach(function(cir) {
+      const isS = !exportMode && cadActive && isSelected('cir', cir.id), isH = !exportMode && cadActive && hov && hov.type === 'cir' && hov.id === cir.id;
+      const color = isS ? '#2563eb' : (isH ? '#3b82f6' : (cir.color || '#0f172a'));
+      ctx.save(); ctx.beginPath(); ctx.arc(cir.c.x, cir.c.y, cir.r, 0, Math.PI * 2); ctx.strokeStyle = color; ctx.lineWidth = isS ? 3 : 2.2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(100,116,139,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cir.c.x - 5, cir.c.y); ctx.lineTo(cir.c.x + 5, cir.c.y); ctx.moveTo(cir.c.x, cir.c.y - 5); ctx.lineTo(cir.c.x, cir.c.y + 5); ctx.stroke(); ctx.restore();
+    });
+    segs.forEach(function(s) {
+      const isS = !exportMode && cadActive && isSelected('seg', s.id), isH = !exportMode && cadActive && hov && hov.type === 'seg' && hov.id === s.id;
+      const color = isS ? '#2563eb' : (isH ? '#3b82f6' : (s.color || (s.arrow ? '#d97706' : '#0f172a')));
+      ctx.save(); if (s.dashed) ctx.setLineDash(new Array(7, 5)); ctx.beginPath(); ctx.moveTo(s.p1.x, s.p1.y); ctx.lineTo(s.p2.x, s.p2.y); ctx.strokeStyle = color; ctx.lineWidth = isS ? 3.2 : (s.arrow && !s.dashed ? 2.6 : 2.2); ctx.stroke(); ctx.restore();
+      if (s.arrow) drawArrowHead(s.p1, s.p2, color); if (s.label) drawSegLabel(s.p1, s.p2, s.label, color, s.isAxis);
+    });
+    axisGroups.forEach(function(ag) { const sx = segs.find(function(s) { return s.id === ag.xId; }); if (sx) { ctx.save(); ctx.font = 'italic bold 17px serif'; ctx.fillStyle = '#059669'; ctx.fillText('O', sx.p1.x - 18, sx.p1.y + 18); ctx.restore(); } });
+    dims.forEach(function(d) { drawDim(d, !exportMode && cadActive && isSelected('dim', d.id), !exportMode && cadActive && hov && hov.type === 'dim' && hov.id === d.id); });
+    angles.forEach(function(a) { drawAngle(a, !exportMode && cadActive && isSelected('ang', a.id), !exportMode && cadActive && hov && hov.type === 'ang' && hov.id === a.id); });
+
+    if (exportMode || !cadActive) return;
+
+    trackPts.forEach(function(tp) { ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tp.x - 7, tp.y); ctx.lineTo(tp.x + 7, tp.y); ctx.moveTo(tp.x, tp.y - 7); ctx.lineTo(tp.x, tp.y + 7); ctx.stroke(); });
+    activeGuides.forEach(function(g) {
+      const dx = g.p2.x - g.p1.x, dy = g.p2.y - g.p1.y, l = Math.hypot(dx, dy);
+      ctx.save(); ctx.setLineDash(new Array(6, 5)); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(g.p1.x, g.p1.y); ctx.lineTo(l > 0 ? g.p2.x + mul(dx / l, 150) : g.p2.x, l > 0 ? g.p2.y + mul(dy / l, 150) : g.p2.y); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(g.p2.x - 5, g.p2.y - 5); ctx.lineTo(g.p2.x + 5, g.p2.y + 5); ctx.moveTo(g.p2.x + 5, g.p2.y - 5); ctx.lineTo(g.p2.x - 5, g.p2.y + 5); ctx.stroke();
+    });
+    if ((tool === 'trim' || tool === 'extend') && prevAct) {
+      const a = tool === 'trim' ? prevAct.c1 : prevAct.from, b = tool === 'trim' ? prevAct.c2 : prevAct.to;
+      ctx.save(); ctx.setLineDash(new Array(6, 5)); ctx.strokeStyle = tool === 'trim' ? '#dc2626' : '#16a34a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+    }
+    if (tool === 'dim' && pts.length === 2) drawDim({ p1: pts.at(0), p2: pts.at(1), offset: dimOff(pts.at(0), pts.at(1), mWorld) }, true, false);
+    if (tool === 'angle' && pts.length === 1) { ctx.save(); ctx.setLineDash(new Array(6, 5)); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pts.at(0).x, pts.at(0).y); ctx.lineTo(mWorld.x, mWorld.y); ctx.stroke(); ctx.restore(); }
+    if (tool === 'angle' && pts.length === 2) { const rP = Math.max(15, Math.hypot(pts.at(1).x - pts.at(0).x, pts.at(1).y - pts.at(0).y)); drawAngle({ v: pts.at(0), p1: pts.at(1), p2: mWorld, r: rP, label: '', color: '#0284c7' }, true, false); }
+    if ((tool === 'line' || tool === 'vec') && pts.length === 1) {
+      const pCol = tool === 'vec' ? '#d97706' : '#0284c7';
+      ctx.save(); ctx.setLineDash(new Array(7, 5)); ctx.strokeStyle = pCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pts.at(0).x, pts.at(0).y); ctx.lineTo(mWorld.x, mWorld.y); ctx.stroke(); ctx.restore();
+      if (tool === 'vec') drawArrowHead(pts.at(0), mWorld, pCol); drawHUD(pts.at(0), mWorld, mWorld, true);
+    }
+    if (tool === 'rect' && pts.length === 1) { ctx.save(); ctx.setLineDash(new Array(7, 5)); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.strokeRect(pts.at(0).x, pts.at(0).y, mWorld.x - pts.at(0).x, mWorld.y - pts.at(0).y); ctx.restore(); }
+    if (tool === 'circle' && pts.length === 1) { const rPx = Math.hypot(mWorld.x - pts.at(0).x, mWorld.y - pts.at(0).y); ctx.save(); ctx.setLineDash(new Array(7, 5)); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pts.at(0).x, pts.at(0).y, rPx, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); drawHUD(pts.at(0), mWorld, mWorld, true); }
+    if (tool === 'axes2d' || tool === 'axes3d') {
+      const L = 120; ctx.save(); ctx.globalAlpha = 0.65; ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.2;
+      if (tool === 'axes2d') { const px = { x: mWorld.x + L, y: mWorld.y }, py = { x: mWorld.x, y: mWorld.y - L }; ctx.beginPath(); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(px.x, px.y); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(py.x, py.y); ctx.stroke(); drawArrowHead(mWorld, px, '#059669'); drawArrowHead(mWorld, py, '#059669'); }
+      else { const aX = (135 * Math.PI) / 180, p3x = { x: mWorld.x + mul(L, Math.cos(aX)), y: mWorld.y + mul(L, Math.sin(aX)) }, py2 = { x: mWorld.x + L, y: mWorld.y }, pz = { x: mWorld.x, y: mWorld.y - L }; ctx.beginPath(); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(p3x.x, p3x.y); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(py2.x, py2.y); ctx.stroke(); drawArrowHead(mWorld, p3x, '#059669'); drawArrowHead(mWorld, py2, '#059669'); ctx.strokeStyle = '#0284c7'; ctx.beginPath(); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(pz.x, pz.y); ctx.stroke(); drawArrowHead(mWorld, pz, '#0284c7'); }
+      ctx.restore();
+    }
+    if (selBox) {
+      const isCross = selBox.x2 < selBox.x1; ctx.save();
+      if (selBox.eraseMode) { ctx.fillStyle = 'rgba(220,38,38,0.14)'; ctx.strokeStyle = '#dc2626'; ctx.setLineDash(new Array(6, 5)); }
+      else if (isCross) { ctx.fillStyle = 'rgba(22,163,74,0.14)'; ctx.strokeStyle = '#16a34a'; ctx.setLineDash(new Array(6, 5)); }
+      else { ctx.fillStyle = 'rgba(37,99,235,0.14)'; ctx.strokeStyle = '#2563eb'; }
+      ctx.lineWidth = 2; ctx.fillRect(selBox.x1, selBox.y1, selBox.x2 - selBox.x1, selBox.y2 - selBox.y1); ctx.strokeRect(selBox.x1, selBox.y1, selBox.x2 - selBox.x1, selBox.y2 - selBox.y1); ctx.restore();
+    }
+    if (sel && tool === 'select' && selList.length === 1) {
+      if (sel.type === 'seg') { const s = segs.find(function(x) { return x.id === sel.id; }); if (s) { const mid = { x: (s.p1.x + s.p2.x) / 2, y: (s.p1.y + s.p2.y) / 2 }; drawGrip(s.p1, hGrip === 'p1' || drag === 'p1', false); drawGrip(s.p2, hGrip === 'p2' || drag === 'p2', false); drawGrip(mid, hGrip === 'mid' || drag === 'mid', true); drawHUD(s.p1, s.p2, drag === 'p1' ? s.p1 : (drag === 'p2' ? s.p2 : mid), (drag === 'p1' && !s.isAxis) || drag === 'p2'); } }
+      else if (sel.type === 'cir') { const cir = circles.find(function(x) { return x.id === sel.id; }); if (cir) { drawGrip(cir.c, hGrip === 'cen' || drag === 'cen', true); drawGrip({ x: cir.c.x + cir.r, y: cir.c.y }, hGrip === 'rad' || drag === 'rad', false); } }
+      else if (sel.type === 'ang') { const a = angles.find(function(x) { return x.id === sel.id; }); if (a) drawGrip(angleGeom(a).grabPt, hGrip === 'angR' || drag === 'angR', true); }
+      else { const d = dims.find(function(x) { return x.id === sel.id; }); if (d) { const g = dimGeom(d); drawGrip(d.p1, hGrip === 'p1' || drag === 'p1', false); drawGrip(d.p2, hGrip === 'p2' || drag === 'p2', false); drawGrip(g.mid, hGrip === 'off' || drag === 'off', true); } }
+    }
+    if (snap) {
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.5;
+      if (snap.t === 'end') ctx.strokeRect(snap.p.x - 7, snap.p.y - 7, 14, 14);
+      else if (snap.t === 'mid') { ctx.beginPath(); ctx.moveTo(snap.p.x, snap.p.y - 8); ctx.lineTo(snap.p.x - 8, snap.p.y + 7); ctx.lineTo(snap.p.x + 8, snap.p.y + 7); ctx.closePath(); ctx.stroke(); }
+      else if (snap.t === 'cen') { ctx.beginPath(); ctx.arc(snap.p.x, snap.p.y, 7, 0, Math.PI * 2); ctx.stroke(); }
+      else if (snap.t === 'quad') { ctx.beginPath(); ctx.moveTo(snap.p.x, snap.p.y - 8); ctx.lineTo(snap.p.x + 8, snap.p.y); ctx.lineTo(snap.p.x, snap.p.y + 8); ctx.lineTo(snap.p.x - 8, snap.p.y); ctx.closePath(); ctx.stroke(); }
+      else if (snap.t === 'int') { ctx.beginPath(); ctx.moveTo(snap.p.x - 7, snap.p.y - 7); ctx.lineTo(snap.p.x + 7, snap.p.y + 7); ctx.moveTo(snap.p.x + 7, snap.p.y - 7); ctx.lineTo(snap.p.x - 7, snap.p.y + 7); ctx.stroke(); }
+      else if (snap.t === 'near') { ctx.beginPath(); ctx.moveTo(snap.p.x - 6, snap.p.y - 7); ctx.lineTo(snap.p.x + 6, snap.p.y - 7); ctx.lineTo(snap.p.x - 6, snap.p.y + 7); ctx.lineTo(snap.p.x + 6, snap.p.y + 7); ctx.closePath(); ctx.stroke(); }
+    }
+  }
+
+  // 7. Activare / Dezactivare mod CAD + Evenimente Mouse pe stratul CAD
+  function setCadMode(active) {
+    cadActive = active;
+    cadBar.style.display = active ? 'flex' : 'none';
+    cadToggleBtn.classList.toggle('active-tool', active);
+    cadCanvas.style.pointerEvents = active ? 'auto' : 'none';
+    if (active) {
+      document.querySelectorAll('#left-dock .tool-icon:not(#tool-cad-mode)').forEach(function(b) { b.classList.remove('active-tool'); });
+      window._cadSetTool('select');
+    } else {
+      selList = new Array(); drag = null; clearTrack(); draw();
+    }
+  }
+  cadToggleBtn.addEventListener('click', function(e) { e.stopPropagation(); setCadMode(!cadActive); });
+  window._cadCloseMode = function() { setCadMode(false); if (typeof setTool === 'function') setTool('pointer'); };
+
+  document.addEventListener('click', function(e) {
+    const otherBtn = e.target.closest('#left-dock .tool-icon:not(#tool-cad-mode)');
+    if (otherBtn && cadActive) setCadMode(false);
+  }, true);
+
+  cadCanvas.addEventListener('dblclick', function(e) {
+    if (!cadActive) return;
+    const sel = getPrimarySel();
+    if (e.button === 0 && tool === 'select' && sel && (sel.type === 'seg' || sel.type === 'ang')) window._cadEditLabel();
+  });
+
+  cadCanvas.addEventListener('pointerdown', function(e) {
+    if (!cadActive || e.button !== 0) return;
+    if (typeof isAdmin !== 'undefined' && !isAdmin && typeof canGuestDraw !== 'undefined' && !canGuestDraw) return;
+    const rw = toVirtual(e), wp = { x: mWorld.x, y: mWorld.y };
+
+    if (tool === 'eraseBox') { selBox = { x1: rw.x, y1: rw.y, x2: rw.x, y2: rw.y, eraseMode: true }; return draw(); }
+    if (tool === 'axes2d') return addAxes2D(wp.x, wp.y);
+    if (tool === 'axes3d') return addAxes3D(wp.x, wp.y);
+    if (tool === 'line' || tool === 'vec') {
+      if (!pts.length) pts.push(wp);
+      else {
+        saveState(); const id = nextId++;
+        segs.push({ id: id, p1: pts.at(0), p2: wp, arrow: tool === 'vec', label: '', color: tool === 'vec' ? '#d97706' : '#0f172a', dashed: false });
+        if (tool === 'vec') { pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'seg', id: id }); } else pts = new Array(wp);
+        clearTrack(); syncSlideAndBroadcast();
+      }
+      typed = ''; return draw();
+    }
+    if (tool === 'rect') {
+      if (!pts.length) pts.push(wp);
+      else {
+        saveState(); const p1 = pts.at(0), p2 = wp;
+        segs.push(
+          { id: nextId++, p1: { x: p1.x, y: p1.y }, p2: { x: p2.x, y: p1.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
+          { id: nextId++, p1: { x: p2.x, y: p1.y }, p2: { x: p2.x, y: p2.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
+          { id: nextId++, p1: { x: p2.x, y: p2.y }, p2: { x: p1.x, y: p2.y }, arrow: false, label: '', color: '#0f172a', dashed: false },
+          { id: nextId++, p1: { x: p1.x, y: p2.y }, p2: { x: p1.x, y: p1.y }, arrow: false, label: '', color: '#0f172a', dashed: false }
+        );
+        pts = new Array(); window._cadSetTool('select'); clearTrack(); syncSlideAndBroadcast();
+      }
+      return draw();
+    }
+    if (tool === 'circle') {
+      if (!pts.length) pts.push(wp);
+      else {
+        const rVal = Math.hypot(wp.x - pts.at(0).x, wp.y - pts.at(0).y);
+        if (rVal > 2) { saveState(); const id = nextId++; circles.push({ id: id, c: { x: pts.at(0).x, y: pts.at(0).y }, r: rVal, color: '#0f172a' }); selList = new Array({ type: 'cir', id: id }); }
+        pts = new Array(); window._cadSetTool('select'); clearTrack(); syncSlideAndBroadcast();
+      }
+      typed = ''; return draw();
+    }
+    if (tool === 'angle') {
+      if (pts.length < 2) { pts.push(wp); clearTrack(); }
+      else {
+        const rVal = Math.max(15, Math.hypot(pts.at(1).x - pts.at(0).x, pts.at(1).y - pts.at(0).y));
+        saveState(); const id = nextId++;
+        angles.push({ id: id, v: { x: pts.at(0).x, y: pts.at(0).y }, p1: { x: pts.at(1).x, y: pts.at(1).y }, p2: { x: wp.x, y: wp.y }, r: rVal, label: '', color: '#0284c7' });
+        pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'ang', id: id }); clearTrack(); syncSlideAndBroadcast();
+      }
+      return draw();
+    }
+    if (tool === 'dim') {
+      if (pts.length < 2) { pts.push(wp); clearTrack(); }
+      else { saveState(); dims.push({ id: nextId++, p1: pts.at(0), p2: pts.at(1), offset: dimOff(pts.at(0), pts.at(1), rw) }); pts = new Array(); clearTrack(); syncSlideAndBroadcast(); }
+      return draw();
+    }
+    if (tool === 'trim' && prevAct) {
+      saveState(); segs = segs.filter(function(s) { return s.id !== prevAct.segId; });
+      prevAct.rem.forEach(function(rm) { segs.push({ id: nextId++, p1: rm.p1, p2: rm.p2, arrow: rm.arrow, label: rm.label, color: rm.color || '#0f172a', dashed: false }); });
+      prevAct = null; syncSlideAndBroadcast(); return draw();
+    }
+    if (tool === 'extend' && prevAct) {
+      const s = segs.find(function(x) { return x.id === prevAct.segId; });
+      if (s) { saveState(); if (prevAct.extP1) s.p1 = prevAct.to; else s.p2 = prevAct.to; prevAct = null; syncSlideAndBroadcast(); }
+      return draw();
+    }
+
+    const sel = getPrimarySel();
+    if (sel && selList.length === 1 && !e.shiftKey) {
+      const tol = 12;
+      if (sel.type === 'seg') {
+        const s = segs.find(function(x) { return x.id === sel.id; });
+        if (s && !s.dashed) {
+          const mid = { x: (s.p1.x + s.p2.x) / 2, y: (s.p1.y + s.p2.y) / 2 };
+          if (Math.hypot(rw.x - s.p1.x, rw.y - s.p1.y) <= tol) drag = 'p1';
+          else if (Math.hypot(rw.x - s.p2.x, rw.y - s.p2.y) <= tol) drag = 'p2';
+          else if (Math.hypot(rw.x - mid.x, rw.y - mid.y) <= tol) drag = 'mid';
+          if (drag) { saveState(); dStart = wp; orig = { p1: { x: s.p1.x, y: s.p1.y }, p2: { x: s.p2.x, y: s.p2.y } }; typed = ''; clearTrack(); return draw(); }
+        }
+      } else if (sel.type === 'cir') {
+        const cir = circles.find(function(x) { return x.id === sel.id; });
+        if (cir) {
+          if (Math.hypot(rw.x - cir.c.x, rw.y - cir.c.y) <= tol) drag = 'cen';
+          else if (Math.hypot(rw.x - (cir.c.x + cir.r), rw.y - cir.c.y) <= tol) drag = 'rad';
+          if (drag) { saveState(); dStart = wp; orig = { c: { x: cir.c.x, y: cir.c.y }, r: cir.r }; typed = ''; clearTrack(); return draw(); }
+        }
+      } else if (sel.type === 'ang') {
+        const a = angles.find(function(x) { return x.id === sel.id; });
+        if (a && Math.hypot(rw.x - angleGeom(a).grabPt.x, rw.y - angleGeom(a).grabPt.y) <= tol) { drag = 'angR'; saveState(); orig = { r: a.r }; clearTrack(); return draw(); }
+      } else {
+        const d = dims.find(function(x) { return x.id === sel.id; });
+        if (d) {
+          const g = dimGeom(d);
+          if (Math.hypot(rw.x - d.p1.x, rw.y - d.p1.y) <= tol) drag = 'p1';
+          else if (Math.hypot(rw.x - d.p2.x, rw.y - d.p2.y) <= tol) drag = 'p2';
+          else if (Math.hypot(rw.x - g.mid.x, rw.y - g.mid.y) <= tol) drag = 'off';
+          if (drag) { saveState(); orig = { p1: { x: d.p1.x, y: d.p1.y }, p2: { x: d.p2.x, y: d.p2.y }, offset: d.offset }; clearTrack(); return draw(); }
+        }
+      }
+    }
+
+    const hit = 10; let found = null;
+    for (let i = dims.length - 1; i >= 0; i--) { const g = dimGeom(dims.at(i)); if (distSeg(rw, g.d1, g.d2) <= hit) { found = { type: 'dim', id: dims.at(i).id }; break; } }
+    if (!found) for (let i = angles.length - 1; i >= 0; i--) if (Math.hypot(rw.x - angleGeom(angles.at(i)).grabPt.x, rw.y - angleGeom(angles.at(i)).grabPt.y) <= hit * 1.8) { found = { type: 'ang', id: angles.at(i).id }; break; }
+    if (!found) for (let i = circles.length - 1; i >= 0; i--) if (Math.abs(Math.hypot(rw.x - circles.at(i).c.x, rw.y - circles.at(i).c.y) - circles.at(i).r) <= hit) { found = { type: 'cir', id: circles.at(i).id }; break; }
+    if (!found) for (let i = segs.length - 1; i >= 0; i--) if (!segs.at(i).dashed && distSeg(rw, segs.at(i).p1, segs.at(i).p2) <= hit) { found = { type: 'seg', id: segs.at(i).id }; break; }
+
+    if (found) {
+      if (e.shiftKey) { const idx = selList.findIndex(function(x) { return x.type === found.type && x.id === found.id; }); if (idx !== -1) selList.splice(idx, 1); else selList.push(found); }
+      else selList = new Array(found);
+    } else {
+      if (!e.shiftKey) selList = new Array();
+      selBox = { x1: rw.x, y1: rw.y, x2: rw.x, y2: rw.y, eraseMode: false };
+    }
+    draw();
+  });
+
+  cadCanvas.addEventListener('pointermove', function(e) {
+    if (!cadActive) return;
+    const rw = toVirtual(e);
+    if (selBox) { selBox.x2 = rw.x; selBox.y2 = rw.y; return draw(); }
+
+    const sel = getPrimarySel(), isTrk = (tool === 'line' || tool === 'rect' || tool === 'circle' || tool === 'angle' || tool === 'vec' || tool === 'dim' || drag !== null);
+    let skipIds = new Array();
+    if (drag && sel) { skipIds.push(sel.id); if (sel.type === 'seg') { const ag = axisGroups.find(function(g) { return g.xId === sel.id || g.yId === sel.id || g.zId === sel.id; }); if (ag) skipIds = new Array(ag.xId, ag.yId, ag.zId).filter(Boolean); } }
+    let snapQ = rw;
+    if (drag === 'mid' && sel && sel.type === 'seg') { const sD = segs.find(function(x) { return x.id === sel.id; }); if (sD && sD.isAxis && orig) snapQ = { x: orig.p1.x + (rw.x - dStart.x), y: orig.p1.y + (rw.y - dStart.y) }; }
+    snap = (tool === 'trim' || tool === 'extend') ? null : findSnap(snapQ, skipIds);
+
+    if (snap && isTrk && otrack && snap.t !== 'near') { const key = snap.p.x.toFixed(1) + '_' + snap.p.y.toFixed(1); if (hoverKey !== key) { hoverKey = key; clearTimeout(hoverTimer); const sc = { t: snap.t, p: { x: snap.p.x, y: snap.p.y }, dir: snap.dir }; hoverTimer = setTimeout(function() { addTrackPoint(sc); }, 250); } }
+    else { hoverKey = ''; clearTimeout(hoverTimer); hoverTimer = null; }
+
+    let ew = { x: rw.x, y: rw.y }; activeGuides = new Array();
+    if (snap) ew = { x: snap.p.x, y: snap.p.y };
+    else if (isTrk) { const tr = resolveOtrack(rw); if (tr) ew = tr.pt; else if ((tool === 'line' || tool === 'vec' || tool === 'dim') && pts.length === 1 && e.shiftKey) { if (Math.abs(ew.x - pts.at(0).x) > Math.abs(ew.y - pts.at(0).y)) ew.y = pts.at(0).y; else ew.x = pts.at(0).x; } }
+    mWorld = ew;
+
+    prevAct = null;
+    if (tool === 'trim' || tool === 'extend') { for (let i = segs.length - 1; i >= 0; i--) if (distSeg(rw, segs.at(i).p1, segs.at(i).p2) <= 12) { prevAct = tool === 'trim' ? calcTrim(segs.at(i), rw) : calcExtend(segs.at(i), rw); break; } return draw(); }
+
+    collin = e.altKey || e.ctrlKey;
+    if (drag && sel && orig) {
+      if (sel.type === 'seg') {
+        const s = segs.find(function(x) { return x.id === sel.id; }), prevP1 = { x: s.p1.x, y: s.p1.y };
+        if (drag === 'mid' || (drag === 'p1' && s.isAxis)) {
+          if (s.isAxis && snap) { const dxO = snap.p.x - orig.p1.x, dyO = snap.p.y - orig.p1.y; s.p1 = { x: orig.p1.x + dxO, y: orig.p1.y + dyO }; s.p2 = { x: orig.p2.x + dxO, y: orig.p2.y + dyO }; }
+          else { s.p1 = { x: orig.p1.x + (ew.x - dStart.x), y: orig.p1.y + (ew.y - dStart.y) }; s.p2 = { x: orig.p2.x + (ew.x - dStart.x), y: orig.p2.y + (ew.y - dStart.y) }; }
+        } else {
+          const mov = drag === 'p1' ? s.p1 : s.p2, anc = drag === 'p1' ? orig.p2 : orig.p1, om = drag === 'p1' ? orig.p1 : orig.p2;
+          if (collin && !s.isAxis) { const vx = om.x - anc.x, vy = om.y - anc.y, l2 = mul(vx, vx) + mul(vy, vy); if (l2) { const t = (mul(ew.x - anc.x, vx) + mul(ew.y - anc.y, vy)) / l2; mov.x = anc.x + mul(t, vx); mov.y = anc.y + mul(t, vy); } }
+          else if (e.shiftKey && !snap && !activeGuides.length) { if (Math.abs(ew.x - anc.x) > Math.abs(ew.y - anc.y)) { mov.x = ew.x; mov.y = anc.y; } else { mov.x = anc.x; mov.y = ew.y; } }
+          else { mov.x = ew.x; mov.y = ew.y; }
+        }
+        const ag = axisGroups.find(function(g) { return g.xId === s.id || g.yId === s.id || g.zId === s.id; }); if (ag) syncAxisGroup(ag, s.id, drag);
+        const asRes = vecLinks.find(function(lk) { return lk.resId === s.id; }); if (asRes) updateComponentsFromResult(asRes, drag, s.p1.x - prevP1.x, s.p1.y - prevP1.y);
+        vecLinks.forEach(function(lk) { if (lk.compIds.includes(s.id)) syncLinkFromComponents(lk); });
+      } else if (sel.type === 'cir') { const cir = circles.find(function(x) { return x.id === sel.id; }); if (drag === 'cen') cir.c = { x: ew.x, y: ew.y }; else if (drag === 'rad') cir.r = Math.max(8, Math.hypot(ew.x - cir.c.x, ew.y - cir.c.y)); }
+      else if (sel.type === 'ang') { const a = angles.find(function(x) { return x.id === sel.id; }); if (a && drag === 'angR') a.r = Math.max(15, Math.hypot(rw.x - a.v.x, rw.y - a.v.y)); }
+      else { const d = dims.find(function(x) { return x.id === sel.id; }); if (drag === 'p1') d.p1 = ew; else if (drag === 'p2') d.p2 = ew; else d.offset = dimOff(d.p1, d.p2, rw); }
+      return draw();
+    }
+
+    hGrip = null; hov = null;
+    if (tool === 'select') {
+      const tol = 12;
+      if (sel && selList.length === 1 && sel.type === 'seg') { const s = segs.find(function(x) { return x.id === sel.id; }); if (s && !s.dashed) { const mid = { x: (s.p1.x + s.p2.x) / 2, y: (s.p1.y + s.p2.y) / 2 }; if (Math.hypot(rw.x - s.p1.x, rw.y - s.p1.y) <= tol) hGrip = 'p1'; else if (Math.hypot(rw.x - s.p2.x, rw.y - s.p2.y) <= tol) hGrip = 'p2'; else if (Math.hypot(rw.x - mid.x, rw.y - mid.y) <= tol) hGrip = 'mid'; } }
+      else if (sel && selList.length === 1 && sel.type === 'cir') { const cir = circles.find(function(x) { return x.id === sel.id; }); if (cir) { if (Math.hypot(rw.x - cir.c.x, rw.y - cir.c.y) <= tol) hGrip = 'cen'; else if (Math.hypot(rw.x - (cir.c.x + cir.r), rw.y - cir.c.y) <= tol) hGrip = 'rad'; } }
+      else if (sel && selList.length === 1 && sel.type === 'ang') { const a = angles.find(function(x) { return x.id === sel.id; }); if (a && Math.hypot(rw.x - angleGeom(a).grabPt.x, rw.y - angleGeom(a).grabPt.y) <= tol) hGrip = 'angR'; }
+      else if (sel && selList.length === 1 && sel.type === 'dim') { const d = dims.find(function(x) { return x.id === sel.id; }); if (d) { const g = dimGeom(d); if (Math.hypot(rw.x - d.p1.x, rw.y - d.p1.y) <= tol) hGrip = 'p1'; else if (Math.hypot(rw.x - d.p2.x, rw.y - d.p2.y) <= tol) hGrip = 'p2'; else if (Math.hypot(rw.x - g.mid.x, rw.y - g.mid.y) <= tol) hGrip = 'off'; } }
+      if (!hGrip) {
+        const hit = 10;
+        for (let i = dims.length - 1; i >= 0; i--) { const g = dimGeom(dims.at(i)); if (distSeg(rw, g.d1, g.d2) <= hit) { hov = { type: 'dim', id: dims.at(i).id }; break; } }
+        if (!hov) for (let i = angles.length - 1; i >= 0; i--) if (Math.hypot(rw.x - angleGeom(angles.at(i)).grabPt.x, rw.y - angleGeom(angles.at(i)).grabPt.y) <= hit * 1.8) { hov = { type: 'ang', id: angles.at(i).id }; break; }
+        if (!hov) for (let i = circles.length - 1; i >= 0; i--) if (Math.abs(Math.hypot(rw.x - circles.at(i).c.x, rw.y - circles.at(i).c.y) - circles.at(i).r) <= hit) { hov = { type: 'cir', id: circles.at(i).id }; break; }
+        if (!hov) for (let i = segs.length - 1; i >= 0; i--) if (!segs.at(i).dashed && distSeg(rw, segs.at(i).p1, segs.at(i).p2) <= hit) { hov = { type: 'seg', id: segs.at(i).id }; break; }
+      }
+    }
+    draw();
+  });
+
+  window.addEventListener('pointerup', function(e) {
+    if (!cadActive) return;
+    if (selBox) {
+      const wasErase = selBox.eraseMode;
+
+      if (Math.hypot(selBox.x2 - selBox.x1, selBox.y2 - selBox.y1) > 4) applyBoxSelection(selBox, e.shiftKey && !wasErase);
+      selBox = null; if (wasErase) { delSel(); window._cadSetTool('select'); } return draw();
+    }
+    if (drag) { drag = null; typed = ''; collin = false; clearTrack(); draw(); syncSlideAndBroadcast(); }
+  });
+
+  window.addEventListener('keydown', function(e) {
+    if (!cadActive || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopImmediatePropagation(); return window._cadUndo(); }
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); e.stopImmediatePropagation(); return window._cadRedo(); }
+    if (e.key === 'Delete') { e.preventDefault(); return window._cadHandleDel(); }
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      if (drag && orig) { window._cadUndo(); drag = null; clearTrack(); }
+      else if (pts.length || selBox || trackPts.length) { pts = new Array(); selBox = null; clearTrack(); }
+      else if (selList.length) { selList = new Array(); window._cadSetTool('select'); }
+      else window._cadCloseMode();
+      return draw();
+    }
+    const sel = getPrimarySel();
+    const edEnd = (drag === 'p1' || drag === 'p2') && sel && sel.type === 'seg';
+    const drLine = (tool === 'line' || tool === 'vec') && pts.length === 1;
+    const drCir = (tool === 'circle' && pts.length === 1) || (drag === 'rad' && sel && sel.type === 'cir');
+    if (edEnd || drLine || drCir) {
+      if ((e.key >= '0' && e.key <= '9') || e.key === '.') { typed += e.key; draw(); }
+      else if (e.key === 'Backspace') { typed = typed.slice(0, -1); draw(); }
+      else if (e.key === 'Enter' && typed.length) {
+        const v = parseFloat(typed);
+        if (v > 0) {
+          if (drCir) {
+            if (drag === 'rad') { const cir = circles.find(function(x) { return x.id === sel.id; }); if (cir) cir.r = v; drag = null; clearTrack(); }
+            else { saveState(); const id = nextId++; circles.push({ id: id, c: { x: pts.at(0).x, y: pts.at(0).y }, r: v, color: '#0f172a' }); pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'cir', id: id }); clearTrack(); }
+          } else if (edEnd) {
+            const s = segs.find(function(x) { return x.id === sel.id; }), anc = drag === 'p1' ? s.p2 : s.p1, mov = drag === 'p1' ? s.p1 : s.p2, l = Math.hypot(mov.x - anc.x, mov.y - anc.y);
+            if (l) { mov.x = anc.x + mul((mov.x - anc.x) / l, v); mov.y = anc.y + mul((mov.y - anc.y) / l, v); const ag = axisGroups.find(function(g) { return g.xId === s.id || g.yId === s.id || g.zId === s.id; }); if (ag) syncAxisGroup(ag, s.id, drag); const asRes = vecLinks.find(function(lk) { return lk.resId === s.id; }); if (asRes) updateComponentsFromResult(asRes, drag, 0, 0); vecLinks.forEach(function(lk) { if (lk.compIds.includes(s.id)) syncLinkFromComponents(lk); }); }
+            drag = null; clearTrack();
+          } else {
+            const p0 = pts.at(0), l = Math.hypot(mWorld.x - p0.x, mWorld.y - p0.y);
+            if (l) { saveState(); const ep = { x: p0.x + mul((mWorld.x - p0.x) / l, v), y: p0.y + mul((mWorld.y - p0.y) / l, v) }, id = nextId++; segs.push({ id: id, p1: p0, p2: ep, arrow: tool === 'vec', label: '', color: tool === 'vec' ? '#d97706' : '#0f172a', dashed: false }); if (tool === 'vec') { pts = new Array(); window._cadSetTool('select'); selList = new Array({ type: 'seg', id: id }); } else pts = new Array(ep); clearTrack(); }
+          }
+          syncSlideAndBroadcast();
+        }
+        typed = ''; draw();
+      }
+    }
+  }, true);
+
+  // 8. Conectare la Slide-uri, Export PNG si Sincronizare Live PeerJS
+  if (typeof window.switchSlide === 'function' && !window.switchSlide._cadHooked) {
+    const origSwitch = window.switchSlide;
+    window.switchSlide = function(idx) {
+      const prevIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+      slideCadStates.set(prevIdx, cloneState());
+      origSwitch.apply(this, arguments);
+      const nextIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : idx;
+      undoStack = new Array(); redoStack = new Array();
+      applyJsonState(slideCadStates.get(nextIdx) || '', false);
+    };
+    window.switchSlide._cadHooked = true;
+  }
+
+  if (typeof window.drawTextsForSlideOnCtx === 'function' && !window.drawTextsForSlideOnCtx._cadExportHooked) {
+    const origDrawTexts = window.drawTextsForSlideOnCtx;
+    window.drawTextsForSlideOnCtx = function(targetCtx, slideIdx) {
+      const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+      const bak = cloneState();
+      if (slideIdx !== curIdx) {
+        const st = JSON.parse(slideCadStates.get(slideIdx) || '{}');
+        segs = st.segs || new Array(); circles = st.circles || new Array(); angles = st.angles || new Array();
+        dims = st.dims || new Array(); vecLinks = st.vecLinks || new Array(); axisGroups = st.axisGroups || new Array();
+      }
+      const wasActive = cadActive; cadActive = false; draw(true); cadActive = wasActive;
+      targetCtx.drawImage(cadCanvas, 0, 0);
+      if (slideIdx !== curIdx) applyJsonState(bak, false);
+      draw();
+      origDrawTexts.apply(this, arguments);
+    };
+    window.drawTextsForSlideOnCtx._cadExportHooked = true;
+  }
+
+  setInterval(function() {
+    if (typeof connections === 'undefined' || !connections) return;
+    connections.forEach(function(c) {
+      if (!c || typeof c.on !== 'function' || c._cadSyncAttached) return;
+      c._cadSyncAttached = true;
+      c.on('data', function(d) {
+        if (!d || d.type !== 'sync_cad_state') return;
+        const idx = typeof d.slideIndex === 'number' ? d.slideIndex : 0;
+        slideCadStates.set(idx, d.state);
+        const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
+        if (idx === curIdx) applyJsonState(d.state, false);
+      });
+      if (typeof isAdmin === 'undefined' || isAdmin) setTimeout(syncSlideAndBroadcast, 900);
+    });
+  }, 800);
+})();
+</script>
 </body>
 </html>
 
