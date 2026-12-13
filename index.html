@@ -8981,10 +8981,12 @@ document.addEventListener('pointerdown', (e) => {
     if (active) {
       document.querySelectorAll('#left-dock .tool-icon:not(#tool-cad-mode)').forEach(function(b) { b.classList.remove('active-tool'); });
       window._cadSetTool('select');
+      forceToolbarColor(isDarkBoard ? '#ffffff' : '#000000');
     } else {
       selList = new Array(); drag = null; clearTrack(); draw();
     }
   }
+
   cadToggleBtn.addEventListener('click', function(e) { e.stopPropagation(); setCadMode(!cadActive); });
   window._cadCloseMode = function() { setCadMode(false); if (typeof setTool === 'function') setTool('pointer'); };
 
@@ -9416,42 +9418,79 @@ document.addEventListener('pointerdown', (e) => {
     });
   })();
 
-    // 11. Comutator Tabla Alba / Tabla Neagra (stil AutoCAD)
+    // 11 & 12. Paleta extinsa (8 culori) + Sincronizare automata Tabla Neagra/Alba <-> Toolbar & CAD
   let isDarkBoard = false;
+
+  function forceToolbarColor(hexColor) {
+    window.currentColor = hexColor;
+    if (typeof setColor === 'function') {
+      try { setColor(hexColor); } catch (e) {}
+    }
+    const trigger = document.getElementById('color-picker-trigger') || document.querySelector('#left-dock .color-circle, #left-dock [id*="color"]');
+    if (trigger) {
+      trigger.style.backgroundColor = hexColor;
+      trigger.style.border = (hexColor.toLowerCase() === '#ffffff') ? '2px solid #94a3b8' : '2px solid #ffffff';
+    }
+    document.querySelectorAll('.color-option, .color-swatch, [data-color]').forEach(function(el) {
+      const c = (el.getAttribute('data-color') || el.style.backgroundColor || '').toLowerCase();
+      const match = (c === hexColor.toLowerCase()) ||
+                    (hexColor === '#ffffff' && (c === 'rgb(255, 255, 255)' || c === 'white')) ||
+                    (hexColor === '#000000' && (c === 'rgb(0, 0, 0)' || c === 'black' || c === '#0f172a'));
+      el.classList.toggle('active-color', match);
+    });
+  }
+
+  (function extendColorPalette() {
+    const palette = document.getElementById('color-palette') || document.querySelector('.color-palette, [id*="palette"]');
+    if (!palette || palette.dataset.extended) return;
+    palette.dataset.extended = 'true';
+    palette.style.flexWrap = 'wrap';
+    palette.style.maxWidth = '240px';
+
+    const extraColors = [
+      { hex: '#ffffff', title: 'Alb (ideal pe tablă neagră)', border: '1px solid #94a3b8' },
+      { hex: '#facc15', title: 'Galben cald', border: '1px solid rgba(0,0,0,0.15)' },
+      { hex: '#06b6d4', title: 'Cyan (stil AutoCAD)', border: '1px solid rgba(0,0,0,0.15)' },
+      { hex: '#d946ef', title: 'Magenta', border: '1px solid rgba(0,0,0,0.15)' }
+    ];
+
+    extraColors.forEach(function(item) {
+      const btn = document.createElement('div');
+      btn.className = 'color-option';
+      btn.setAttribute('data-color', item.hex);
+      btn.title = item.title;
+      btn.style.cssText = 'width:24px;height:24px;border-radius:50%;cursor:pointer;background:' + item.hex + ';border:' + item.border + ';box-sizing:border-box;transition:transform 0.12s;';
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        forceToolbarColor(item.hex);
+        applyColorToCadSelection(item.hex);
+        palette.style.display = 'none';
+      });
+      palette.appendChild(btn);
+    });
+  })();
+
 
   window._cadToggleDarkBoard = function(forceState, skipBroadcast) {
     isDarkBoard = (typeof forceState === 'boolean') ? forceState : !isDarkBoard;
 
-    // 1. Fundalul tablei (#board-container / #board)
     container.style.backgroundColor = isDarkBoard ? '#0f172a' : '#ffffff';
     board.style.backgroundColor = 'transparent';
 
-    // 2. Actualizam butonul din bara CAD
     const btnTheme = document.getElementById('cb-theme');
     if (btnTheme) {
       btnTheme.textContent = isDarkBoard ? '☀️ Tablă Albă' : '🌙 Tablă Neagră';
       btnTheme.classList.toggle('active', isDarkBoard);
     }
 
-    // 3. Schimbam automat culoarea activa a creionului (alb pe tabla neagra, negru pe tabla alba)
-    if (typeof currentColor !== 'undefined') {
-      if (isDarkBoard && (currentColor === '#000000' || currentColor === '#0f172a' || currentColor === 'black')) {
-        if (typeof setColor === 'function') setColor('#ffffff');
-        else window.currentColor = '#ffffff';
-      } else if (!isDarkBoard && (currentColor === '#ffffff' || currentColor === 'white')) {
-        if (typeof setColor === 'function') setColor('#000000');
-        else window.currentColor = '#000000';
-      }
-    }
+    forceToolbarColor(isDarkBoard ? '#ffffff' : '#000000');
 
-    // 4. Inversam automat elementele CAD negre <-> albe (pastrand vectorii colorati intacti)
     const fromCol = isDarkBoard ? '#0f172a' : '#f8fafc';
     const toCol   = isDarkBoard ? '#f8fafc' : '#0f172a';
     segs.forEach(function(s) { if (s.color === fromCol) s.color = toCol; });
     circles.forEach(function(c) { if (c.color === fromCol) c.color = toCol; });
     draw();
 
-    // 5. Sincronizam tema tablei cu elevii in sesiunea online
     if (!skipBroadcast && typeof connections !== 'undefined' && connections) {
       connections.forEach(function(c) {
         if (c && c.open) {
@@ -9461,17 +9500,15 @@ document.addEventListener('pointerdown', (e) => {
     }
   };
 
-    // 12. Sincronizare paleta de culori din stanga cu desenele si selectia CAD
   function getActiveCadColor(isVectorOrAngle) {
     const raw = (typeof currentColor !== 'undefined' && currentColor) ? currentColor.toLowerCase() : '';
     const isNeutral = !raw || raw === '#000000' || raw === '#0f172a' || raw === 'black' || raw === '#ffffff' || raw === '#f8fafc' || raw === 'white';
     if (!isNeutral) return currentColor;
-    if (isVectorOrAngle === 'vec') return '#d97706';
-    if (isVectorOrAngle === 'ang') return '#0284c7';
+    if (isVectorOrAngle === 'vec') return '#f59e0b';
+    if (isVectorOrAngle === 'ang') return '#06b6d4';
     return isDarkBoard ? '#f8fafc' : '#0f172a';
   }
 
-  // Interceptam schimbarea culorii din paleta din stanga (setColor / click pe bulinele de culoare)
   function applyColorToCadSelection(newCol) {
     if (!cadActive || !selList.length || !newCol) return;
     const cLow = newCol.toLowerCase();
@@ -9495,12 +9532,9 @@ document.addEventListener('pointerdown', (e) => {
     };
     window.setColor._cadHooked = true;
   }
-  document.addEventListener('click', function(e) {
-    const swatch = e.target.closest('[data-color], .color-option, .color-swatch');
-    if (swatch && typeof currentColor !== 'undefined') {
-      setTimeout(function() { applyColorToCadSelection(currentColor); }, 20);
-    }
-  }, true);
+
+
+
 
   
 })();
