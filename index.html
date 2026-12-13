@@ -9289,6 +9289,16 @@ document.addEventListener('pointerdown', (e) => {
     window.drawTextsForSlideOnCtx._cadExportHooked = true;
   }
 
+
+    // Deblocare garantata a Salii de Asteptare cand Adminul accepta elevul
+  function forceCloseWaitingRoom() {
+    if (typeof isAdmin !== 'undefined' && isAdmin) return;
+    const wr = document.getElementById('waiting-room-overlay');
+    if (wr && wr.style.display !== 'none') {
+      wr.style.display = 'none';
+    }
+  }
+
   // Înlocuiește blocul setInterval(...) de la finalul modulului CAD cu acesta:
   setInterval(function() {
     if (typeof connections === 'undefined' || !connections) return;
@@ -9296,9 +9306,11 @@ document.addEventListener('pointerdown', (e) => {
       if (!c || typeof c.on !== 'function' || c._cadSyncAttached) return;
       c._cadSyncAttached = true;
 
-      c.on('data', function(d) {
+       c.on('data', function(d) {
         if (!d) return;
+        forceCloseWaitingRoom();
         if (d.type === 'sync_cad_state') {
+          // ... restul codului tău neschimbat ...
           const idx = typeof d.slideIndex === 'number' ? d.slideIndex : 0;
           slideCadStates.set(idx, d.state);
           const curIdx = (typeof currentSlideIndex !== 'undefined') ? currentSlideIndex : 0;
