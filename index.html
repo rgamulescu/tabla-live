@@ -8141,10 +8141,14 @@ document.addEventListener('pointerdown', (e) => {
     <div class="c-sep"></div>
     <button id="cb-osnap" class="active" onclick="window._cadToggleOsnap()">OSNAP</button>
     <button id="cb-otrack" class="active" onclick="window._cadToggleOtrack()">OTRACK</button>
-    <div class="c-sep"></div>
-    <button onclick="window._cadZoom(0.2)" title="Mărește tabla (Zoom In)">Zoom +</button>
-    <button onclick="window._cadZoom(-0.2)" title="Micșorează tabla (Zoom Out)">Zoom -</button>
-    <button onclick="window._cadZoomReset()" title="Resetează la 100% în centru">100%</button>
+      <div class="c-sep"></div>
+    <button id="cb-zoomWin" onclick="window._cadSetTool('zoomWin')" title="Zoom Fereastră (W)">Zoom Fereastră (W)</button>
+    <button onclick="window._cadZoomExtents()" title="Zoom Tot (Z)">Zoom Tot (Z)</button>
+    <button onclick="window._cadZoomSel()" title="Zoom Selecție (S)">Zoom Selecție (S)</button>
+    <button onclick="window._cadZoomPrev()" title="Înapoi la vizualizarea anterioară (P)">Înapoi (P)</button>
+    <button onclick="window._cadZoomStep(1.25)" title="Mărește (+)">+</button>
+    <button onclick="window._cadZoomStep(0.8)" title="Micșorează (-)">-</button>
+
 
     <button onclick="window._cadCloseMode()" style="background:#dc2626;border-color:#ef4444;margin-left:4px;">✕</button>
   `;
@@ -8550,10 +8554,11 @@ document.addEventListener('pointerdown', (e) => {
    let isBoardPanning = false, bPanStartX = 0, bPanStartY = 0, bPanX = 0, bPanY = 0;
 
   window._cadSetTool = function(t) {
-    tool = t; pts = new Array(); drag = null; typed = ''; prevAct = null; selBox = null; clearTrack();
-    new Array('select', 'pan', 'line', 'rect', 'circle', 'angle', 'vec', 'axes2d', 'axes3d', 'trim', 'extend', 'dim').forEach(function(id) {
+    tool = t; pts = new Array(); drag = null; typed = ''; prevAct = null; selBox = null; winStart = null; clearTrack();
+    new Array('select', 'pan', 'line', 'rect', 'circle', 'angle', 'vec', 'axes2d', 'axes3d', 'trim', 'extend', 'dim', 'zoomWin').forEach(function(id) {
       const el = document.getElementById('cb-' + id); if (el) el.classList.toggle('active', id === t);
     });
+
     const bDel = document.getElementById('cb-del'); if (bDel) bDel.classList.toggle('active', t === 'eraseBox');
     cadCanvas.style.cursor = (t === 'pan') ? 'grab' : 'crosshair';
     draw();
@@ -8599,6 +8604,99 @@ document.addEventListener('pointerdown', (e) => {
     };
     window.resetZoom._panWrapped = true;
   }
+
+    let camHist = new Array(), winStart = null;
+  if (typeof currentZoom === 'undefined') window.currentZoom = 1;
+
+  function applyBoardCam(saveHistory) {
+    if (saveHistory) {
+      camHist.push({ z: currentZoom, x: bPanX, y: bPanY });
+      if (camHist.length > 30) camHist.shift();
+    }
+    container.style.transformOrigin = '0 0';
+    container.style.transform = `translate(${bPanX}px, ${bPanY}px) scale(${currentZoom})`;
+    const badge = document.getElementById('zoom-badge');
+    if (badge) badge.innerText = Math.round(currentZoom * 100) + '%';
+  }
+
+  function zoomToVirtualRect(minX, minY, maxX, maxY) {
+    const parent = container.parentElement;
+    if (!parent) return;
+    const pRect = parent.getBoundingClientRect();
+    const baseW = container.offsetWidth || 800;
+    const baseH = container.offsetHeight || 450;
+    const w = Math.max(20, maxX - minX), h = Math.max(20, maxY - minY);
+    const screenW = w * (baseW / VW), screenH = h * (baseH / VH);
+
+    applyBoardCam(true);
+    currentZoom = Math.max(0.4, Math.min(6, Math.min(pRect.width / screenW, pRect.height / screenH) * 0.88));
+    const cx = ((minX + maxX) / 2) * (baseW / VW);
+    const cy = ((minY + maxY) / 2) * (baseH / VH);
+    bPanX = (pRect.width / 2) - cx * currentZoom;
+    bPanY = (pRect.height / 2) - cy * currentZoom;
+    applyBoardCam(false);
+  }
+
+  window._cadZoomPrev = function() {
+    if (!camHist.length) return;
+    const p = camHist.pop();
+    currentZoom = p.z; bPanX = p.x; bPanY = p.y;
+    applyBoardCam(false);
+  };
+
+  window._cadZoomStep = function(factor) {
+    const parent = container.parentElement;
+    if (!parent) return;
+    const pRect = parent.getBoundingClientRect();
+    const cx = pRect.width / 2, cy = pRect.height / 2;
+    applyBoardCam(true);
+    const oldZ = currentZoom;
+    currentZoom = Math.max(0.4, Math.min(6, +(oldZ * factor).toFixed(3)));
+    bPanX = cx - (cx - bPanX) * (currentZoom / oldZ);
+    bPanY = cy - (cy - bPanY) * (currentZoom / oldZ);
+    applyBoardCam(false);
+  };
+
+  window._cadZoomExtents = function() {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    segs.forEach(function(s) { minX = Math.min(minX, s.p1.x, s.p2.x); maxX = Math.max(maxX, s.p1.x, s.p2.x); minY = Math.min(minY, s.p1.y, s.p2.y); maxY = Math.max(maxY, s.p1.y, s.p2.y); });
+    circles.forEach(function(cir) { minX = Math.min(minX, cir.c.x - cir.r); maxX = Math.max(maxX, cir.c.x + cir.r); minY = Math.min(minY, cir.c.y - cir.r); maxY = Math.max(maxY, cir.c.y + cir.r); });
+    dims.forEach(function(d) { const g = dimGeom(d); minX = Math.min(minX, d.p1.x, d.p2.x, g.d1.x, g.d2.x); maxX = Math.max(maxX, d.p1.x, d.p2.x, g.d1.x, g.d2.x); minY = Math.min(minY, d.p1.y, d.p2.y, g.d1.y, g.d2.y); maxY = Math.max(maxY, d.p1.y, d.p2.y, g.d1.y, g.d2.y); });
+    if (minX === Infinity) {
+      applyBoardCam(true);
+      currentZoom = 1; bPanX = 0; bPanY = 0;
+      return applyBoardCam(false);
+    }
+    zoomToVirtualRect(minX, minY, maxX, maxY);
+  };
+
+  window._cadZoomSel = function() {
+    if (!selList.length) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    selList.forEach(function(it) {
+      if (it.type === 'seg') { const s = segs.find(function(x) { return x.id === it.id; }); if (s) { minX = Math.min(minX, s.p1.x, s.p2.x); maxX = Math.max(maxX, s.p1.x, s.p2.x); minY = Math.min(minY, s.p1.y, s.p2.y); maxY = Math.max(maxY, s.p1.y, s.p2.y); } }
+      else if (it.type === 'cir') { const cir = circles.find(function(x) { return x.id === it.id; }); if (cir) { minX = Math.min(minX, cir.c.x - cir.r); maxX = Math.max(maxX, cir.c.x + cir.r); minY = Math.min(minY, cir.c.y - cir.r); maxY = Math.max(maxY, cir.c.y + cir.r); } }
+      else if (it.type === 'dim') { const d = dims.find(function(x) { return x.id === it.id; }); if (d) { const g = dimGeom(d); minX = Math.min(minX, d.p1.x, d.p2.x, g.d1.x, g.d2.x); maxX = Math.max(maxX, d.p1.x, d.p2.x, g.d1.x, g.d2.x); minY = Math.min(minY, d.p1.y, d.p2.y, g.d1.y, g.d2.y); maxY = Math.max(maxY, d.p1.y, d.p2.y, g.d1.y, g.d2.y); } }
+      else if (it.type === 'ang') { const a = angles.find(function(x) { return x.id === it.id; }); if (a) { minX = Math.min(minX, a.v.x - a.r); maxX = Math.max(maxX, a.v.x + a.r); minY = Math.min(minY, a.v.y - a.r); maxY = Math.max(maxY, a.v.y + a.r); } }
+    });
+    if (minX !== Infinity) zoomToVirtualRect(minX, minY, maxX, maxY);
+  };
+
+  container.addEventListener('wheel', function(e) {
+    if (!cadActive) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const parent = container.parentElement;
+    if (!parent) return;
+    const pRect = parent.getBoundingClientRect();
+    const mx = e.clientX - pRect.left, my = e.clientY - pRect.top;
+    const oldZ = currentZoom;
+    currentZoom = Math.max(0.4, Math.min(6, +(oldZ * (e.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3)));
+    bPanX = mx - (mx - bPanX) * (currentZoom / oldZ);
+    bPanY = my - (my - bPanY) * (currentZoom / oldZ);
+    applyBoardCam(false);
+  }, { passive: false, capture: true });
+
 
   window._cadZoom = function(delta) {
     if (typeof currentZoom === 'undefined') window.currentZoom = 1;
@@ -8771,6 +8869,12 @@ document.addEventListener('pointerdown', (e) => {
       else { const aX = (135 * Math.PI) / 180, p3x = { x: mWorld.x + mul(L, Math.cos(aX)), y: mWorld.y + mul(L, Math.sin(aX)) }, py2 = { x: mWorld.x + L, y: mWorld.y }, pz = { x: mWorld.x, y: mWorld.y - L }; ctx.beginPath(); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(p3x.x, p3x.y); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(py2.x, py2.y); ctx.stroke(); drawArrowHead(mWorld, p3x, '#059669'); drawArrowHead(mWorld, py2, '#059669'); ctx.strokeStyle = '#0284c7'; ctx.beginPath(); ctx.moveTo(mWorld.x, mWorld.y); ctx.lineTo(pz.x, pz.y); ctx.stroke(); drawArrowHead(mWorld, pz, '#0284c7'); }
       ctx.restore();
     }
+        if (tool === 'zoomWin' && winStart) {
+      ctx.save(); ctx.fillStyle = 'rgba(37,99,235,0.16)'; ctx.strokeStyle = '#2563eb'; ctx.setLineDash(new Array(6, 5)); ctx.lineWidth = 2;
+      ctx.fillRect(winStart.x, winStart.y, mWorld.x - winStart.x, mWorld.y - winStart.y);
+      ctx.strokeRect(winStart.x, winStart.y, mWorld.x - winStart.x, mWorld.y - winStart.y); ctx.restore();
+    }
+
     if (selBox) {
       const isCross = selBox.x2 < selBox.x1; ctx.save();
       if (selBox.eraseMode) { ctx.fillStyle = 'rgba(220,38,38,0.14)'; ctx.strokeStyle = '#dc2626'; ctx.setLineDash(new Array(6, 5)); }
@@ -8828,6 +8932,13 @@ document.addEventListener('pointerdown', (e) => {
     const rw = toVirtual(e), wp = { x: mWorld.x, y: mWorld.y };
 
     if (tool === 'eraseBox') { selBox = { x1: rw.x, y1: rw.y, x2: rw.x, y2: rw.y, eraseMode: true }; return draw(); }
+    if (tool === 'zoomWin') {
+  if (!winStart) { winStart = rw; return draw(); }
+  zoomToVirtualRect(Math.min(winStart.x, rw.x), Math.min(winStart.y, rw.y), Math.max(winStart.x, rw.x), Math.max(winStart.y, rw.y));
+  winStart = null;
+  return window._cadSetTool('select');
+}
+
     if (tool === 'axes2d') return addAxes2D(wp.x, wp.y);
     if (tool === 'axes3d') return addAxes3D(wp.x, wp.y);
     if (tool === 'line' || tool === 'vec') {
@@ -8943,6 +9054,13 @@ document.addEventListener('pointerdown', (e) => {
     if (!cadActive) return;
     const rw = toVirtual(e);
     if (selBox) { selBox.x2 = rw.x; selBox.y2 = rw.y; return draw(); }
+    
+    if (tool === 'zoomWin' && winStart) {
+  ctx.save(); ctx.fillStyle = 'rgba(37,99,235,0.16)'; ctx.strokeStyle = '#2563eb'; ctx.setLineDash(new Array(6, 5)); ctx.lineWidth = 2;
+  ctx.fillRect(winStart.x, winStart.y, mWorld.x - winStart.x, mWorld.y - winStart.y);
+  ctx.strokeRect(winStart.x, winStart.y, mWorld.x - winStart.x, mWorld.y - winStart.y); ctx.restore();
+}
+
 
     const sel = getPrimarySel(), isTrk = (tool === 'line' || tool === 'rect' || tool === 'circle' || tool === 'angle' || tool === 'vec' || tool === 'dim' || drag !== null);
     let skipIds = new Array();
@@ -9017,7 +9135,16 @@ document.addEventListener('pointerdown', (e) => {
     if (!cadActive || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopImmediatePropagation(); return window._cadUndo(); }
     if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); e.stopImmediatePropagation(); return window._cadRedo(); }
-    if (e.key === 'Delete') { e.preventDefault(); return window._cadHandleDel(); }
+     if (e.key === 'Delete') { e.preventDefault(); return window._cadHandleDel(); }
+    if (!drag && !pts.length && !winStart && !e.ctrlKey && !e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'w') { e.preventDefault(); return window._cadSetTool('zoomWin'); }
+      if (k === 'z') { e.preventDefault(); return window._cadZoomExtents(); }
+      if (k === 's') { e.preventDefault(); return window._cadZoomSel(); }
+      if (k === 'p') { e.preventDefault(); return window._cadZoomPrev(); }
+    }
+
+
     if (e.key === 'Escape') {
       e.stopImmediatePropagation();
       if (drag && orig) { window._cadUndo(); drag = null; clearTrack(); }
