@@ -9500,34 +9500,94 @@ document.addEventListener('pointerdown', (e) => {
   })();
 
 
+   // Functie care aplica fundalul + tipul de grila (Simplu / Matematica / Dictando / Punctat) pe Alba sau Neagra
+  let currentGridStyle = 'plain'; // 'plain' | 'math' | 'dictando' | 'dots'
+
+  function applyBoardBackgroundAndGrid() {
+    const bg = isDarkBoard ? '#0f172a' : '#ffffff';
+    const lineCol = isDarkBoard ? 'rgba(148, 163, 184, 0.16)' : '#e2e8f0';
+    const dotCol  = isDarkBoard ? 'rgba(148, 163, 184, 0.28)' : '#cbd5e1';
+
+    container.style.backgroundColor = bg;
+    board.style.backgroundColor = 'transparent';
+    board.style.backgroundImage = 'none';
+
+    if (currentGridStyle === 'math') {
+      container.style.backgroundImage =
+        `linear-gradient(to right, ${lineCol} 1px, transparent 1px), ` +
+        `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
+      container.style.backgroundSize = '25px 25px';
+    } else if (currentGridStyle === 'dictando') {
+      container.style.backgroundImage =
+        `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`;
+      container.style.backgroundSize = '100% 30px';
+    } else if (currentGridStyle === 'dots') {
+      container.style.backgroundImage =
+        `radial-gradient(${dotCol} 1.5px, transparent 1.5px)`;
+      container.style.backgroundSize = '24px 24px';
+    } else {
+      container.style.backgroundImage = 'none';
+    }
+  }
+
+  // Interceptam click-urile pe meniul "Pagina" (Alb simplu, Matematica, Dictando, Punctat)
+  document.addEventListener('click', function(e) {
+    const item = e.target.closest('button, a, div, li');
+    if (!item) return;
+    const txt = (item.textContent || '').trim();
+    if (txt.includes('Alb simplu')) {
+      currentGridStyle = 'plain';
+      setTimeout(applyBoardBackgroundAndGrid, 10);
+    } else if (txt.includes('Matematică')) {
+      currentGridStyle = 'math';
+      setTimeout(applyBoardBackgroundAndGrid, 10);
+    } else if (txt.includes('Dictando')) {
+      currentGridStyle = 'dictando';
+      setTimeout(applyBoardBackgroundAndGrid, 10);
+    } else if (txt.includes('Punctat')) {
+      currentGridStyle = 'dots';
+      setTimeout(applyBoardBackgroundAndGrid, 10);
+    }
+  }, true);
+
   window._cadToggleDarkBoard = function(forceState, skipBroadcast) {
     isDarkBoard = (typeof forceState === 'boolean') ? forceState : !isDarkBoard;
 
-    container.style.backgroundColor = isDarkBoard ? '#0f172a' : '#ffffff';
-    board.style.backgroundColor = 'transparent';
+    // 1. Fundalul tablei + Grila adaptata la tema curenta
+    applyBoardBackgroundAndGrid();
 
+    // 2. Butonul din bara CAD
     const btnTheme = document.getElementById('cb-theme');
     if (btnTheme) {
       btnTheme.textContent = isDarkBoard ? '☀️ Tablă Albă' : '🌙 Tablă Neagră';
       btnTheme.classList.toggle('active', isDarkBoard);
     }
 
+    // 3. Fortam culoarea din toolbar (Alb pe tabla neagra, Negru pe tabla alba)
     forceToolbarColor(isDarkBoard ? '#ffffff' : '#000000');
 
+    // 4. Inversam elementele CAD neutre (negru <-> alb), pastrand culorile vii intacte
     const fromCol = isDarkBoard ? '#0f172a' : '#f8fafc';
     const toCol   = isDarkBoard ? '#f8fafc' : '#0f172a';
     segs.forEach(function(s) { if (s.color === fromCol) s.color = toCol; });
     circles.forEach(function(c) { if (c.color === fromCol) c.color = toCol; });
     draw();
 
+    // 5. Sincronizam tema cu elevii in sesiunea online
     if (!skipBroadcast && typeof connections !== 'undefined' && connections) {
       connections.forEach(function(c) {
         if (c && c.open) {
-          try { c.send({ type: 'sync_board_theme', isDark: isDarkBoard }); } catch (e) {}
+          try { c.send({ type: 'sync_board_theme', isDark: isDarkBoard, grid: currentGridStyle }); } catch (e) {}
         }
       });
     }
   };
+
+
+
+
+
+
 
   function getActiveCadColor(isVectorOrAngle) {
     const raw = (typeof currentColor !== 'undefined' && currentColor) ? currentColor.toLowerCase() : '';
