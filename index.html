@@ -3372,12 +3372,26 @@ function toggleAllGuestsDraw() {
 
 function toggleGuestScreen(peerId) {
     if (!isAdmin) return;
-    if (allowedScreenSharers.has(peerId)) {
+    const wasOn = allowedScreenSharers.has(peerId);
+
+    // Oprim orice alt elev care avea Screen Share activ
+    allowedScreenSharers.forEach(otherId => {
+        if (otherId !== peerId) {
+            allowedScreenSharers.delete(otherId);
+            const otherConn = connections.get(otherId);
+            if (otherConn && otherConn.open) {
+                try { otherConn.send({ type: 'perm_screen', allowed: false }); } catch(e) {}
+            }
+        }
+    });
+
+    if (wasOn) {
         allowedScreenSharers.delete(peerId);
     } else {
         allowedScreenSharers.add(peerId);
         raisedHands.delete(peerId);
     }
+
     const canScreen = allowedScreenSharers.has(peerId);
     const c = connections.get(peerId);
     if (c && c.open) {
@@ -3386,24 +3400,8 @@ function toggleGuestScreen(peerId) {
     renderGuestsControlUI();
 }
 
-function toggleAllGuestsScreen() {
-    if (!isAdmin || connections.size === 0) return;
-    const allOn = Array.from(connections.keys()).every(id => allowedScreenSharers.has(id));
-    const targetState = !allOn;
 
-    connections.forEach((c, id) => {
-        if (targetState) {
-            allowedScreenSharers.add(id);
-            raisedHands.delete(id);
-        } else {
-            allowedScreenSharers.delete(id);
-        }
-        if (c && c.open) {
-            try { c.send({ type: 'perm_screen', allowed: targetState }); } catch(e) {}
-        }
-    });
-    renderGuestsControlUI();
-}
+
 
 
 
@@ -5809,7 +5807,7 @@ function renderRosterEverywhere(roster) {
     const hasGuests = (typeof connections !== 'undefined' && connections.size > 0);
     const allMicOn = hasGuests && Array.from(connections.keys()).every(id => allowedSpeakers.has(id));
     const allCamOn = hasGuests && Array.from(connections.keys()).every(id => allowedCameras.has(id));
-    const allScreenOn = hasGuests && Array.from(connections.keys()).every(id => allowedScreenSharers.has(id));
+    
 
  const allDrawOn = hasGuests && Array.from(connections.keys()).every(id => allowedDrawers.has(id));
 
@@ -5905,7 +5903,8 @@ const wavingHandHtml = (p.role !== 'admin' && hasHand)
                     '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
                     '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
                     '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
-                    '<label class="perm-col-header" title="Partajare Ecran pentru toți"><span>Screen</span><input type="checkbox" class="perm-chk" ' + (allScreenOn ? 'checked' : '') + ' onchange="toggleAllGuestsScreen()"></label>' +
+                    '<div class="perm-col-header" title="Partajare Ecran (un singur elev odată)"><span>Screen</span><span style="font-size:10px;color:#64748b;">1x</span></div>' +
+ 
                     '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
                 '</div>' +
 
