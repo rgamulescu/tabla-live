@@ -703,13 +703,13 @@ body.guest-session #btn-raise-hand {
 }
 
 .perm-grid-cols {
-    display: grid;
-    grid-template-columns: 36px 36px 38px 34px;
-    gap: 4px;
-    align-items: center;
-    justify-items: center;
-    flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 34px); /* Era repeat(4, ...) */
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
 }
+
 
 .perm-col-header {
     display: flex;
@@ -3323,6 +3323,9 @@ function revokeAllDrawers() {
 
 
 const allowedDrawers = new Set();
+const allowedScreenSharers = new Set();
+let canGuestScreenShare = false;
+
 
 function toggleGuestDraw(peerId) {
     if (!isAdmin) return;
@@ -3399,6 +3402,7 @@ function spawnDummyGuests() {
         allowedDrawers.delete(d.id);
         allowedSpeakers.delete(d.id);
         allowedCameras.delete(d.id);
+        allowedScreenSharers.delete(d.id);
         activeSpeakersNow.delete(d.id);
         if (activeDrawerId === d.id) activeDrawerId = null;
 
@@ -5766,6 +5770,8 @@ function renderRosterEverywhere(roster) {
     const hasGuests = (typeof connections !== 'undefined' && connections.size > 0);
     const allMicOn = hasGuests && Array.from(connections.keys()).every(id => allowedSpeakers.has(id));
     const allCamOn = hasGuests && Array.from(connections.keys()).every(id => allowedCameras.has(id));
+    const allScreenOn = hasGuests && Array.from(connections.keys()).every(id => allowedScreenSharers.has(id));
+
  const allDrawOn = hasGuests && Array.from(connections.keys()).every(id => allowedDrawers.has(id));
 
     let html = '';
@@ -5803,20 +5809,25 @@ if (isSpeakingNow && isTypingNow) {
 
 
         let controlsHtml = '';
-        if (adminMode && p.role !== 'admin' && realId) {
+                if (adminMode && p.role !== 'admin' && realId) {
+            const canScreen = allowedScreenSharers.has(realId);
             controlsHtml =
                 '<div class="perm-grid-cols">' +
                     '<input type="checkbox" class="perm-chk" ' + (canSpeak ? 'checked' : '') + ' onchange="toggleGuestMic(\'' + realId + '\')" title="Mic: Verde = Permis, Roșu = Oprit">' +
                     '<input type="checkbox" class="perm-chk" ' + (canCam ? 'checked' : '') + ' onchange="toggleGuestCam(\'' + realId + '\')" title="Cam: Verde = Permis, Roșu = Oprit">' +
                     '<input type="checkbox" class="perm-chk" ' + (hasDrawPerm ? 'checked' : '') + ' onchange="toggleGuestDraw(\'' + realId + '\')" title="Scrie: Verde = Permis, Roșu = Oprit">' +
+                    '<input type="checkbox" class="perm-chk" ' + (canScreen ? 'checked' : '') + ' onchange="toggleGuestScreen(\'' + realId + '\')" title="Screen: Verde = Permis, Roșu = Oprit">' +
                     '<input type="checkbox" class="exit-chk" onchange="kickGuest(\'' + realId + '\')" title="Exit: Elimină participantul">' +
                 '</div>';
         } else if (!adminMode && p.role !== 'admin') {
+            const canScreen = realId ? allowedScreenSharers.has(realId) : false;
             let tags = '';
             if (canSpeak) tags += '<span style="font-size:10px; background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:1px 4px; border-radius:4px;">Mic</span>';
             if (hasDrawPerm) tags += '<span style="font-size:10px; background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:1px 4px; border-radius:4px;">Scrie</span>';
+            if (canScreen) tags += '<span style="font-size:10px; background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:1px 4px; border-radius:4px;">Screen</span>';
             if (tags) controlsHtml = '<div style="display:flex; gap:3px; margin-left:auto;">' + tags + '</div>';
         }
+
 
         const renameAttr = (adminMode && p.role !== 'admin' && realId)
             ? ' onclick="renameGuest(\'' + realId + '\')" style="cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Click pentru a redenumi: ' + p.name + '"'
@@ -5855,8 +5866,10 @@ const wavingHandHtml = (p.role !== 'admin' && hasHand)
                     '<label class="perm-col-header" title="Mic pentru toți"><span>Mic</span><input type="checkbox" class="perm-chk" ' + (allMicOn ? 'checked' : '') + ' onchange="toggleAllGuestsMic()"></label>' +
                     '<label class="perm-col-header" title="Cameră pentru toți"><span>Cam</span><input type="checkbox" class="perm-chk" ' + (allCamOn ? 'checked' : '') + ' onchange="toggleAllGuestsCam()"></label>' +
                     '<label class="perm-col-header" title="Scrie pentru toți"><span>Scrie</span><input type="checkbox" class="perm-chk" ' + (allDrawOn ? 'checked' : '') + ' onchange="toggleAllGuestsDraw()"></label>' +
+                    '<label class="perm-col-header" title="Partajare Ecran pentru toți"><span>Screen</span><input type="checkbox" class="perm-chk" ' + (allScreenOn ? 'checked' : '') + ' onchange="toggleAllGuestsScreen()"></label>' +
                     '<label class="perm-col-header" title="Scoate toți participanții"><span>Exit</span><input type="checkbox" class="exit-chk" onchange="kickAllGuests()"></label>' +
                 '</div>' +
+
             '</div>';
         }
 
