@@ -2165,6 +2165,20 @@ body.guest-mode .menu-group:has(button[onclick*="Page"]) {
 
 
 
+/* Butonul de comutare server (Local <-> GitHub Backup) rămâne mereu activ */
+#btn-switch-server-backup {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    cursor: pointer !important;
+    color: #0284c7 !important;
+    font-weight: 700 !important;
+}
+#btn-switch-server-backup:hover {
+    background-color: #f0f9ff !important;
+}
+
+
+
 
 
 
@@ -4183,6 +4197,42 @@ function spawnDummyGuests() {
         }
 
   
+
+        function showPeerServerFallbackDialog(onRetryLocal, onRedirectGithub) {
+    if (document.getElementById('peer-fallback-modal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'peer-fallback-modal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.78); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; z-index:99999;';
+    modal.innerHTML = `
+        <div style="background:#ffffff; color:#0f172a; padding:22px 24px; border-radius:14px; max-width:430px; width:90%; box-shadow:0 20px 40px rgba(0,0,0,0.35); border:1px solid #cbd5e1; font-family:inherit;">
+            <div style="font-size:16px; font-weight:800; margin-bottom:8px; color:#b91c1c;">⚠️ Serverul local nu răspunde</div>
+            <p style="font-size:13px; color:#475569; line-height:1.45; margin:0 0 16px 0;">
+                Conexiunea la serverul local (<b>${window.location.hostname}</b>) nu a putut fi stabilită. Vrei să muți sesiunea pe backup-ul GitHub?
+            </p>
+            <div style="display:flex; flex-direction:column; gap:9px;">
+                <button id="btn-peer-github" style="background:#0284c7; color:#ffffff; border:none; padding:10px 14px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                    ☁️ Continuă pe GitHub Backup (rgamulescu.github.io)
+                </button>
+                <button id="btn-peer-retry" style="background:#f1f5f9; color:#1e293b; border:1px solid #cbd5e1; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                    🔄 Reîncearcă Serverul Local
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    document.getElementById('btn-peer-github').onclick = () => {
+        modal.remove();
+        onRedirectGithub();
+    };
+    document.getElementById('btn-peer-retry').onclick = () => {
+        modal.remove();
+        onRetryLocal();
+    };
+}
+
+
+
 function initPeer(forceNewId = false) {
     if (window._activePeerInstance && !window._activePeerInstance.destroyed) {
         try { window._activePeerInstance.destroy(); } catch (e) {}
@@ -4200,8 +4250,7 @@ function initPeer(forceNewId = false) {
     const myIdEl = document.getElementById('my-id');
     if (myIdEl) myIdEl.textContent = activeId;
 
-
-     const isCustomServer = (window.location.hostname !== 'rgamulescu.github.io');
+    const isCustomServer = (window.location.hostname !== 'rgamulescu.github.io');
     const peerConfig = isCustomServer ? {
         host: window.location.hostname,
         port: window.location.port ? Number(window.location.port) : (window.location.protocol === 'https:' ? 443 : 80),
@@ -4232,37 +4281,53 @@ function initPeer(forceNewId = false) {
     window._activePeerInstance = peer;
 
 
+ function triggerLocalServerFallback() {
+        const isAdminUser = (typeof isAdmin !== 'undefined' && isAdmin);
+        if (isAdminUser && isCustomServer && !window._peerFallbackPromptShown) {
+            window._peerFallbackPromptShown = true;
+            showPeerServerFallbackDialog(
+                () => {
+                    window._peerFallbackPromptShown = false;
+                    initPeer(false);
+                },
+                () => {
+                    window.location.href = 'https://github.io';
+                }
+            );
+        } else {
+            initPeer(false);
+        }
+    }
 
     const connectTimeout = setTimeout(() => {
         if (peer && !peer.open && !peer.destroyed) {
-            initPeer(false);
+            triggerLocalServerFallback();
         }
-    }, 10000);
+    }, 6000);
 
     peer.on('open', (id) => {
         clearTimeout(connectTimeout);
+        const existingModal = document.getElementById('peer-fallback-modal');
+        if (existingModal) existingModal.remove();
+
         window.currentRoomId = id;
         if (myIdEl) myIdEl.textContent = id;
 
- const statusEl = document.getElementById('status');
-if (isAdmin) {
-    if (window._isLiveSessionOn) {
-        if (statusEl) {
-            statusEl.innerText = 'Gata de invitație';
-            statusEl.style.color = '#4ade80';
+        const statusEl = document.getElementById('status');
+        if (isAdmin) {
+            if (window._isLiveSessionOn) {
+                if (statusEl) {
+                    statusEl.innerText = 'Gata de invitație';
+                    statusEl.style.color = '#4ade80';
+                }
+                if (typeof window.syncInviteMenuAvailability === 'function') {
+                    window.syncInviteMenuAvailability(true);
+                }
+            }
+        } else if (roomToJoin && roomToJoin !== id) {
+            if (statusEl) statusEl.innerText = 'Se conectează...';
+            handleGuestWaitingRoom();
         }
-        if (typeof window.syncInviteMenuAvailability === 'function') {
-            window.syncInviteMenuAvailability(true);
-        }
-    }
-} else if (roomToJoin && roomToJoin !== id) {
-    if (statusEl) statusEl.innerText = 'Se conectează...';
-    handleGuestWaitingRoom();
-}
-
-
-
-
     });
 
     peer.on('disconnected', () => {
@@ -4276,61 +4341,63 @@ if (isAdmin) {
 
     peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        if (err.type === 'unavailable-id') {
+        if (err && err.type === 'unavailable-id') {
             setTimeout(() => initPeer(true), 1500);
-        } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-closed') {
-            setTimeout(() => initPeer(false), 4000);
+        } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed')) {
+            triggerLocalServerFallback();
         }
     });
 
-       peer.on('connection', (c) => {
+    peer.on('connection', (c) => {
         setupDataEvents(c);
         c.on('data', (d) => {
             if (typeof handleGlobalPeerSignal === 'function') handleGlobalPeerSignal(d, c);
         });
     });
 
-peer.on('call', (call) => {
-    // 1. Dacă este apel de PARTAJARE ECRAN (screen: true), îl trimitem direct în #screen-share-box!
-    if (call.metadata && call.metadata.screen) {
-        call.answer();
-        call.on('stream', (remoteScreenStream) => {
-            const pdfFrame = document.getElementById('pdf-doc-frame');
-            if (pdfFrame) {
-                pdfFrame.style.display = 'none';
-                pdfFrame.src = 'about:blank';
-            }
+    peer.on('call', (call) => {
+        // 1. Dacă este apel de PARTAJARE ECRAN (screen: true), îl trimitem direct în #screen-share-box!
+        if (call.metadata && call.metadata.screen) {
+            call.answer();
+            call.on('stream', (remoteScreenStream) => {
+                const pdfFrame = document.getElementById('pdf-doc-frame');
+                if (pdfFrame) {
+                    pdfFrame.style.display = 'none';
+                    pdfFrame.src = 'about:blank';
+                }
 
-            const box = document.getElementById('screen-share-box');
-            const vid = box ? box.querySelector('video') : document.getElementById('screen-vid');
+                const box = document.getElementById('screen-share-box');
+                const vid = box ? box.querySelector('video') : document.getElementById('screen-vid');
 
-            if (box) box.style.display = 'flex';
-            document.body.classList.add('split-screen-active');
-            if (typeof updateSplitLayout === 'function') updateSplitLayout();
+                if (box) box.style.display = 'flex';
+                document.body.classList.add('split-screen-active');
+                if (typeof updateSplitLayout === 'function') updateSplitLayout();
 
-            if (vid) {
-                vid.style.display = 'block';
-                vid.style.width = '100%';
-                vid.style.height = '100%';
-                vid.style.objectFit = 'contain';
-                vid.muted = true;
-                vid.playsInline = true;
-                vid.srcObject = remoteScreenStream;
-                vid.play().catch(() => {});
-            }
-        });
-        return; // Oprim aici ca să NU îl trimită în fereastra de cameră web!
-    }
+                if (vid) {
+                    vid.style.display = 'block';
+                    vid.style.width = '100%';
+                    vid.style.height = '100%';
+                    vid.style.objectFit = 'contain';
+                    vid.muted = true;
+                    vid.playsInline = true;
+                    vid.srcObject = remoteScreenStream;
+                    vid.play().catch(() => {});
+                }
+            });
+            return; // Oprim aici ca să NU îl trimită în fereastra de cameră web!
+        }
 
-    // 2. Apel normal de Cameră & Audio
-    call.answer(localStream || undefined);
-    setupCallEvents(call);
-    updateRemoteVideoLabel(call.peer);
-});
-
-
-
+        // 2. Apel normal de Cameră & Audio
+        call.answer(localStream || undefined);
+        setupCallEvents(call);
+        updateRemoteVideoLabel(call.peer);
+    });
 }
+
+
+
+
+
 
 
          function connectToId(peerId) {
@@ -16507,6 +16574,69 @@ setInterval(() => {
         mountBtn();
     }
     setTimeout(mountBtn, 400);
+})();
+
+
+
+/* ==========================================================================
+   BUTON MANUAL ÎN MENIUL "👥 SESIUNE": COMUTARE SERVER LOCAL <-> GITHUB BACKUP
+   ========================================================================== */
+(function addServerSwitchToSessionMenu() {
+    function injectMenuOption() {
+        if (document.getElementById('btn-switch-server-backup')) return;
+
+        // Căutăm în tot DOM-ul butonul/elementul care conține "Copiază Link Invitație"
+        const candidates = Array.from(document.querySelectorAll('button, a, div, li'));
+        const copyLinkItem = candidates.find(el => {
+            const txt = (el.textContent || '').trim();
+            return txt.includes('Copiază Link Invitație') && txt.length < 45;
+        });
+
+        if (!copyLinkItem || !copyLinkItem.parentNode) return;
+
+        const isOnGithub = (window.location.hostname === 'rgamulescu.github.io');
+        const btn = document.createElement(copyLinkItem.tagName.toLowerCase());
+        btn.id = 'btn-switch-server-backup';
+             btn.className = copyLinkItem.className;
+        btn.disabled = false;
+        btn.removeAttribute('disabled');
+
+        if (copyLinkItem.getAttribute('style')) {
+            btn.setAttribute('style', copyLinkItem.getAttribute('style'));
+        }
+
+        btn.innerHTML = isOnGithub
+            ? '🏠 Comută pe Serverul Local'
+            : '☁️ Comută pe GitHub Backup';
+
+        btn.title = isOnGithub
+            ? 'Revino pe serverul local (ngrok)'
+            : 'Deschide versiunea de backup pe GitHub Pages (rgamulescu.github.io/tabla-live/)';
+
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof closeMenus === 'function') closeMenus();
+
+            const targetUrl = isOnGithub
+                ? 'https://ngrok-free.dev'
+                : 'https://github.io';
+
+            if (confirm(isOnGithub
+                ? 'Vrei să comuți sesiunea pe Serverul Local (ngrok)?'
+                : 'Vrei să comuți sesiunea pe GitHub Backup (rgamulescu.github.io/tabla-live/)?')) {
+                window.location.href = targetUrl;
+            }
+        };
+
+        copyLinkItem.parentNode.insertBefore(btn, copyLinkItem.nextSibling);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectMenuOption);
+    } else {
+        injectMenuOption();
+    }
+    setInterval(injectMenuOption, 1000);
 })();
 
 
